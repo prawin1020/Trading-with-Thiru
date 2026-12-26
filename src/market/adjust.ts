@@ -87,7 +87,10 @@ export interface Break {
 const UNEXPLAINED_GAP_PCT = 25;
 
 /** Events that do not change what a share is worth beyond an ordinary payout. NSE has also written "Divdend". */
-const HARMLESS = /general meeting|\bdiv|buy\s?-?back|distribution/i;
+const HARMLESS = /general meeting|\bdiv|buy\s?-?back/i;
+
+/** Property and infrastructure trusts. The rest of the line says where the money came from: interest, repaid loans. */
+const TRUST_PAYOUT = /distribution|per unit/i;
 
 /** What joins several events in one line. The slash in "Rs 10/-" does not. */
 const NEXT_EVENT = /\/(?!-)|&/;
@@ -97,7 +100,7 @@ const NEXT_EVENT = /\/(?!-)|&/;
  * by. The type it states covers only one event of a line, so the text decides.
  */
 export function unadjustableActions(actions: CorporateAction[]): Break[] {
-  const isHarmless = (purpose: string) => purpose.split(NEXT_EVENT).every((event) => HARMLESS.test(event));
+  const isHarmless = (purpose: string) => TRUST_PAYOUT.test(purpose) || purpose.split(NEXT_EVENT).every((event) => HARMLESS.test(event));
   return actions.filter((a) => !isShareCountChange(a) && !isHarmless(a.purpose)).map((a) => ({ date: a.exDate, reason: a.purpose }));
 }
 
