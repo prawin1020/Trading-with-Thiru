@@ -91,7 +91,8 @@ nse-bhavcopy (end of day)   cm-market (live, 1-3 min late)        NSE's index li
 - **What is wrong with the data is written down** in [docs/DATA_ISSUES.md](docs/DATA_ISSUES.md) after every sync.
   End-of-day prices are the source of truth; where the live feed disagrees, it is only noted.
 
-The database uses Prisma 7. Version 8 is out, but its SQLite support was still an early preview in December 2026.
+The database uses Prisma 7. Version 8 is out, but its SQLite support was still an early preview in December 2026. The
+`overrides` in `package.json` give Prisma's command-line tool patched versions of two packages with known security holes.
 
 More documents: [docs/FEATURE_COVERAGE.md](docs/FEATURE_COVERAGE.md) lists what NSE's data can support and its traps,
 [docs/NSE_MCP_TOOLS.md](docs/NSE_MCP_TOOLS.md) every NSE tool with a sample, and
