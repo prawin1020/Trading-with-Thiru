@@ -87,10 +87,11 @@ describe.concurrent('npm run screen', () => {
     expect(output).toMatch(/Its 1 stocks[^]*TINY/);
   });
 
-  it('breadth: says where there is no member list', async ({ expect }) => {
+  it('breadth: says what it cannot show', async ({ expect }) => {
     const { output } = await command('screen', ['breadth']);
     expect(output).toMatch(/Nifty 500 +3 of 3 +0 +3 +67 +50/); // VEDL has no 200-day average since its demerger.
     expect(output).toMatch(/Realty +BLOCKED: no member list +n\/a +n\/a/);
+    expect(output).toContain('Not ranked (newest value is from 2026-12-23): Media');
   });
 
   it('trend: shows the query it ran, and what it could not test', async ({ expect }) => {

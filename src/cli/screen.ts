@@ -87,7 +87,7 @@ async function printSector(db: Db, today: IsoDate): Promise<void> {
 }
 
 async function printBreadth(db: Db, today: IsoDate): Promise<void> {
-  const { ranked } = await rankSectors(db, today, view);
+  const { ranked, unranked } = await rankSectors(db, today, view);
   console.log(`Breadth: how many stocks take part   [EOD ${day(today)}]\n`);
   const rows = [];
   for (const { name, index } of [{ name: 'Nifty 500', index: 'Nifty 500' }, ...ranked.map(({ sector, index }) => ({ name: sector, index }))]) {
@@ -99,6 +99,7 @@ async function printBreadth(db: Db, today: IsoDate): Promise<void> {
     );
   }
   console.log(table([{ title: 'Universe', align: 'left' }, { title: 'Stocks counted' }, { title: 'Up' }, { title: 'Down' }, { title: 'Above DMA 50 %' }, { title: 'Above DMA 200 %' }], rows));
+  noteLeftOut('Not ranked', unranked);
 }
 
 async function printTrend(db: Db, today: IsoDate): Promise<void> {
