@@ -12,7 +12,7 @@ import { latestDay } from '../db/calendar.ts';
 import { openDatabase, type Db } from '../db/client.ts';
 import { addMonths, type IsoDate } from '../market/dates.ts';
 import { findSector, LEADER_SECTORS } from '../market/sectors.ts';
-import { membersByDistanceFromHigh, whyNoFigures, type LeftOut, type Members } from '../screen/members.ts';
+import { daysWithoutPrice, membersByDistanceFromHigh, whyNoFigures, type LeftOut, type Members } from '../screen/members.ts';
 import { breadth, rankSectors, sectorLeaders, type IndexStanding, type SectorView } from '../screen/sectors.ts';
 import { TREND_QUERY, trendScreen } from '../screen/trend.ts';
 import { day, DISCLAIMER, moment, pct, price, table } from './format.ts';
@@ -67,7 +67,7 @@ async function printLeaders(db: Db, today: IsoDate): Promise<void> {
   console.log(sectorTable(ranked.slice(0, 5)));
   noteLeftOut('Not ranked', unranked);
   console.log(`\nTop 10 of ${top.ranked.length + top.unranked.length} stocks in ${first.index}, by the same measure   [EOD ${day(today)}]\n`);
-  printMembers(top, 10, today);
+  await printMembers(db, top, 10, today);
 }
 
 async function printSector(db: Db, today: IsoDate): Promise<void> {
@@ -83,7 +83,7 @@ async function printSector(db: Db, today: IsoDate): Promise<void> {
   if (position >= 0) console.log(sectorTable([ranked[position]!], position + 1));
   else noteLeftOut('Not ranked', unranked.filter(({ name }) => name === (own?.sector ?? index)));
   console.log(`\nIts ${total} stocks, nearest to the 52-week high first\n`);
-  printMembers(members, total, today);
+  await printMembers(db, members, total, today);
 }
 
 async function printBreadth(db: Db, today: IsoDate): Promise<void> {
@@ -113,7 +113,7 @@ async function printTrend(db: Db, today: IsoDate): Promise<void> {
       rows.map((row, i) => [String(i + 1), row.symbol, row.industry ?? '', price(row.close), price(row.dma200), pct(row.pctFrom52wHigh), row.rsi14.toFixed(1), pct(row.rsNifty6m), row.volumeVs20d?.toFixed(2) ?? 'n/a']),
     ),
   );
-  noteYoungStocks(rows, today);
+  await noteGaps(db, rows, today);
   if (untested.length > 0) console.log(`\n${untested.length} stocks could not be tested, because a figure is missing.`);
   noteLeftOut('Not tested', untested);
 }
@@ -152,6 +152,7 @@ async function printStock(db: Db, today: IsoDate): Promise<OneStock> {
     ['History from', day(figures.historyFrom)],
   ];
   console.log(table([{ title: 'Figure', align: 'left' }, { title: 'Value' }], rows));
+  await noteGaps(db, [figures], figures.date);
   const adjustments = await db.priceAdjustment.findMany({ where: { symbol }, orderBy: { exDate: 'desc' } });
   for (const { exDate, status, factor, reason } of adjustments) {
     const effect = { applied: `earlier prices multiplied by ${Number(factor?.toFixed(4))}`, ignored: 'not applied, the price did not move by it', unadjusted: 'UNADJUSTED, figures that span it are blank' }[status];
@@ -171,7 +172,7 @@ function sectorTable(rows: (IndexStanding & { sector: string; subSectors: IndexS
   );
 }
 
-function printMembers({ ranked, unranked }: Members, limit: number, today: IsoDate): void {
+async function printMembers(db: Db, { ranked, unranked }: Members, limit: number, today: IsoDate): Promise<void> {
   const shown = ranked.slice(0, limit);
   console.log(
     table(
@@ -190,7 +191,7 @@ function printMembers({ ranked, unranked }: Members, limit: number, today: IsoDa
       ]),
     ),
   );
-  noteYoungStocks(shown, today);
+  await noteGaps(db, shown, today);
   noteLeftOut('Not ranked', unranked);
 }
 
@@ -203,10 +204,14 @@ function noteLeftOut(what: string, rows: LeftOut[]): void {
   }
 }
 
-function noteYoungStocks(rows: { symbol: string; historyFrom: IsoDate }[], today: IsoDate): void {
+/** What a 52-week range cannot know: the time before a stock was listed, and days that NSE's history lacks. */
+async function noteGaps(db: Db, rows: { symbol: string; historyFrom: IsoDate }[], today: IsoDate): Promise<void> {
   for (const { symbol, historyFrom } of rows) {
     if (historyFrom > addMonths(today, -12)) console.log(`${symbol}: first price on ${day(historyFrom)}, so its 52-week range covers less than a year.`);
   }
+  const missing = await daysWithoutPrice(db, today);
+  const lacking = rows.flatMap(({ symbol }) => (missing.has(symbol) ? [`${symbol} ${missing.get(symbol)}`] : []));
+  if (lacking.length > 0) console.log(`Days of the past year missing from NSE's history: ${lacking.join(', ')}. A high or low on them would be unknown.`);
 }
 
 function whole(n: number | null): string {

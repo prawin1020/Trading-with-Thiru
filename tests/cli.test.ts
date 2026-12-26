@@ -31,9 +31,10 @@ beforeAll(async () => {
   await extendCoverage(db, 'stock', 'LEFT', { from: '2026-12-23', to: '2026-12-23' }); // It was loaded before it left.
   // Up 1.10 and down 0.90 in turn: an uptrend with an RSI of 55.
   const rising = stockBars(DAYS, (_, i) => 100 + i * 0.1 + (i % 2));
+  const withGaps = rising.filter(({ date }) => date !== DAYS[10] && date !== DAYS.at(-100)); // One of them is older than a year.
   const { provider } = fakeProvider({
     today: TODAY,
-    stocks: { CIPLA: rising, LEFT: rising, SBIN: stockBars(DAYS, (_, i) => 500 - i), TINY: rising.slice(-30), VEDL: rising },
+    stocks: { CIPLA: withGaps, LEFT: rising, SBIN: stockBars(DAYS, (_, i) => 500 - i), TINY: rising.slice(-30), VEDL: rising },
     // Healthcare closes at its high, the others below theirs.
     indices: Object.fromEntries(indicesWithHistory.map((index, n) => [index, indexBars(index, index === 'Nifty Media' ? DAYS.slice(0, -1) : DAYS, (day) => (index === 'Nifty Healthcare Index' || day < TODAY ? 1_000 : 900 - n))])),
     actions: { VEDL: [{ exDate: '2026-04-30', actionType: 'OTHER', purpose: 'Demerger', adjustmentFactor: 1 }] },
@@ -79,6 +80,7 @@ describe.concurrent('npm run screen', () => {
     expect(output).toMatch(/CIPLA[^]*TINY|TINY[^]*CIPLA/);
     expect(output).toContain('TINY: first price on 13 Nov 2026, so its 52-week range covers less than a year.');
     expect(output).not.toContain('CIPLA: first price');
+    expect(output).toContain("Days of the past year missing from NSE's history: CIPLA 1. A high or low on them would be unknown.");
   });
 
   it('sector: says why an index has no rank', async ({ expect }) => {
@@ -99,6 +101,7 @@ describe.concurrent('npm run screen', () => {
     expect(output).toContain('Query: Price > DMA 200 AND % from 52w High > -5 AND RSI between 50 and 70');
     expect(output).toMatch(/1 of 2 stocks tested match/);
     expect(output).toMatch(/1 {2}CIPLA +Testing/);
+    expect(output).toContain("missing from NSE's history: CIPLA 1.");
     expect(output).toContain('Not tested (UNADJUSTED, after a demerger or a similar event): VEDL');
   });
 
@@ -114,6 +117,12 @@ describe.concurrent('npm run screen', () => {
   it('stock: still shows one that has left its index', async ({ expect }) => {
     const { output } = await command('screen', ['stock', 'LEFT']);
     expect(output).toMatch(/^LEFT .*\[EOD 24 Dec 2026\]\nIn: none of the index lists any more\n/);
+    expect(output).not.toContain("missing from NSE's history");
+  });
+
+  it('stock: says how many days it lacks', async ({ expect }) => {
+    const { output } = await command('screen', ['stock', 'cipla']);
+    expect(output).toContain("missing from NSE's history: CIPLA 1.");
   });
 
   it('refuses nonsense', async ({ expect }) => {
