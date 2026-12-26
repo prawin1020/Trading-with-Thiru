@@ -139,9 +139,8 @@ async function addLatestBars(db: Db, provider: PriceProvider, symbols: string[],
       }
       if (doubtful.has(symbol)) continue; // The history call, which comes next, says which market a price is from.
       if (bar.date > day) continue; // Published this very minute. The next run takes it.
-      // The reply also says that there was no trading between the bar and today.
-      const [dayBefore] = await tradingDays(db, { before: bar.date, limit: 1 });
-      await saveStockBars(db, symbol, { bars: [bar] }, provider.name, { from: dayBefore ? addDays(dayBefore, 1) : bar.date, to: day });
+      // An older bar means that the stock has not traded since. Either way, nothing is missing between the last day and this one.
+      await saveStockBars(db, symbol, { bars: [bar] }, provider.name, { from: lastDay, to: day });
     }
   }
 }

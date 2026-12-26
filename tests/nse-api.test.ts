@@ -124,6 +124,15 @@ describe('history', () => {
     expect(source.asOf).toBe('2025-10-17');
   });
 
+  it('takes every series a share trades in itself, and no other', async () => {
+    const own = ['EQ', 'BE', 'BZ', 'SM', 'ST', 'SZ', 'RR', 'IV'];
+    const others = ['T0', 'BL', 'N2']; // Same-day settlement, block deals, and a bond of the same company.
+    const rows = [...own, ...others].map((series, i) => ({ date: `2026-12-${10 + i}`, series, open: 1, high: 1, low: 1, close: 1, prevClose: 1, volume: 1, totalTradedValue: 1 }));
+    const { api } = fakeNse({ get_stock_history: () => ({ data: rows, next_end_date: '2026-09-23' }) });
+    const { data } = await api.historyChunk('IRFC', '2026-12-24');
+    expect([data.rows, data.sideMarketRows].map((part) => part.map((row) => row.series))).toEqual([own, others]);
+  });
+
   it('does not loop when NSE repeats the same chunk', async () => {
     const bars = dailyBars('2026-12-01', '2026-12-24', () => 100);
     const { api, calls } = fakeNse({ get_stock_history: (args) => ({ ...servesHistory(bars)(args), next_end_date: '2026-12-24' }) });

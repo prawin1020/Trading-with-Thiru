@@ -10,7 +10,7 @@
 import { parseArgs } from 'node:util';
 import { BENCHMARK, latestDay } from '../db/calendar.ts';
 import { openDatabase, type Db } from '../db/client.ts';
-import type { IsoDate } from '../market/dates.ts';
+import { addMonths, type IsoDate } from '../market/dates.ts';
 import { findSector, LEADER_SECTORS } from '../market/sectors.ts';
 import { membersByDistanceFromHigh, type Members } from '../screen/members.ts';
 import { breadth, rankSectors, sectorLeaders, type IndexStanding, type SectorView } from '../screen/sectors.ts';
@@ -52,7 +52,7 @@ async function printLeaders(db: Db, today: IsoDate): Promise<void> {
   console.log(sectorTable(ranked.slice(0, 5)));
   for (const { sector, reason } of unranked) console.log(`Not ranked: ${sector}: ${reason}`);
   console.log(`\nTop 10 of ${top.ranked.length + top.unranked.length} stocks in ${first.index}, by the same measure   [EOD ${day(today)}]\n`);
-  printMembers(top, 10);
+  printMembers(top, 10, today);
 }
 
 async function printSector(db: Db, today: IsoDate): Promise<void> {
@@ -67,7 +67,7 @@ async function printSector(db: Db, today: IsoDate): Promise<void> {
   console.log(`${index}   [EOD ${day(today)}]\n`);
   if (position >= 0) console.log(`${sectorTable([ranked[position]!], position + 1)}\n`);
   console.log(`Its ${total} stocks, nearest to the 52-week high first\n`);
-  printMembers(members, total);
+  printMembers(members, total, today);
 }
 
 async function printBreadth(db: Db, today: IsoDate): Promise<void> {
@@ -96,6 +96,7 @@ async function printTrend(db: Db, today: IsoDate): Promise<void> {
       rows.map((row, i) => [String(i + 1), row.symbol, row.industry ?? '', price(row.close), price(row.dma200), pct(row.pctFrom52wHigh), row.rsi14.toFixed(1), pct(row.rsNifty6m), row.volumeVs20d?.toFixed(2) ?? 'n/a']),
     ),
   );
+  noteYoungStocks(rows, today);
   if (tested < members) console.log(`\n${members - tested} stocks could not be tested: too little history, prices that cannot be adjusted, or days still missing.`);
 }
 
@@ -150,11 +151,12 @@ function sectorTable(rows: (IndexStanding & { sector: string; subSectors: IndexS
   );
 }
 
-function printMembers({ ranked, unranked }: Members, limit: number): void {
+function printMembers({ ranked, unranked }: Members, limit: number, today: IsoDate): void {
+  const shown = ranked.slice(0, limit);
   console.log(
     table(
       [{ title: '#' }, { title: 'Symbol', align: 'left' }, { title: 'From 52W high %' }, { title: 'Close' }, { title: '52W high' }, { title: 'High date' }, { title: '1D %' }, { title: '3M %' }, { title: 'RSI 14' }, { title: 'Above DMA 200' }],
-      ranked.slice(0, limit).map((row, i) => [
+      shown.map((row, i) => [
         String(i + 1),
         row.symbol,
         pct(row.pctFrom52wHigh),
@@ -168,7 +170,14 @@ function printMembers({ ranked, unranked }: Members, limit: number): void {
       ]),
     ),
   );
+  noteYoungStocks(shown, today);
   for (const { symbol, reason } of unranked) console.log(`Not ranked: ${symbol}: ${reason}`);
+}
+
+function noteYoungStocks(rows: { symbol: string; historyFrom: IsoDate }[], today: IsoDate): void {
+  for (const { symbol, historyFrom } of rows) {
+    if (historyFrom > addMonths(today, -12)) console.log(`${symbol}: first price on ${day(historyFrom)}, so its 52-week range covers less than a year.`);
+  }
 }
 
 function whole(n: number | null): string {

@@ -58,6 +58,8 @@ describe.concurrent('npm run screen', () => {
   it('sector: every stock, found by the plain name', async ({ expect }) => {
     const { output } = await command('screen', ['sector', 'healthcare']);
     expect(output).toMatch(/CIPLA[^]*TINY|TINY[^]*CIPLA/);
+    expect(output).toContain('TINY: first price on 13 Nov 2026, so its 52-week range covers less than a year.');
+    expect(output).not.toContain('CIPLA: first price');
   });
 
   it('breadth: says where there is no member list', async ({ expect }) => {

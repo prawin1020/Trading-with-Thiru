@@ -78,8 +78,10 @@ describe('a backfill', () => {
   it('extends to five years without asking again for the first 13 months', async () => {
     const db = await testDatabase();
     await setMembers(db, { 'Nifty 50': ['A'] });
-    const source = fakeProvider(market(['A']));
+    const split = { exDate: '2022-01-03', actionType: 'SPLIT', purpose: 'Split', adjustmentFactor: 0.2 };
+    const source = fakeProvider({ ...market(['A']), actions: { A: [split] } });
     await backfill(db, source);
+    expect(await db.corporateAction.count()).toBe(1); // Known from the start, so that the older prices need no further call.
     const before = source.calls.length;
     await backfill(db, source, 60);
     expect(historyCalls(source.calls)).toHaveLength(20);

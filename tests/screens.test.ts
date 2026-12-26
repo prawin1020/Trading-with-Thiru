@@ -132,7 +132,7 @@ describe('the trend screen', () => {
     const result = await trendScreen(db, 'Nifty 500', TODAY);
     expect(result.rows.map((row) => row.symbol)).toEqual(['FITS', 'RSI50', 'RSI70']);
     expect(result).toMatchObject({ matches: 3, tested: 7, members: 10 });
-    expect(result.rows[0]).toEqual({ symbol: 'FITS', name: 'FITS Ltd.', industry: 'Testing', ...fits, rsNifty6m: null, volumeVs20d: null });
+    expect(result.rows[0]).toEqual({ symbol: 'FITS', name: 'FITS Ltd.', industry: 'Testing', ...fits, rsNifty6m: null, volumeVs20d: null, historyFrom: YEAR[0] });
   });
 
   it('counts all matches though it lists only the first 20', async () => {

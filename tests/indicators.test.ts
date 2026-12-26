@@ -64,7 +64,7 @@ describe('RAMP: starts at 100 and gains 1 rupee a day, so it closes at 421', () 
       dma20: near(411.5), dma50: near(396.5), dma100: near(371.5), dma200: near(321.5), ema20: near(411.5), ema50: near(396.5),
       rsi14: 100,
       atr14: near(1.5), // From yesterday's close, 1 below, to today's high, 0.5 above.
-      volatility30d: expect.any(Number),
+      volatility30d: near(0.085075), // The spread of 1/391, 1/392 ... 1/420, worked out separately.
       volumeVs20d: near(2.727273), // 3,000 / ((19 x 1,000 + 3,000) / 20)
       high52w: 421.5, high52wOn: TODAY, low52w: 159.5, low52wOn: '2025-12-24',
       pctFrom52wHigh: near(-0.118624), // 421 / 421.5 - 1

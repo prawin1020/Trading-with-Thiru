@@ -11,6 +11,7 @@ export interface TrendRow {
   rsi14: number;
   rsNifty6m: number | null;
   volumeVs20d: number | null;
+  historyFrom: IsoDate;
 }
 
 export interface TrendScreen {
@@ -28,7 +29,7 @@ export const TREND_QUERY = 'Price > DMA 200 AND % from 52w High > -5 AND RSI bet
 export async function trendScreen(db: Db, index: string, day: IsoDate, limit = 20): Promise<TrendScreen> {
   const known = await db.$queryRaw<(TrendRow & { matches: bigint })[]>`
     SELECT i.symbol, s.name, s.industry, i.close, i.dma_200 AS dma200, i.pct_from_52w_high AS pctFrom52wHigh, i.rsi_14 AS rsi14,
-      i.rs_nifty_6m AS rsNifty6m, i.volume_vs_20d AS volumeVs20d,
+      i.rs_nifty_6m AS rsNifty6m, i.volume_vs_20d AS volumeVs20d, i.history_from AS historyFrom,
       i.close > i.dma_200 AND i.pct_from_52w_high > -5 AND i.rsi_14 BETWEEN 50 AND 70 AS matches
     FROM indicators i
     JOIN symbols s ON s.symbol = i.symbol

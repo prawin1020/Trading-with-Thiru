@@ -106,8 +106,9 @@ describe('on a normal day', () => {
   });
 
   it('counts a stock without trading as up to date', async () => {
-    const { db, provider } = await setup({ symbols: ['A', 'HALTED'], bars: { HALTED: stockBars(DAYS.filter((day) => day <= FRIDAY), () => 100) }, today: '2026-12-21' });
+    const { db, provider, calls } = await setup({ symbols: ['A', 'HALTED'], bars: { HALTED: stockBars(DAYS.filter((day) => day <= FRIDAY), (_, i) => 100 + i) }, today: '2026-12-21' });
     expect(await runDaily(db, provider, evening('2026-12-21'))).toMatchObject({ incomplete: [], stopped: undefined });
+    expect(count(calls, 'history')).toBe(0);
     expect((await figures(db, 'HALTED')).date).toBe(FRIDAY); // So no screen for the 21st shows it.
   });
 });
