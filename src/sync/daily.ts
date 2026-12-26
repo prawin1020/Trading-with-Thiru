@@ -141,6 +141,11 @@ async function addLatestBars(db: Db, provider: PriceProvider, symbols: string[],
   for (let i = 0; i < lacking.length; i += provider.limits.quotesPerCall) {
     const batch = lacking.slice(i, i + provider.limits.quotesPerCall);
     const bars = await provider.latestBars(batch);
+    // One without a price for the day had no trading. If that goes for most of them, the source is not ready yet.
+    const older = [...bars.values()].filter((bar) => bar.date < day);
+    if (bars.size >= ENOUGH_TO_COMPARE && older.length > bars.size / 2) {
+      throw new SourceUnavailableError(`The source has the indices of ${day}, but for most stocks still an older price`);
+    }
     const doubtful = fromSideMarkets(new Map([...bars].filter(([symbol]) => lacksOnlyToday(symbol))), known);
     for (const symbol of batch) {
       const bar = bars.get(symbol);
@@ -174,7 +179,7 @@ async function recentTrading(db: Db): Promise<Map<string, RecentTrading>> {
 
 /** Below this share of a stock's usual volume, a quote is more likely from same-day settlement than from normal trading. */
 const PLAUSIBLE_VOLUME = 0.01;
-/** So many stocks can show whether a disputed previous close is their own trouble or the whole market's. */
+/** So many stocks can show whether something odd is their own trouble or the whole market's. */
 const ENOUGH_TO_COMPARE = 10;
 
 /**

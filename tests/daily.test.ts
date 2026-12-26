@@ -99,6 +99,18 @@ describe('on a normal day', () => {
     expect(await runDaily(db, provider, evening('2026-12-21'))).toMatchObject({ day: '2026-12-21' });
   });
 
+  it('does not take old quotes for a day on which no stock traded', async () => {
+    const { db, market, provider, calls } = await setup({ symbols: names(30), today: '2026-12-21' });
+    const { stocks } = market;
+    market.stocks = Object.fromEntries(Object.entries(stocks).map(([name, bars]) => [name, bars.filter((bar) => bar.date <= FRIDAY)]));
+    expect(await runDaily(db, provider, evening('2026-12-21'))).toMatchObject({ incomplete: names(30), stopped: expect.stringContaining('for most stocks still an older price') });
+    market.stocks = stocks;
+    calls.length = 0;
+    expect(await runDaily(db, provider, evening('2026-12-21'))).toMatchObject({ incomplete: [], stopped: undefined });
+    expect(calls).toEqual(['available', 'quotes 12', 'quotes 12', 'quotes 6']);
+    expect(await db.dailyBar.count({ where: { date: '2026-12-21' } })).toBe(30);
+  });
+
   it('does not spend a call on every stock while the newest day is still incomplete', async () => {
     // Shares are there up to Tuesday, indices up to Monday. Bulk quotes would answer for Tuesday, and Monday would cost one call each.
     const { db, market, provider, calls } = await setup({ symbols: names(5), today: '2026-12-22' });
