@@ -93,20 +93,18 @@ async function saveMembers(db: Db, { index: name, asOf, members }: MemberList): 
   if (index.constituentsAsOf && index.constituentsAsOf > asOf) {
     throw new Error(`${name}: a list from ${index.constituentsAsOf} is already loaded, and one from ${asOf} would rewrite history`);
   }
-  const current = new Set((await db.constituentMembership.findMany({ where: { indexId: index.id, validTo: null } })).map((row) => row.symbol));
+  const rows = await db.constituentMembership.findMany({ where: { indexId: index.id, OR: [{ validTo: null }, { validFrom: asOf }] } });
+  const current = new Set(rows.filter((row) => row.validTo === null).map((row) => row.symbol));
   const listed = new Set(members.map((member) => member.symbol));
   const joined = [...listed].filter((symbol) => !current.has(symbol));
   const left = [...current].filter((symbol) => !listed.has(symbol));
+  // These came, went and came back in lists of the same day, so the second of those lists was wrong.
+  const back = joined.filter((symbol) => rows.some((row) => row.symbol === symbol));
 
   await db.$transaction([
     db.constituentMembership.updateMany({ where: { indexId: index.id, validTo: null, symbol: { in: left } }, data: { validTo: asOf } }),
-    ...joined.map((symbol) =>
-      db.constituentMembership.upsert({
-        where: { indexId_symbol_validFrom: { indexId: index.id, symbol, validFrom: asOf } },
-        create: { indexId: index.id, symbol, validFrom: asOf },
-        update: { validTo: null }, // It left and came back in lists of the same day, so the first of them was wrong.
-      }),
-    ),
+    db.constituentMembership.updateMany({ where: { indexId: index.id, validFrom: asOf, symbol: { in: back } }, data: { validTo: null } }),
+    db.constituentMembership.createMany({ data: joined.filter((symbol) => !back.includes(symbol)).map((symbol) => ({ indexId: index.id, symbol, validFrom: asOf })) }),
     db.marketIndex.update({ where: { id: index.id }, data: { constituentsAsOf: asOf } }),
   ]);
   return { index: name, members: listed.size, joined, left };

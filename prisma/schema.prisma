@@ -47,6 +47,7 @@ model MarketIndex {
 
 /// A stock was in the index from validFrom up to, but not including, validTo. Null validTo: it still is.
 /// Nothing is known about days before an index's first list, so those days must never be read as "no change".
+/// Triggers let a membership be ended, and refuse every other change.
 model ConstituentMembership {
   indexId   Int     @map("index_id")
   symbol    String

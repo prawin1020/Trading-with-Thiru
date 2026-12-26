@@ -86,8 +86,8 @@ nse-bhavcopy (end of day)   cm-market (live, 1-3 min late)        NSE's index li
   and can be worked out again at any time (view `adjusted_bars`).
 - **Demergers and unexplained jumps are not guessed at.** Figures that span one are blank and marked UNADJUSTED, and
   screens skip them.
-- **Index members keep their history** from the first import on, and stocks that leave are still kept up to date. So a
-  backtest will not mistake today's winners for yesterday's members.
+- **Index members keep their history** from the first import on, and the database refuses to erase it. Stocks that leave
+  are still kept up to date. So a backtest will not mistake today's winners for yesterday's members.
 - **What is wrong with the data is written down** in [docs/DATA_ISSUES.md](docs/DATA_ISSUES.md) after every sync.
   End-of-day prices are the source of truth; where the live feed disagrees, it is only noted.
 

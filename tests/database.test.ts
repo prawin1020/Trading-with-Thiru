@@ -26,6 +26,27 @@ it('protects index values in the same way', async () => {
   expect((await db.indexBar.findFirstOrThrow()).close).toBe(100);
 });
 
+it('lets an index membership be ended, and nothing else', async () => {
+  const db = await testDatabase();
+  await setMembers(db, { 'Nifty 50': ['TCS', 'INFY'] }, '2026-12-01');
+  await setMembers(db, { 'Nifty 50': ['TCS'] }, '2026-12-24');
+  const { indexId } = await db.constituentMembership.findFirstOrThrow();
+  const past = { indexId, symbol: 'INFY', validFrom: '2026-12-01' };
+  const open = { ...past, symbol: 'TCS' };
+  const history = [{ ...past, validTo: '2026-12-24' }, { ...open, validTo: null }];
+  expect(await db.constituentMembership.findMany({ orderBy: { symbol: 'asc' } })).toEqual(history);
+
+  const change = (where: typeof past, data: object) => db.constituentMembership.updateMany({ where, data });
+  await expect(change(past, { validTo: null })).rejects.toThrow();
+  await expect(change(past, { validTo: '2026-12-31' })).rejects.toThrow();
+  await expect(change(open, { validTo: '2026-11-30' })).rejects.toThrow();
+  await expect(change(open, { validFrom: '2020-01-01' })).rejects.toThrow();
+  await expect(change(open, { symbol: 'INFY', validFrom: '2020-01-01' })).rejects.toThrow();
+  await expect(db.constituentMembership.deleteMany()).rejects.toThrow();
+  await expect(db.$executeRaw`INSERT OR REPLACE INTO constituent_membership (index_id, symbol, valid_from) VALUES (${indexId}, 'INFY', '2026-12-01')`).rejects.toThrow();
+  expect(await db.constituentMembership.findMany({ orderBy: { symbol: 'asc' } })).toEqual(history);
+});
+
 it('restates prices through the adjusted_bars view and leaves the raw ones alone', async () => {
   const db = await testDatabase();
   await setMembers(db, { 'Nifty 50': ['SPLIT', 'DEMERGED', 'UNCHECKED'] });

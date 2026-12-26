@@ -102,6 +102,9 @@ describe('importLists', () => {
     for (const symbols of [['TCS', 'INFY'], ['TCS'], ['TCS', 'INFY']]) await setMembers(db, { 'Nifty 50': symbols }, '2026-12-27');
     expect(await currentMembers(db, 'Nifty 50')).toEqual(['INFY', 'TCS']);
     expect(await db.constituentMembership.count()).toBe(2);
+    // At a later rebalance too. The stock was a member all along.
+    for (const symbols of [['TCS'], ['TCS', 'INFY'], ['TCS'], ['TCS', 'INFY']]) await setMembers(db, { 'Nifty 50': symbols }, '2027-03-31');
+    for (const day of ['2026-12-27', '2027-03-30', '2027-03-31', '2027-04-01']) expect(await membersOn(db, 'Nifty 50', day)).toEqual(['INFY', 'TCS']);
   });
 });
 
