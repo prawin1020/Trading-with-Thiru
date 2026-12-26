@@ -8,6 +8,7 @@
  */
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
+import * as z from 'zod';
 import { openDatabase, type Db } from '../db/client.ts';
 import { istDate } from '../market/dates.ts';
 import { MIN_CALL_INTERVAL_MS } from '../sync/config.ts';
@@ -83,6 +84,10 @@ function reason(error: unknown): string {
 }
 
 async function importFiles(db: Db): Promise<void> {
+  const today = istDate(Date.now());
+  if (options.date !== undefined && !(z.iso.date().safeParse(options.date).success && options.date <= today)) {
+    throw new UsageError(`--date takes the day the files were downloaded, such as ${today}`);
+  }
   const { lists, missing } = new Manifest().readLists(options.date);
   if (lists.length === 0) throw new Error('There are no lists in data/constituents/raw/ yet. Run: npm run constituents -- download');
   for (const { index, members, joined, left } of await importLists(db, lists)) {

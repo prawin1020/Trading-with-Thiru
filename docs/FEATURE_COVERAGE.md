@@ -27,6 +27,23 @@ Checked against live replies on 27 December 2026 (prices of 24 December). NSE's 
 | Delivery % | **BLOCKED** | `deliveryQty` exists but was 0 in every daily bar checked |
 | Circuit hit, circuit count | **BLOCKED** | No tool returns price bands |
 
+How each figure is worked out. All of them use prices adjusted for splits and bonuses, and leave dividends out.
+
+| Figure | Definition |
+|---|---|
+| Returns | Close to close, from the last trading day on or before the same date so many months earlier. 1W goes back 7 days, YTD to 31 December. 1D uses NSE's own previous close |
+| 52-week high and low | Highest high and lowest low of the last 12 calendar months, today included |
+| DMA | Mean of the last N closes |
+| EMA | Weight 2 / (N + 1), started with the mean of the first N closes |
+| RSI 14, ATR 14 | Wilder's smoothing |
+| 30-day volatility | Sample standard deviation of the last 30 daily changes, times √252 |
+| Volume against its 20-day average | Today is one of the 20 days |
+| Relative strength | The stock's return minus the Nifty 50's between the same two days, in percentage points |
+| Crossovers | Flagged on the day one line moves above or below the other. Golden cross: DMA 50 above DMA 200. Death cross: below |
+
+For RELIANCE on 24 December 2026, NSE's own tools give the same DMA 50, 52-week high and low, and dates. Their
+volatility is 18.08 and the app's 18.05, because `get_volatility` takes 29 logarithmic changes and the population formula.
+
 ### Sectors, indices and the market
 
 | Field | Status | Source or reason |

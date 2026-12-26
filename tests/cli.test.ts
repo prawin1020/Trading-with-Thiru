@@ -133,6 +133,10 @@ describe.concurrent('npm run sync', () => {
   });
 });
 
+it.each(['27-12-2026', '2026-02-30', '2999-01-01'])('npm run constituents -- import: refuses the date %s', async (date) => {
+  expect(await command('constituents', ['import', '--date', date])).toEqual({ code: 2, output: expect.stringContaining('--date takes the day the files were downloaded') });
+});
+
 it('npm run constituents -- status: counts and overlaps', async () => {
   const { output } = await command('constituents', ['status']);
   expect(output).toMatch(/Nifty Healthcare Index +2 +1 +0 +24 Dec 2026/);
