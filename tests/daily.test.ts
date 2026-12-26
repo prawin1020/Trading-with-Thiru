@@ -204,6 +204,33 @@ describe('trouble with single stocks', () => {
     expect(calls).toHaveLength(before);
   });
 
+  it('tries a stock again on the next new day after its history could not be read', async () => {
+    const { db, market, provider, hooks } = await setup({ symbols: ['A', 'B'], today: '2026-12-22' });
+    hooks.before = (call) => {
+      if (call.startsWith('history B')) throw new Error('Unexpected response');
+    };
+    expect(await runDaily(db, provider, evening('2026-12-22'))).toMatchObject({ incomplete: ['B'] });
+    hooks.before = () => {};
+    market.today = '2026-12-23';
+    misquote(provider, { B: { close: 101 } }); // Nothing to compare it with, as the day before is missing.
+    expect(await runDaily(db, provider, evening('2026-12-23'))).toMatchObject({ day: '2026-12-23', incomplete: [] });
+    const bars = await db.dailyBar.findMany({ where: { symbol: 'B', date: { gt: FRIDAY } }, orderBy: { date: 'asc' } });
+    expect(bars.map(({ date, close }) => `${date} ${close}`)).toEqual(['2026-12-21 100', '2026-12-22 100', '2026-12-23 100']);
+  });
+
+  it('takes a stock back when NSE knows it again', async () => {
+    const { db, market, provider } = await setup({ symbols: ['A', 'B'], today: '2026-12-21' });
+    const { B } = market.stocks;
+    delete market.stocks.B;
+    for (const today of ['2026-12-21', '2026-12-22']) {
+      market.today = today;
+      expect(await runDaily(db, provider, evening(today))).toMatchObject({ day: today, incomplete: ['B'] });
+    }
+    market.stocks.B = B!;
+    market.today = '2026-12-23';
+    expect(await runDaily(db, provider, evening('2026-12-23'))).toMatchObject({ incomplete: [] });
+  });
+
   /** Quotes that show something else than the history does. */
   function misquote(provider: PriceProvider, wrong: Record<string, Partial<RawBar>>) {
     const { latestBars } = provider;
@@ -228,6 +255,21 @@ describe('trouble with single stocks', () => {
     misquote(provider, Object.fromEntries(names(12).map((symbol) => [symbol, { prevClose: 99 }])));
     expect(await runDaily(db, provider, evening('2026-12-21'))).toMatchObject({ day: '2026-12-21', incomplete: [] });
     expect(count(calls, 'history')).toBe(0);
+  });
+
+  it('does not mistake many stocks that lack days for a session that NSE left out', async () => {
+    const lagging = names(8);
+    const moving = Object.fromEntries(lagging.map((symbol) => [symbol, stockBars(DAYS, (_, i) => 100 + i)]));
+    const { db, market, provider, hooks } = await setup({ symbols: [...lagging, 'T1', 'T2', 'VEDL'], bars: moving, today: '2026-12-22' });
+    hooks.before = (call) => {
+      if (call.startsWith('history S')) throw new Error('Unexpected response');
+    };
+    expect((await runDaily(db, provider, evening('2026-12-22'))).incomplete).toEqual(lagging);
+    hooks.before = () => {};
+    market.today = '2026-12-23';
+    misquote(provider, { VEDL: { close: 887, prevClose: 86.97, volume: 250 } });
+    expect(await runDaily(db, provider, evening('2026-12-23'))).toMatchObject({ incomplete: [] });
+    expect(await figures(db, 'VEDL')).toMatchObject({ date: '2026-12-23', close: 100 });
   });
 
   it('gives up when all of them fail', async () => {

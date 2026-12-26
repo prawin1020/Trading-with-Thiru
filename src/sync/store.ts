@@ -138,3 +138,7 @@ export function recordIssues(db: Db, issues: Issue[]) {
 export async function recordError(db: Db, kind: 'stock' | 'index', name: string, error: string): Promise<void> {
   await db.syncState.upsert({ where: { kind_name: { kind, name } }, create: { kind, name, error }, update: { error } });
 }
+
+export async function clearError(db: Db, kind: 'stock' | 'index', name: string): Promise<void> {
+  await db.syncState.update({ where: { kind_name: { kind, name } }, data: { error: null } });
+}

@@ -6,7 +6,7 @@ import { MAX_FAILURES_IN_A_ROW, syncConfig } from './config.ts';
 import { derive } from './derive.ts';
 import { loadActions, loadHistory } from './load.ts';
 import { expectedDay, stockGroups } from './plan.ts';
-import { recordError, recordIssues, saveIndexBars, saveStockBars } from './store.ts';
+import { clearError, recordError, recordIssues, saveIndexBars, saveStockBars } from './store.ts';
 
 export interface DailyResult {
   /** The newest day that is now in the database. */
@@ -116,20 +116,25 @@ async function addIndexDays(db: Db, provider: PriceProvider, since: IsoDate): Pr
   return days.map(({ date }) => date);
 }
 
-/** Adds the newest day for all stocks, up to 50 with each call. Those that lack earlier days need their history anyway. */
+/**
+ * Adds the newest day for all stocks, up to 50 with each call. Those that lack
+ * earlier days as well are left to their history call. If that has failed
+ * before, they are asked about here first, which costs next to nothing.
+ */
 async function addLatestBars(db: Db, provider: PriceProvider, symbols: string[], day: IsoDate): Promise<void> {
   const states = await stockStates(db);
   const [lastDay = day] = await tradingDays(db, { before: day, limit: 1 });
+  const lacksOnlyToday = (symbol: string) => states.get(symbol)!.coveredTo! >= lastDay;
   const lacking = symbols.filter((symbol) => {
-    const coveredTo = states.get(symbol)?.coveredTo;
-    return coveredTo && coveredTo < day && coveredTo >= lastDay;
+    const state = states.get(symbol);
+    return state?.coveredTo && state.coveredTo < day && (lacksOnlyToday(symbol) || state.error);
   });
   const known = await recentTrading(db);
 
   for (let i = 0; i < lacking.length; i += provider.limits.quotesPerCall) {
     const batch = lacking.slice(i, i + provider.limits.quotesPerCall);
     const bars = await provider.latestBars(batch);
-    const doubtful = fromSideMarkets(bars, known);
+    const doubtful = fromSideMarkets(new Map([...bars].filter(([symbol]) => lacksOnlyToday(symbol))), known);
     for (const symbol of batch) {
       const bar = bars.get(symbol);
       if (!bar) {
@@ -137,7 +142,9 @@ async function addLatestBars(db: Db, provider: PriceProvider, symbols: string[],
         await db.$transaction(recordIssues(db, [{ kind: 'not found', subject: symbol, date: day, detail: 'No longer known under this symbol: renamed or delisted' }]));
         continue;
       }
-      if (doubtful.has(symbol)) continue; // The history call, which comes next, says which market a price is from.
+      if (states.get(symbol)!.error) await clearError(db, 'stock', symbol); // The source answers for it again, so it gets another try.
+      // The history call, which comes next, brings all missing days and says which market a price is from.
+      if (!lacksOnlyToday(symbol) || doubtful.has(symbol)) continue;
       if (bar.date > day) continue; // Published this very minute. The next run takes it.
       // An older bar means that the stock has not traded since. Either way, nothing is missing between the last day and this one.
       await saveStockBars(db, symbol, { bars: [bar] }, provider.name, { from: lastDay, to: day });
