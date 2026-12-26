@@ -146,7 +146,9 @@ function planTable(plan: WorkItem[]): string {
   );
 }
 
-const count = (n: number) => n.toLocaleString('en-IN');
+function count(n: number): string {
+  return n.toLocaleString('en-IN');
+}
 
 function duration(calls: number): string {
   const minutes = Math.ceil((calls * syncConfig.secondsBetweenCalls) / 60);
@@ -156,9 +158,10 @@ function duration(calls: number): string {
 async function compareWithLive({ db, api }: Nse): Promise<void> {
   const newest = await latestDay(db);
   if (!newest) throw new Error('There is no history to compare yet.');
-  const { indices, stocks, disagreements } = await crosscheck(db, api, newest);
-  console.log(`Compared the 52-week ranges of ${indices} indices and ${stocks} stocks with NSE's live feed   [EOD ${day(newest)}]`);
-  if (indices + stocks === 0) console.log('The live feed is already a day further. Try again after the evening update.');
+  const { indices, stocks, disagreements, failures } = await crosscheck(db, api, newest);
+  console.log(`Compared the 52-week ranges of ${indices.length} indices and ${stocks.length} stocks with NSE's live feed   [EOD ${day(newest)}]`);
+  for (const { what, reason } of failures) console.log(`  Not compared: ${what}: ${reason}`);
+  if (indices.length + stocks.length === 0) return console.log('Nothing could be compared. If the market has opened since, try again after the evening update.');
   for (const { subject, detail } of disagreements) console.log(`  ${subject}: ${detail}`);
   console.log(disagreements.length === 0 ? 'They all agree.' : `${disagreements.length} disagree. The end-of-day figure stays in use, and docs/DATA_ISSUES.md lists them.`);
 }

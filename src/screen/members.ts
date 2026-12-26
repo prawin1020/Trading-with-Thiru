@@ -32,7 +32,7 @@ export async function membersByDistanceFromHigh(db: Db, index: string, day: IsoD
       : state?.error ? state.error
       : !state?.coveredTo ? 'no history loaded yet'
       : state.coveredTo < day ? `prices complete only up to ${state.coveredTo}`
-      : 'no trading on this day';
+      : 'NSE has no usable price for this day';
     result.unranked.push({ symbol, reason });
   }
   result.ranked.sort((a, b) => b.pctFrom52wHigh! - a.pctFrom52wHigh!);

@@ -41,7 +41,7 @@ async function setup({ symbols, bars = {}, actions = {}, today }: Setup) {
     await saveActions(db, symbol, [], { from: '2021-12-18', to: FRIDAY });
   }
   await derive(db, symbols);
-  return { db, market, ...fakeProvider(market) };
+  return { db, market, ...fakeProvider(market, { quotesPerCall: 12 }) };
 }
 
 const names = (count: number) => Array.from({ length: count }, (_, i) => `S${100 + i}`);
@@ -49,13 +49,13 @@ const count = (calls: string[], what: string) => calls.filter((call) => call.sta
 const figures = (db: Db, symbol: string) => db.indicator.findFirstOrThrow({ where: { symbol }, orderBy: { date: 'desc' } });
 
 describe('on a normal day', () => {
-  it('adds the day for 120 stocks with six calls and the 25 routine checks', async () => {
-    const { db, provider, calls } = await setup({ symbols: names(120), today: '2026-12-21' });
+  it('adds the day for all stocks with a few bulk calls and the 25 routine checks', async () => {
+    const { db, provider, calls } = await setup({ symbols: names(30), today: '2026-12-21' });
     const result = await runDaily(db, provider, evening('2026-12-21'));
-    expect(calls.filter((call) => !call.startsWith('actions'))).toEqual(['available', 'index day 2026-12-21', 'index day 2026-12-20', 'quotes 50', 'quotes 50', 'quotes 20']);
+    expect(calls.filter((call) => !call.startsWith('actions'))).toEqual(['available', 'index day 2026-12-21', 'index day 2026-12-20', 'quotes 12', 'quotes 12', 'quotes 6']);
     expect(count(calls, 'actions')).toBe(syncConfig.actionRefreshesPerDay);
     expect(result).toEqual({ day: '2026-12-21', newDays: ['2026-12-21'], actionsChecked: 25, incomplete: [], neverLoaded: [], stopped: undefined });
-    expect(await db.indicator.count({ where: { date: '2026-12-21' } })).toBe(120);
+    expect(await db.indicator.count({ where: { date: '2026-12-21' } })).toBe(30);
     expect(await db.indexBar.count({ where: { date: '2026-12-21' } })).toBe(2);
   });
 
@@ -73,18 +73,18 @@ describe('on a normal day', () => {
   });
 
   it('finds out about a holiday with a single call', async () => {
-    const { db, provider, calls } = await setup({ symbols: names(60), today: FRIDAY });
+    const { db, provider, calls } = await setup({ symbols: ['A', 'B'], today: FRIDAY });
     expect(await runDaily(db, provider, evening('2026-12-21'))).toMatchObject({ day: FRIDAY, newDays: [], stopped: undefined });
     expect(calls).toEqual(['available']);
   });
 
   it('checks every stock in turn', async () => {
-    const { db, market, provider, calls } = await setup({ symbols: names(60), today: '2026-12-21' });
-    for (const today of ['2026-12-21', '2026-12-22', '2026-12-23']) {
+    const { db, market, provider, calls } = await setup({ symbols: names(40), today: '2026-12-21' });
+    for (const today of ['2026-12-21', '2026-12-22']) {
       market.today = today;
       await runDaily(db, provider, evening(today));
     }
-    expect(new Set(calls.filter((call) => call.startsWith('actions'))).size).toBe(60);
+    expect(new Set(calls.filter((call) => call.startsWith('actions'))).size).toBe(40);
   });
 
   it('waits while NSE has loaded shares but not indices', async () => {
@@ -95,6 +95,14 @@ describe('on a normal day', () => {
     expect(calls).toEqual(['available', 'index day 2026-12-21']);
     market.indices = indices;
     expect(await runDaily(db, provider, evening('2026-12-21'))).toMatchObject({ day: '2026-12-21' });
+  });
+
+  it('does not spend a call on every stock while the newest day is still incomplete', async () => {
+    // Shares are there up to Tuesday, indices up to Monday. Bulk quotes would answer for Tuesday, and Monday would cost one call each.
+    const { db, market, provider, calls } = await setup({ symbols: names(5), today: '2026-12-22' });
+    market.indices = Object.fromEntries(Object.entries(market.indices).map(([name, bars]) => [name, bars.filter((bar) => bar.date <= '2026-12-21')]));
+    expect(await runDaily(db, provider, evening('2026-12-22'))).toMatchObject({ day: FRIDAY, newDays: [] });
+    expect(count(calls, 'history')).toBe(0);
   });
 
   it('counts a stock without trading as up to date', async () => {
@@ -138,10 +146,17 @@ describe('on the day of a split', () => {
   const bonus: CorporateAction = { exDate: '2026-12-21', actionType: 'BONUS', purpose: 'Bonus 1:1', adjustmentFactor: 0.5 };
 
   it('checks the stock at once and shows no crash', async () => {
-    const { db, provider, calls } = await setup({ symbols: [...names(40), 'ZBONUS'], bars: { ZBONUS: halved }, actions: { ZBONUS: [bonus] }, today: '2026-12-21' });
+    const { db, provider, calls } = await setup({ symbols: [...names(26), 'ZBONUS'], bars: { ZBONUS: halved }, actions: { ZBONUS: [bonus] }, today: '2026-12-21' });
     await runDaily(db, provider, evening('2026-12-21'));
     expect(calls.find((call) => call.startsWith('actions'))).toBe('actions ZBONUS');
     expect(await figures(db, 'ZBONUS')).toMatchObject({ date: '2026-12-21', ret1d: 0, ret1m: 0, pctFrom52wHigh: 0, unadjustedFields: null });
+  });
+
+  it('checks it before the days that other stocks lack, which may use up the budget', async () => {
+    const { db, provider, calls } = await setup({ symbols: ['A', 'ZBONUS'], bars: { ZBONUS: stockBars(DAYS, (day) => (day < '2026-12-22' ? 100 : 50)) }, today: '2026-12-22' });
+    await runDaily(db, provider, evening('2026-12-22'));
+    const order = calls.filter((call) => /^(actions|history)/.test(call));
+    expect(order.slice(0, 2)).toEqual(['actions ZBONUS', 'history A 2026-12-22']);
   });
 
   it('marks the stock while NSE has not listed the event yet, and corrects it later', async () => {
@@ -190,7 +205,7 @@ describe('trouble with single stocks', () => {
   });
 
   it('gives up when all of them fail', async () => {
-    const { db, provider, calls, hooks } = await setup({ symbols: names(40), today: '2026-12-22' });
+    const { db, provider, calls, hooks } = await setup({ symbols: names(15), today: '2026-12-22' });
     hooks.before = (call) => {
       if (call.startsWith('history')) throw new Error('Unexpected response');
     };

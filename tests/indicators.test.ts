@@ -135,6 +135,17 @@ describe('crossovers', () => {
   });
 });
 
+describe('the first day a figure exists', () => {
+  it.each([
+    ['atr14', 14], ['rsi14', 15], ['dma20', 20], ['ema20', 20], ['volumeVs20d', 20], ['volatility30d', 31], ['dma50', 50], ['ema50', 50],
+    ['ema20Over50Cross', 51], ['dma100', 100], ['dma200', 200], ['dma50Over200Cross', 201], ['priceOver200Cross', 201],
+  ] as const)('%s needs %i days', (figure, days) => {
+    const zigzag = series((i) => (i % 2 === 0 ? 100 : 110));
+    expect(compute(zigzag.slice(-days))[figure]).toEqual(expect.any(Number));
+    expect(compute(zigzag.slice(-days + 1))[figure]).toBeNull();
+  });
+});
+
 describe('when something is missing', () => {
   it('leaves figures blank that a young stock cannot have', () => {
     const figures = compute(series((i) => 100 + i).slice(-30));

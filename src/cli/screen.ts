@@ -10,7 +10,7 @@
 import { parseArgs } from 'node:util';
 import { BENCHMARK, latestDay } from '../db/calendar.ts';
 import { openDatabase, type Db } from '../db/client.ts';
-import { addMonths, type IsoDate } from '../market/dates.ts';
+import type { IsoDate } from '../market/dates.ts';
 import { findSector, LEADER_SECTORS } from '../market/sectors.ts';
 import { membersByDistanceFromHigh, type Members } from '../screen/members.ts';
 import { breadth, rankSectors, sectorLeaders, type IndexStanding, type SectorView } from '../screen/sectors.ts';
@@ -76,7 +76,11 @@ async function printBreadth(db: Db, today: IsoDate): Promise<void> {
   const rows = [];
   for (const { name, index } of [{ name: 'Nifty 500', index: 'Nifty 500' }, ...ranked.map(({ sector, index }) => ({ name: sector, index }))]) {
     const b = await breadth(db, index, today);
-    rows.push([name, b.members === 0 ? 'BLOCKED: no member list' : `${b.counted} of ${b.members}`, String(b.advances), String(b.declines), whole(b.pctAboveDma50), whole(b.pctAboveDma200)]);
+    rows.push(
+      b.members === 0
+        ? [name, 'BLOCKED: no member list', 'n/a', 'n/a', 'n/a', 'n/a']
+        : [name, `${b.counted} of ${b.members}`, String(b.advances), String(b.declines), whole(b.pctAboveDma50), whole(b.pctAboveDma200)],
+    );
   }
   console.log(table([{ title: 'Universe', align: 'left' }, { title: 'Stocks counted' }, { title: 'Up' }, { title: 'Down' }, { title: 'Above DMA 50 %' }, { title: 'Above DMA 200 %' }], rows));
 }
@@ -105,6 +109,7 @@ async function printStock(db: Db, today: IsoDate): Promise<void> {
   if (figures.date < today) console.log(`No newer price than ${day(figures.date)}, while the market's newest day is ${day(today)}.`);
   console.log(`In: ${stock.memberships.map((row) => row.index.name).sort().join(', ')}\n`);
   const cross = (value: number | null) => (value === null ? 'n/a' : value > 0 ? 'crossed above today' : value < 0 ? 'crossed below today' : 'no cross today');
+  const lastCross = (date: IsoDate | null) => (date ? day(date) : figures.dma50Over200Cross === null ? 'n/a' : 'none on record');
   const rows: [string, string][] = [
     ['Close', price(figures.close)],
     ...(['1d', '1w', '1m', '3m', '6m', 'Ytd', '1y', '3y', '5y'] as const).map((period): [string, string] => [`Return ${period.toUpperCase()} %`, pct(figures[`ret${period}`])]),
@@ -120,8 +125,8 @@ async function printStock(db: Db, today: IsoDate): Promise<void> {
     ['RS vs Nifty 50, 3M', pct(figures.rsNifty3m)],
     ['RS vs Nifty 50, 6M', pct(figures.rsNifty6m)],
     ['DMA 50 / DMA 200', cross(figures.dma50Over200Cross)],
-    ['Last golden cross', figures.goldenCrossOn ? day(figures.goldenCrossOn) : `none since ${day(addMonths(figures.historyFrom, 10))} or before`],
-    ['Last death cross', figures.deathCrossOn ? day(figures.deathCrossOn) : 'none on record'],
+    ['Last golden cross', lastCross(figures.goldenCrossOn)],
+    ['Last death cross', lastCross(figures.deathCrossOn)],
     ['EMA 20 / EMA 50', cross(figures.ema20Over50Cross)],
     ['Price / DMA 200', cross(figures.priceOver200Cross)],
     ['History from', day(figures.historyFrom)],
@@ -166,4 +171,6 @@ function printMembers({ ranked, unranked }: Members, limit: number): void {
   for (const { symbol, reason } of unranked) console.log(`Not ranked: ${symbol}: ${reason}`);
 }
 
-const whole = (n: number | null) => (n === null ? 'n/a' : n.toFixed(0));
+function whole(n: number | null): string {
+  return n === null ? 'n/a' : n.toFixed(0);
+}

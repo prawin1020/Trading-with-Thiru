@@ -95,7 +95,8 @@ const liveIndexSchema = z.object({
   index: z.object({ timeVal: z.string(), yearHigh: positive.optional(), yearLow: positive.optional() }),
 });
 const liveStocksSchema = z.object({
-  stocks: z.array(z.object({ symbol: z.string(), fiftyTwoWeekHigh: z.number(), fiftyTwoWeekLow: z.number(), latestTimestamp: z.string() })),
+  // The list also holds the indicative values of ETFs, which have no range.
+  stocks: z.array(z.object({ symbol: z.string(), fiftyTwoWeekHigh: z.number().nullable(), fiftyTwoWeekLow: z.number().nullable(), latestTimestamp: z.string() })),
 });
 /** `day` is the one the live feed describes. */
 export interface LiveRange {

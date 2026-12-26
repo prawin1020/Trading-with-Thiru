@@ -1,46 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { BENCHMARK } from '../src/db/calendar.ts';
-import type { Db } from '../src/db/client.ts';
 import { addMonths } from '../src/market/dates.ts';
 import { NoDataError, SourceUnavailableError } from '../src/providers/price-provider.ts';
-import { runBackfill, type BackfillHooks } from '../src/sync/backfill.ts';
-import { indicesWithHistory } from '../src/sync/config.ts';
 import { loadHistory } from '../src/sync/load.ts';
 import { chunksNeeded, expectedDay, nextChunk, planBackfill, stockGroups } from '../src/sync/plan.ts';
-import { saveIndexBars } from '../src/sync/store.ts';
-import { fakeProvider, indexBars, stockBars, weekdays, type Market } from './fake-provider.ts';
+import { backfill, FIVE_YEARS, historyCalls, market, quiet, TODAY } from './backfill-fixture.ts';
+import { fakeProvider, stockBars, weekdays } from './fake-provider.ts';
 import { setMembers, testDatabase } from './test-database.ts';
-
-const TODAY = '2026-12-24';
-const FIVE_YEARS = weekdays('2021-12-27', TODAY);
-/** Enough for an index that nothing is computed from. Only the Nifty 50 has to show every trading day. */
-const NOW_AND_THEN = FIVE_YEARS.filter((_, i) => i % 20 === 0);
-
-/** A market in which every stock has five years of prices, except NEWCO, which was listed on 10 August 2026. */
-function market(symbols: string[]): Market {
-  return {
-    today: TODAY,
-    stocks: Object.fromEntries(symbols.map((symbol) => [symbol, stockBars(symbol === 'NEWCO' ? weekdays('2026-08-10', TODAY) : FIVE_YEARS, (_, i) => 100 + (i % 10))])),
-    indices: Object.fromEntries(indicesWithHistory.map((index) => [index, indexBars(index, index === BENCHMARK ? FIVE_YEARS : NOW_AND_THEN, (_, i) => 20_000 + i)])),
-    actions: {},
-  };
-}
-
-const quiet = (more: Partial<BackfillHooks> = {}): BackfillHooks => ({ onDone() {}, onFailed() {}, onWait() {}, sleep: async () => {}, ...more });
-
-/** What `npm run sync -- backfill --start` does: plan from what is stored, then work through it. */
-async function backfill(db: Db, { provider }: ReturnType<typeof fakeProvider>, months = 13, hooks = quiet()) {
-  const plan = await planBackfill(db, provider.limits, TODAY, months);
-  return { plan, result: await runBackfill(db, provider, plan, hooks) };
-}
-
-const historyCalls = (calls: string[]) => calls.filter((call) => call.startsWith('history'));
-const contents = async (db: Db) => ({
-  bars: await db.dailyBar.findMany({ omit: { fetchedAt: true }, orderBy: [{ symbol: 'asc' }, { date: 'asc' }] }),
-  indexBars: await db.indexBar.count(),
-  figures: await db.indicator.findMany({ orderBy: { symbol: 'asc' } }),
-  states: await db.syncState.findMany({ omit: { updatedAt: true }, orderBy: [{ kind: 'asc' }, { name: 'asc' }] }),
-});
 
 describe('nextChunk', () => {
   const goal = { from: '2025-11-24', to: TODAY };
@@ -108,43 +73,6 @@ describe('a backfill', () => {
     expect(result).toEqual({ failed: 0 });
     expect(await planBackfill(db, source.provider.limits, TODAY, 13)).toEqual([]);
     expect(await db.indicator.findMany({ select: { symbol: true, date: true, dma200: true, ret1y: true } })).toMatchObject([{ symbol: 'A', date: TODAY, dma200: expect.any(Number), ret1y: expect.any(Number) }, { symbol: 'B' }]);
-  });
-
-  /** Kills the job at the given call, starts it again, and compares with a run that nobody disturbed. */
-  async function killAt(kill: number, prepare: () => Promise<Db>, reference: { calls: string[]; contents: unknown }) {
-    const db = await prepare();
-    const source = fakeProvider(market(['A', 'NEWCO']));
-    const controller = new AbortController();
-    source.hooks.before = (_call, count) => {
-      if (count !== kill) return;
-      controller.abort();
-      throw new Error('killed');
-    };
-    await expect(backfill(db, source, 13, quiet({ signal: controller.signal }))).rejects.toThrow('killed');
-    await backfill(db, source);
-    expect(await contents(db)).toEqual(reference.contents);
-    // The call that was cut off is the only one made twice.
-    expect(source.calls.toSpliced(kill - 1, 1)).toEqual(reference.calls);
-  }
-
-  const withStocks = async () => {
-    const db = await testDatabase();
-    await setMembers(db, { 'Nifty 50': ['A', 'NEWCO'] });
-    const goal = { from: addMonths(TODAY, -13), to: TODAY };
-    await saveIndexBars(db, Object.values(market([]).indices).flat().filter((bar) => bar.date >= goal.from), 'fake', goal);
-    return db;
-  };
-
-  it.each([
-    ['stock', withStocks, (calls: number) => Array.from({ length: calls }, (_, i) => i + 1)],
-    ['index', testDatabase, (calls: number) => [1, 2, 3, calls]],
-  ])('can be killed at any %s call, and then fetches only what is missing', async (_kind, prepare, kills) => {
-    const db = await prepare();
-    const source = fakeProvider(market(['A', 'NEWCO']));
-    await backfill(db, source);
-    const reference = { calls: source.calls, contents: await contents(db) };
-    expect(reference.calls.length).toBeGreaterThan(8);
-    for (const kill of kills(reference.calls.length)) await killAt(kill, prepare, reference);
   });
 
   it('extends to five years without asking again for the first 13 months', async () => {

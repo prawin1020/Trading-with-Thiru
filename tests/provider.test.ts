@@ -51,6 +51,21 @@ it('refuses a reply that does not lead back in time', async () => {
   await expect(provider({ get_stock_history: () => reply }).stockHistory('RELIANCE', '2026-12-24')).rejects.toThrow('no earlier');
 });
 
+describe('index history around the two-year edge of what NSE holds in memory', () => {
+  // On 27 December 2026 NSE answered a request for 2025 with nothing before 27 December 2024, though it had those days too.
+  const now = () => Date.parse('2026-12-27T02:45+05:30');
+  const chunkEndingOn = (to: string, next_end_date: string) =>
+    new NseMcpProvider(fakeNse({ get_index_history: () => ({ ...realResponse('get_index_history'), next_end_date }) }).api, now).indexHistory('Nifty 50', to);
+
+  it.each([
+    ['a request across the edge', '2025-12-23', '2024-12-22', '2024-12-27'],
+    ['one from inside', '2026-12-24', '2025-12-23', '2025-12-24'],
+    ['one from before', '2024-12-26', '2023-12-25', '2023-12-26'],
+  ])('settles only the days it was given: %s', async (_case, to, nextEndDate, from) => {
+    expect((await chunkEndingOn(to, nextEndDate)).from).toBe(from);
+  });
+});
+
 describe('what a failure means', () => {
   const failsWith = async (error: Error) => {
     const answers = { get_stock_history: throws(error), get_index_history: throws(error) };

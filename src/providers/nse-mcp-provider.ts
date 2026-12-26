@@ -1,5 +1,5 @@
 import type { CorporateAction } from '../market/adjust.ts';
-import { addDays, type IsoDate } from '../market/dates.ts';
+import { addDays, addMonths, istDate, type IsoDate } from '../market/dates.ts';
 import type { IndexValue, NseApi } from '../market/nse-api.ts';
 import { isOutage, ToolError } from '../mcp/connection.ts';
 import { AccessDeniedError, BudgetExhaustedError } from '../mcp/polite-fetch.ts';
@@ -16,7 +16,10 @@ export class NseMcpProvider implements PriceProvider {
   readonly name = 'NSE MCP';
   readonly limits = NSE_LIMITS;
 
-  constructor(private readonly api: NseApi) {}
+  constructor(
+    private readonly api: NseApi,
+    private readonly now: () => number = Date.now,
+  ) {}
 
   async available(): Promise<{ from: IsoDate; to: IsoDate }> {
     return (await ask(this.api.stockDates())).data;
@@ -52,9 +55,16 @@ export class NseMcpProvider implements PriceProvider {
     return (await ask(this.api.indexSnapshot(date))).data.map(indexBar);
   }
 
+  /**
+   * NSE holds the last two years of index values in memory. A request that ends
+   * there is answered from there alone, and cut off without a word where that
+   * memory begins. The older days need a request of their own.
+   */
   async indexHistory(index: string, to: IsoDate): Promise<HistoryChunk<IndexBar>> {
     const { data } = await ask(this.api.indexHistoryChunk(index, to));
-    return { from: startOfChunk(data.next_end_date, to), bars: data.data.map(indexBar) };
+    const from = startOfChunk(data.next_end_date, to);
+    const memoryStart = addMonths(istDate(this.now()), -24);
+    return { from: from < memoryStart && memoryStart <= to ? memoryStart : from, bars: data.data.map(indexBar) };
   }
 
   async corporateActions(symbol: string, from: IsoDate, to: IsoDate): Promise<CorporateAction[]> {

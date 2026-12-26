@@ -9,15 +9,17 @@ import { importLists } from '../src/universe/constituents.ts';
 
 /** An empty database of its own for the running test. */
 export async function testDatabase(): Promise<Db> {
-  const dir = mkdtempSync(join(tmpdir(), 'india-screener-test-'));
-  const file = join(dir, 'test.db');
+  const file = join(temporaryDirectory(), 'test.db');
   copyFileSync(inject('emptyDatabase'), file);
   const db = await openDatabase(`file:${file}`);
-  onTestFinished(async () => {
-    await db.$disconnect();
-    rmSync(dir, { recursive: true });
-  });
+  onTestFinished(() => db.$disconnect());
   return db;
+}
+
+function temporaryDirectory(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'india-screener-test-'));
+  onTestFinished(() => rmSync(dir, { recursive: true }));
+  return dir;
 }
 
 /** Fills index lists without the size check that real files have to pass. */

@@ -12,7 +12,7 @@ export interface Market {
 }
 
 /** A price source over prepared bars, with NSE's limits and its way of saying that there is nothing. */
-export function fakeProvider(market: Market) {
+export function fakeProvider(market: Market, limits: Partial<PriceProvider['limits']> = {}) {
   const calls: string[] = [];
   /** Runs before each answer. Throw here to make the call fail. */
   const hooks = { before: (_call: string, _count: number): void => {} };
@@ -30,7 +30,7 @@ export function fakeProvider(market: Market) {
   };
   const provider: PriceProvider = {
     name: 'fake',
-    limits: { quotesPerCall: 50, stockHistoryMonths: 3, indexHistoryMonths: 12 },
+    limits: { quotesPerCall: 50, stockHistoryMonths: 3, indexHistoryMonths: 12, ...limits },
     available: () => answer('available', () => ({ from: '2021-12-27', to: market.today })),
     latestBars: (symbols) =>
       answer(`quotes ${symbols.length}`, () => new Map(symbols.flatMap((symbol) => {

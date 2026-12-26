@@ -18,7 +18,7 @@ export const { research: RESEARCH_SECTORS, leaders: LEADER_SECTORS } = schema.pa
 
 /** Accepts "healthcare", "nifty pharma" or "Nifty PSU Bank", and gives the index name. A plain sector name means its leader. */
 export function findSector(query: string): string | undefined {
-  const normalise = (name: string) => name.toLowerCase().replace(/^nifty\s*/, '').replace(/\s+index$/, '').trim();
+  const normalise = (name: string) => name.toLowerCase().replace(/^nifty\s*/, '').trim();
   const leader = LEADER_SECTORS.find(({ sector }) => normalise(sector) === normalise(query));
   return leader?.index ?? RESEARCH_SECTORS.find((index) => normalise(index) === normalise(query));
 }

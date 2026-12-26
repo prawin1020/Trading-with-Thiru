@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Db } from '../src/db/client.ts';
+import { BudgetExhaustedError } from '../src/mcp/polite-fetch.ts';
 import { budgetTable, gapChecks } from '../src/sync/budget.ts';
 import { indicesWithHistory } from '../src/sync/config.ts';
 import { crosscheck } from '../src/sync/crosscheck.ts';
@@ -94,12 +95,12 @@ describe("the comparison with NSE's live feed", () => {
     const db = await setup();
     const { api, calls } = fakeNse({
       cm_get_index_quote: ({ indexName }) => liveIndex(indexName === 'NIFTY CHEMICALS' ? 31_895.45 : 31_026.95),
-      cm_get_equity_stocks: ({ symbolFilter }) => ({ stocks: symbolFilter === 'A' ? [stock('ACC', 100.05, 50), stock('ABB', 200, 45)] : [stock('TCS', 999, 1, '2026-12-28 10:00:00')] }),
+      cm_get_equity_stocks: ({ symbolFilter }) => ({ stocks: symbolFilter === 'A' ? [stock('ACC', 100.05, 50), stock('ABB', 200, 45), { ...stock('ABGSECINAV', 1, 1), fiftyTwoWeekHigh: null, fiftyTwoWeekLow: null }] : [stock('TCS', 999, 1, '2026-12-28 10:00:00')] }),
     });
     const before = await db.indicator.findMany();
     const result = await crosscheck(db, api, TODAY);
     // TCS has already traded on the next day, so the two describe different years.
-    expect(result).toMatchObject({ indices: 2, stocks: 2 });
+    expect(result).toMatchObject({ indices: ['Nifty Chemicals', 'Nifty Oil & Gas'], stocks: ['ABB', 'ACC'], failures: [] });
     expect(result.disagreements.map((issue) => [issue.subject, issue.detail])).toEqual([
       ['Nifty Chemicals', '52-week high: 31026.95 from daily bars, 31895.45 live'],
       ['ABB', '52-week low: 50.00 from daily bars, 45.00 live'],
@@ -107,6 +108,29 @@ describe("the comparison with NSE's live feed", () => {
     expect(await db.dataIssue.count({ where: { kind: 'live feed disagrees' } })).toBe(2);
     expect(await db.indicator.findMany()).toEqual(before);
     expect(calls.map((call) => call.args.indexName ?? call.args.symbolFilter)).toEqual(['NIFTY CHEMICALS', 'NIFTY OIL AND GAS', 'A', 'T']);
+  });
+
+  it('carries on after a reply that makes no sense', async () => {
+    const db = await setup();
+    const { api } = fakeNse({
+      cm_get_index_quote: ({ indexName }) => (indexName === 'NIFTY CHEMICALS' ? { index: null } : liveIndex(40_000)),
+      cm_get_equity_stocks: ({ symbolFilter }) => (symbolFilter === 'A' ? 'oops' : { stocks: [stock('TCS', 999, 50)] }),
+    });
+    const result = await crosscheck(db, api, TODAY);
+    expect(result.failures.map(({ what }) => what)).toEqual(['Nifty Chemicals', 'stocks starting with A']);
+    expect(result.disagreements.map((issue) => issue.subject)).toEqual(['Nifty Oil & Gas', 'TCS']);
+  });
+
+  it('keeps what it has found when NSE stops answering', async () => {
+    const db = await setup();
+    const { api } = fakeNse({
+      cm_get_index_quote: () => liveIndex(40_000),
+      cm_get_equity_stocks: () => {
+        throw new BudgetExhaustedError('used up');
+      },
+    });
+    await expect(crosscheck(db, api, TODAY)).rejects.toThrow('used up');
+    expect(await db.dataIssue.count()).toBe(2);
   });
 
   it('forgets a difference that is gone', async () => {

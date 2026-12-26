@@ -95,7 +95,7 @@ it('ranks members and explains each one it cannot rank', async () => {
     BEHIND: 'prices complete only up to 2026-12-22',
     FAILED: 'Symbol not found',
     NEW: 'no history loaded yet',
-    HALTED: 'no trading on this day',
+    HALTED: 'NSE has no usable price for this day',
   });
 });
 
