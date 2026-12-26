@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { addMonths } from '../src/market/dates.ts';
 import { NoDataError, SourceUnavailableError } from '../src/providers/price-provider.ts';
+import { syncConfig } from '../src/sync/config.ts';
 import { loadHistory } from '../src/sync/load.ts';
 import { chunksNeeded, expectedDay, expectedDaysAfter, nextChunk, planBackfill, stockGroups } from '../src/sync/plan.ts';
+import { saveStockBars } from '../src/sync/store.ts';
 import { backfill, FIVE_YEARS, historyCalls, market, quiet, TODAY } from './backfill-fixture.ts';
 import { fakeProvider, stockBars, weekdays } from './fake-provider.ts';
 import { setMembers, testDatabase } from './test-database.ts';
@@ -54,6 +56,33 @@ describe('the plan', () => {
       { name: 'Nifty 200', symbols: ['C'] },
       { name: 'Nifty 500', symbols: ['D'] },
       { name: 'Only in a sector list', symbols: ['Z'] },
+    ]);
+  });
+
+  /** Loaded stocks, some of which left their lists on 24 December. NEVER was a placeholder that has no prices. */
+  async function afterRebalance() {
+    const db = await testDatabase();
+    await setMembers(db, { 'Nifty 200': ['A', 'FROM200'], 'Nifty 500': ['A', 'B', 'FROM200', 'FROM500', 'NEVER'], 'Nifty India Defence': ['B', 'FROM500', 'FROMDEF'] }, '2026-12-01');
+    for (const symbol of ['A', 'B', 'FROM200', 'FROM500', 'FROMDEF']) await saveStockBars(db, symbol, { bars: [] }, 'x', { from: TODAY, to: TODAY });
+    await setMembers(db, { 'Nifty 200': ['A'], 'Nifty 500': ['A', 'B', 'FROM200'], 'Nifty India Defence': ['B'] });
+    return db;
+  }
+
+  it('keeps stocks that have left, because a backtest still needs their prices', async () => {
+    expect(await stockGroups(await afterRebalance())).toEqual([
+      { name: 'Nifty 200', symbols: ['A'] },
+      { name: 'Nifty 500', symbols: ['B', 'FROM200'] },
+      { name: 'Former members', symbols: ['FROM500', 'FROMDEF'] },
+    ]);
+  });
+
+  it('drops the Nifty 500 when it is taken out of the tiers, even stocks that a sector list has', async () => {
+    const { tiers } = syncConfig;
+    onTestFinished(() => void (syncConfig.tiers = tiers));
+    syncConfig.tiers = ['Nifty 50', 'Nifty 100', 'Nifty 200'];
+    expect(await stockGroups(await afterRebalance())).toEqual([
+      { name: 'Nifty 200', symbols: ['A'] },
+      { name: 'Former members', symbols: ['FROM200', 'FROM500', 'FROMDEF'] },
     ]);
   });
 

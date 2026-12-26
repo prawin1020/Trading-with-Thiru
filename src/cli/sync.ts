@@ -82,6 +82,10 @@ async function withDatabase(work: (db: Db) => Promise<void>): Promise<void> {
 }
 
 async function daily({ db, log, provider }: Nse): Promise<void> {
+  const newest = await latestDay(db);
+  if (newest && updateCalls(1, expectedDaysAfter(newest, Date.now()), NSE_LIMITS) > syncConfig.dailyCallBudget) {
+    throw new Error(`The newest prices are from ${day(newest)}. So many days do not fit into the daily budget. Add them with: npm run sync -- backfill --start`);
+  }
   const result = await runDaily(db, provider, Date.now());
   console.log(result.newDays.length > 0 ? `Added ${result.newDays.map(day).join(', ')}.` : `Nothing newer than ${day(result.day)} is out yet.`);
   if (result.actionsChecked > 0) console.log(`Checked the corporate actions of ${result.actionsChecked} stocks.`);

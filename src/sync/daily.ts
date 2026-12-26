@@ -1,12 +1,12 @@
 import { latestDay, tradingDays } from '../db/calendar.ts';
 import type { Db } from '../db/client.ts';
 import { addDays, type IsoDate } from '../market/dates.ts';
-import { NoDataError, SourceUnavailableError, type IndexBar, type PriceProvider, type RawBar } from '../providers/price-provider.ts';
+import { SourceUnavailableError, type IndexBar, type PriceProvider, type RawBar } from '../providers/price-provider.ts';
 import { MAX_FAILURES_IN_A_ROW, syncConfig } from './config.ts';
 import { derive } from './derive.ts';
 import { loadActions, loadHistory } from './load.ts';
 import { expectedDay, stockGroups } from './plan.ts';
-import { clearError, recordError, recordIssues, saveIndexBars, saveStockBars } from './store.ts';
+import { clearError, recordError, saveIndexBars, saveStockBars } from './store.ts';
 
 export interface DailyResult {
   /** The newest day that is now in the database. */
@@ -59,13 +59,13 @@ async function update(db: Db, provider: PriceProvider, symbols: string[], now: n
   result.day = day;
 
   const renewActions = async (stocks: string[]) => {
-    await forEachStock(db, stocks, day, (symbol) => loadActions(db, provider, symbol, day));
+    await forEachStock(db, stocks, (symbol) => loadActions(db, provider, symbol, day));
     result.actionsChecked += stocks.length;
   };
   await addLatestBars(db, provider, symbols, day);
   // Before anything else that costs calls: a split today makes today's figures wrong.
   await renewActions(await stocksWithUncheckedGaps(db));
-  await forEachStock(db, await stocksBehind(db, symbols, day), day, async (symbol) => {
+  await forEachStock(db, await stocksBehind(db, symbols, day), async (symbol) => {
     const { coveredFrom } = await db.syncState.findUniqueOrThrow({ where: { kind_name: { kind: 'stock', name: symbol } } });
     await loadHistory(db, provider, 'stock', symbol, { from: coveredFrom!, to: day });
     if ((await stocksWithUncheckedGaps(db, symbol)).length > 0) {
@@ -139,7 +139,6 @@ async function addLatestBars(db: Db, provider: PriceProvider, symbols: string[],
       const bar = bars.get(symbol);
       if (!bar) {
         await recordError(db, 'stock', symbol, 'The source does not know this symbol. It may have been renamed or delisted.');
-        await db.$transaction(recordIssues(db, [{ kind: 'not found', subject: symbol, date: day, detail: 'No longer known under this symbol: renamed or delisted' }]));
         continue;
       }
       if (states.get(symbol)!.error) await clearError(db, 'stock', symbol); // The source answers for it again, so it gets another try.
@@ -211,7 +210,7 @@ async function longestUnchecked(db: Db, symbols: string[], day: IsoDate): Promis
 }
 
 /** One stock's trouble must not hold up the others, unless they all have it. */
-async function forEachStock(db: Db, symbols: string[], day: IsoDate, work: (symbol: string) => Promise<void>): Promise<void> {
+async function forEachStock(db: Db, symbols: string[], work: (symbol: string) => Promise<void>): Promise<void> {
   let failuresInARow = 0;
   for (const symbol of symbols) {
     try {
@@ -221,7 +220,6 @@ async function forEachStock(db: Db, symbols: string[], day: IsoDate, work: (symb
       if (error instanceof SourceUnavailableError) throw error;
       const reason = (error as Error).message;
       await recordError(db, 'stock', symbol, reason);
-      if (error instanceof NoDataError) await db.$transaction(recordIssues(db, [{ kind: 'not found', subject: symbol, date: day, detail: reason }]));
       if (++failuresInARow >= MAX_FAILURES_IN_A_ROW) {
         throw new SourceUnavailableError(`${MAX_FAILURES_IN_A_ROW} stocks in a row failed, so this is not about single stocks. The last one, ${symbol}: ${reason}`);
       }

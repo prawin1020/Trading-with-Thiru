@@ -8,6 +8,7 @@ import { addMonths } from '../src/market/dates.ts';
 import { runBackfill } from '../src/sync/backfill.ts';
 import { indicesWithHistory } from '../src/sync/config.ts';
 import { planBackfill, type WorkItem } from '../src/sync/plan.ts';
+import { saveIndexBars } from '../src/sync/store.ts';
 import { fakeProvider, indexBars, stockBars, weekdays } from './fake-provider.ts';
 import { setMembers } from './test-database.ts';
 
@@ -15,11 +16,15 @@ import { setMembers } from './test-database.ts';
 const TODAY = '2026-12-24';
 const DAYS = weekdays(addMonths(TODAY, -14), TODAY);
 const dir = mkdtempSync(join(tmpdir(), 'india-screener-cli-'));
-const [filled, empty] = [join(dir, 'filled.db'), join(dir, 'empty.db')];
+const [filled, empty, forgotten] = [join(dir, 'filled.db'), join(dir, 'empty.db'), join(dir, 'forgotten.db')];
 afterAll(() => rmSync(dir, { recursive: true }));
 
 beforeAll(async () => {
-  for (const file of [filled, empty]) copyFileSync(inject('emptyDatabase'), file);
+  for (const file of [filled, empty, forgotten]) copyFileSync(inject('emptyDatabase'), file);
+  const old = await openDatabase(`file:${forgotten}`);
+  await saveIndexBars(old, indexBars('Nifty 50', ['2024-10-07'], () => 25_000), 'fake', { from: '2024-10-07', to: '2024-10-07' });
+  await old.$disconnect();
+
   const db = await openDatabase(`file:${filled}`);
   await setMembers(db, { 'Nifty 500': ['CIPLA', 'SBIN', 'VEDL'], 'Nifty 50': ['SBIN'], 'Nifty Healthcare Index': ['CIPLA', 'TINY'] });
   // Up 1.10 and down 0.90 in turn: an uptrend with an RSI of 55.
@@ -44,9 +49,10 @@ beforeAll(async () => {
   await db.$disconnect();
 }, 30_000);
 
+/** The proxy leads nowhere, so that no mistake in here can ever reach NSE. */
 function command(name: string, args: string[], file = filled): Promise<{ code: number; output: string }> {
   return new Promise((resolve) => {
-    const env = { ...process.env, DATABASE_URL: `file:${file}` };
+    const env = { ...process.env, DATABASE_URL: `file:${file}`, NODE_USE_ENV_PROXY: '1', HTTPS_PROXY: 'http://127.0.0.1:1', https_proxy: 'http://127.0.0.1:1' };
     execFile(process.execPath, ['--import', 'tsx', `src/cli/${name}.ts`, ...args], { env }, (error, stdout, stderr) => resolve({ code: error ? Number(error.code) : 0, output: stdout + stderr }));
   });
 }
@@ -126,6 +132,10 @@ describe.concurrent('npm run sync', () => {
 
   it('daily: wants a backfill first', async ({ expect }) => {
     expect(await command('sync', ['daily'], empty)).toEqual({ code: 1, output: expect.stringContaining('Load it first: npm run sync -- backfill') });
+  });
+
+  it('daily: does not start what the budget never lets it finish', async ({ expect }) => {
+    expect(await command('sync', ['daily'], forgotten)).toEqual({ code: 1, output: expect.stringMatching(/from 07 Oct 2024.*npm run sync -- backfill --start/) });
   });
 
   it('backfill: wants index lists first', async ({ expect }) => {

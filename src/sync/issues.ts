@@ -1,13 +1,13 @@
 import { latestDay } from '../db/calendar.ts';
 import type { Db } from '../db/client.ts';
-import { addMonths, type IsoDate } from '../market/dates.ts';
+import { addMonths, istDate, type IsoDate } from '../market/dates.ts';
 import { recordIssues, type Issue } from './store.ts';
 
 /** Looks through everything stored for what NSE left out. Replaces the findings of the last search. */
 export async function findIssues(db: Db): Promise<void> {
-  const found = [...(await missingDays(db)), ...(await shortHistories(db))];
+  const found = [...(await missingDays(db)), ...(await shortHistories(db)), ...(await failedRequests(db))];
   await db.$transaction([
-    db.dataIssue.deleteMany({ where: { kind: { in: ['missing session', 'missing day', 'short history'] } } }),
+    db.dataIssue.deleteMany({ where: { kind: { in: ['missing session', 'missing day', 'short history', 'request failed'] } } }),
     ...recordIssues(db, found),
   ]);
 }
@@ -40,6 +40,16 @@ async function shortHistories(db: Db): Promise<Issue[]> {
   if (!day) return [];
   const rows = await db.indicator.findMany({ where: { date: day, historyFrom: { gt: addMonths(day, -12) } }, select: { symbol: true, historyFrom: true } });
   return rows.map(({ symbol, historyFrom }) => ({ kind: 'short history', subject: symbol, date: historyFrom, detail: 'First day with a price: a new listing, or an older company under a new symbol' }));
+}
+
+async function failedRequests(db: Db): Promise<Issue[]> {
+  const rows = await db.syncState.findMany({ where: { error: { not: null } } });
+  return rows.map(({ name, error, coveredTo, updatedAt }) => ({
+    kind: 'request failed',
+    subject: name,
+    date: istDate(updatedAt.getTime()),
+    detail: `${error} (${coveredTo ? `prices are complete up to ${coveredTo}` : 'nothing is loaded yet'})`,
+  }));
 }
 
 interface Section {
@@ -89,9 +99,9 @@ const SECTIONS: Section[] = [
     handling: 'Stored prices are never changed, so the first version stays in use.',
   },
   {
-    kind: 'not found',
-    title: 'Symbols NSE has no prices for',
-    handling: 'They appear in an index list but in no screen.',
+    kind: 'request failed',
+    title: 'What could not be loaded',
+    handling: 'The last request for these failed, on the day given. Screens name a stock that lacks prices instead of ranking it. It is asked for again on the next new day, or by the next backfill if nothing is loaded yet.',
   },
   {
     kind: 'short history',

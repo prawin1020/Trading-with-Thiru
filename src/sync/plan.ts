@@ -46,9 +46,10 @@ export interface StockGroup {
 
 /** Every stock to keep up to date, in the order that matters: each tier adds only what the ones before it lack. */
 export async function stockGroups(db: Db): Promise<StockGroup[]> {
-  const current = await db.constituentMembership.findMany({ where: { validTo: null }, select: { symbol: true, index: { select: { name: true } } }, orderBy: { symbol: 'asc' } });
+  const memberships = await db.constituentMembership.findMany({ select: { symbol: true, validTo: true, index: { select: { name: true } } }, orderBy: { symbol: 'asc' } });
+  const current = memberships.filter((row) => row.validTo === null);
   const seen = new Set<string>();
-  const take = (name: string, rows: typeof current): StockGroup => {
+  const take = (name: string, rows: typeof memberships): StockGroup => {
     const symbols = [...new Set(rows.map((row) => row.symbol))].filter((symbol) => !seen.has(symbol));
     for (const symbol of symbols) seen.add(symbol);
     return { name, symbols };
@@ -58,6 +59,11 @@ export async function stockGroups(db: Db): Promise<StockGroup[]> {
   // Leaving "Nifty 500" out of the tiers must not bring its stocks back through the sector lists.
   const master = new Set(current.filter((row) => row.index.name === MASTER_LIST).map((row) => row.symbol));
   groups.push(take('Only in a sector list', current.filter((row) => !master.has(row.symbol))));
+
+  // A backtest that held a stock when it left the index needs its later prices too, and those who leave have often done badly.
+  const loaded = new Set((await db.syncState.findMany({ where: { kind: 'stock', coveredTo: { not: null } }, select: { name: true } })).map((state) => state.name));
+  const left = memberships.filter((row) => syncConfig.tiers.includes(row.index.name) || !master.has(row.symbol));
+  groups.push(take('Former members', left.filter((row) => loaded.has(row.symbol))));
   return groups.filter((group) => group.symbols.length > 0);
 }
 

@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Db } from '../src/db/client.ts';
 import { BudgetExhaustedError } from '../src/mcp/polite-fetch.ts';
 import { budgetTable, gapChecks, updateCalls } from '../src/sync/budget.ts';
@@ -11,7 +11,7 @@ import { indicesWithHistory } from '../src/sync/config.ts';
 import { crosscheck } from '../src/sync/crosscheck.ts';
 import { findIssues, renderIssues } from '../src/sync/issues.ts';
 import { acquireLock } from '../src/sync/lock.ts';
-import { saveIndexBars, saveStockBars } from '../src/sync/store.ts';
+import { recordError, saveIndexBars, saveStockBars } from '../src/sync/store.ts';
 import { fakeNse, realResponse } from './fake-nse.ts';
 import { indexBars, stockBars, weekdays } from './fake-provider.ts';
 import { rawBar, setMembers, testDatabase } from './test-database.ts';
@@ -96,6 +96,24 @@ describe('the list of data issues', () => {
     // The day after a replaced price names a close that is not on record, which is no news. On 6 February it is.
     expect(await db.dataIssue.findMany({ where: { kind: 'missing day' }, select: { date: true } })).toEqual([{ date: '2026-02-06' }]);
     expect(await renderIssues(db)).toContain('| 2026-02-04 | IDEA | A row of series T0. Also on 2026-01-28 |');
+  });
+
+  it('lists what could not be loaded once, until it works again', async () => {
+    const db = await testDatabase();
+    await setMembers(db, { 'Nifty 50': ['GONE', 'NEVER'] });
+    await store(db, 'GONE');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    onTestFinished(() => void vi.useRealTimers());
+    for (const evening of ['2026-02-09T19:00+05:30', '2026-02-10T19:00+05:30']) {
+      vi.setSystemTime(evening);
+      for (const symbol of ['GONE', 'NEVER']) await recordError(db, 'stock', symbol, 'Unknown symbol');
+      await findIssues(db);
+    }
+    const failures = (await renderIssues(db)).match(/^.*Unknown symbol.*$/gm);
+    expect(failures).toEqual(['| 2026-02-10 | GONE | Unknown symbol (prices are complete up to 2026-02-06) |', '| 2026-02-10 | NEVER | Unknown symbol (nothing is loaded yet) |']);
+    for (const symbol of ['GONE', 'NEVER']) await store(db, symbol);
+    await findIssues(db);
+    expect(await renderIssues(db)).not.toContain('Unknown symbol');
   });
 });
 

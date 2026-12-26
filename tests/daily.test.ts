@@ -107,6 +107,13 @@ describe('on a normal day', () => {
     expect(count(calls, 'history')).toBe(0);
   });
 
+  it('goes on with a stock that has left the index', async () => {
+    const { db, provider } = await setup({ symbols: ['A', 'LEFT'], today: '2026-12-21' });
+    await setMembers(db, { 'Nifty 500': ['A'] });
+    expect(await runDaily(db, provider, evening('2026-12-21'))).toMatchObject({ day: '2026-12-21', incomplete: [] });
+    expect(await figures(db, 'LEFT')).toMatchObject({ date: '2026-12-21', close: 100 });
+  });
+
   it('counts a stock without trading as up to date', async () => {
     const { db, provider, calls } = await setup({ symbols: ['A', 'HALTED'], bars: { HALTED: stockBars(DAYS.filter((day) => day <= FRIDAY), (_, i) => 100 + i) }, today: '2026-12-21' });
     expect(await runDaily(db, provider, evening('2026-12-21'))).toMatchObject({ incomplete: [], stopped: undefined });
@@ -199,7 +206,7 @@ describe('trouble with single stocks', () => {
     const { db, market, provider, calls } = await setup({ symbols: ['A', 'GONE'], today: '2026-12-21' });
     delete market.stocks.GONE;
     expect(await runDaily(db, provider, evening('2026-12-21'))).toMatchObject({ day: '2026-12-21', incomplete: ['GONE'] });
-    expect(await db.dataIssue.findMany({ select: { kind: true, subject: true } })).toEqual([{ kind: 'not found', subject: 'GONE' }]);
+    expect(await db.syncState.findMany({ where: { error: { not: null } } })).toMatchObject([{ name: 'GONE', coveredTo: FRIDAY, error: expect.stringContaining('renamed or delisted') }]);
     expect(count(calls, 'history')).toBe(0);
     const before = calls.length;
     await runDaily(db, provider, evening('2026-12-21'));

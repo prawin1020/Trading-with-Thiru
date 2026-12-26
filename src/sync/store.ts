@@ -12,7 +12,7 @@ export interface Issue {
     | 'live feed disagrees'
     | 'factor not applied'
     | 'unadjusted'
-    | 'not found'
+    | 'request failed'
     | 'short history';
   /** A symbol, an index, or "market". */
   subject: string;
