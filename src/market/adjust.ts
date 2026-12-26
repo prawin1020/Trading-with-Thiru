@@ -41,7 +41,7 @@ export function adjustForSplits(raw: Bar[], actions: CorporateAction[]): { bars:
   for (const [exDate, events] of Map.groupBy(actions.filter(isShareCountChange), (action) => action.exDate)) {
     const first = raw.findIndex((bar) => bar.date >= exDate);
     if (first < 1) continue; // Entirely before or after this history, so it changes nothing here.
-    const factor = events.reduce((product, event) => product * event.adjustmentFactor, 1);
+    const factor = events.reduce((product, event) => product * exactFactor(event.adjustmentFactor), 1);
     const gap = 1 + openingGapPct(raw[first]!, raw[first - 1]!.close) / 100;
     // Is the opening price nearer to what the factor predicts than to no change at all?
     if (Math.abs(Math.log(gap / factor)) < Math.abs(Math.log(gap))) applied.push({ exDate, factor, reason: events.map((e) => e.purpose).join('; ') });
@@ -64,6 +64,19 @@ export function adjustForSplits(raw: Bar[], actions: CorporateAction[]): { bars:
   return { bars, applied, ignored };
 }
 
+/**
+ * NSE rounds its factors to four decimals: 0.6667 for a 1:2 bonus. Share counts
+ * change by simple fractions, so the simplest one that rounds to it is meant.
+ */
+export function exactFactor(factor: number): number {
+  const rounded = (n: number) => Number(n.toFixed(4));
+  if (rounded(factor) !== factor) return factor;
+  for (let denominator = 1; ; denominator++) {
+    const fraction = Math.round(factor * denominator) / denominator;
+    if (rounded(fraction) === factor) return fraction;
+  }
+}
+
 /** A break in the price series that no split or bonus explains, so figures spanning it are not comparable. */
 export interface Break {
   date: IsoDate;
@@ -73,14 +86,19 @@ export interface Break {
 /** Bigger than any daily price band, and rare even in stocks that have none. */
 const UNEXPLAINED_GAP_PCT = 25;
 
-/** Events NSE files as OTHER that do not change what a share is worth beyond an ordinary payout. */
-const HARMLESS = /general meeting|buy\s?-?back|distribution/i;
+/** Events that do not change what a share is worth beyond an ordinary payout. NSE has also written "Divdend". */
+const HARMLESS = /general meeting|\bdiv|buy\s?-?back|distribution/i;
 
-/** Demergers, rights and the like: NSE records them but gives no factor to adjust by. */
+/** What joins several events in one line. The slash in "Rs 10/-" does not. */
+const NEXT_EVENT = /\/(?!-)|&/;
+
+/**
+ * Demergers, rights and the like: NSE records them but gives no factor to adjust
+ * by. The type it states covers only one event of a line, so the text decides.
+ */
 export function unadjustableActions(actions: CorporateAction[]): Break[] {
-  return actions
-    .filter((a) => a.actionType !== 'DIVIDEND' && !isShareCountChange(a) && !HARMLESS.test(a.purpose))
-    .map((a) => ({ date: a.exDate, reason: a.purpose }));
+  const isHarmless = (purpose: string) => purpose.split(NEXT_EVENT).every((event) => HARMLESS.test(event));
+  return actions.filter((a) => !isShareCountChange(a) && !isHarmless(a.purpose)).map((a) => ({ date: a.exDate, reason: a.purpose }));
 }
 
 /** How far a stock opened from the close before, in %. A corporate action shows here; an ordinary crash happens after the open. */

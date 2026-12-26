@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adjustForSplits, findBreaks, unadjustableActions, type Bar, type CorporateAction } from '../src/market/adjust.ts';
+import { adjustForSplits, exactFactor, findBreaks, unadjustableActions, type Bar, type CorporateAction } from '../src/market/adjust.ts';
 
 const bar = (date: string, open: number, high: number, low: number, close: number, volume: number): Bar => ({ date, open, high, low, close, volume });
 const flat = (date: string, price: number): Bar => bar(date, price, price, price, price, 1_000);
@@ -62,7 +62,13 @@ describe('adjustForSplits', () => {
 
   it('recognises even a small bonus', () => {
     const { bars } = adjustForSplits([flat('2025-01-01', 110), flat('2025-01-02', 100)], [action('2025-01-02', 'BONUS', 'Bonus 1:10', 0.9091)]);
-    expect(bars[0]!.close).toBeCloseTo(100, 1);
+    expect(bars[0]!.close).toBeCloseTo(100, 10);
+  });
+
+  it('undoes the rounding in NSE\'s factors', () => {
+    const cases = [[0.6667, 2 / 3], [0.3333, 1 / 3], [0.1667, 1 / 6], [0.9091, 10 / 11], [0.9615, 25 / 26], [0.5, 0.5], [0.05, 0.05], [1, 1], [10, 10]];
+    for (const [rounded, exact] of cases) expect(exactFactor(rounded!)).toBeCloseTo(exact!, 12);
+    expect(exactFactor(0.66669)).toBe(0.66669); // Another source may be more exact.
   });
 
   it('leaves the series alone when the event lies outside it', () => {
@@ -99,4 +105,16 @@ it('treats payouts and meetings as harmless but never an unknown event', () => {
   const purposes = ['Annual General Meeting', 'Buy Back', 'Buyback', 'Distribution', 'Demerger', 'Rights 1:15 @ Premium Rs 1247/-', 'Something New'];
   const flagged = unadjustableActions(purposes.map((purpose) => action('2026-01-01', 'OTHER', purpose)));
   expect(flagged.map((b) => b.reason)).toEqual(['Demerger', 'Rights 1:15 @ Premium Rs 1247/-', 'Something New']);
+});
+
+it('judges every event in a line, whatever type NSE gives the whole', () => {
+  const lines = [
+    ['OTHER', 'Interim Divdend - Rs 2 Per Share'], // NSE's own spelling, AEGISLOG in 2022.
+    ['DIVIDEND', 'Annual General Meeting/Dividend - Rs 5/- Per Share'],
+    ['DIVIDEND', 'Dividend - Rs 5 Per Share & Special Dividend Rs 2 Per Share'],
+    ['DIVIDEND', 'Dividend - Rs 5 Per Share/Demerger'],
+    ['OTHER', 'Annual General Meeting/Rights 1:8 @ Premium Rs 192/-'],
+  ];
+  const flagged = unadjustableActions(lines.map(([type, purpose]) => action('2026-01-01', type!, purpose!)));
+  expect(flagged.map((b) => b.reason)).toEqual(['Dividend - Rs 5 Per Share/Demerger', 'Annual General Meeting/Rights 1:8 @ Premium Rs 192/-']);
 });

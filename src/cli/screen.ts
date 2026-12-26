@@ -154,7 +154,7 @@ async function printStock(db: Db, today: IsoDate): Promise<OneStock> {
   console.log(table([{ title: 'Figure', align: 'left' }, { title: 'Value' }], rows));
   const adjustments = await db.priceAdjustment.findMany({ where: { symbol }, orderBy: { exDate: 'desc' } });
   for (const { exDate, status, factor, reason } of adjustments) {
-    const effect = { applied: `earlier prices multiplied by ${factor}`, ignored: 'not applied, the price did not move by it', unadjusted: 'UNADJUSTED, figures that span it are blank' }[status];
+    const effect = { applied: `earlier prices multiplied by ${Number(factor?.toFixed(4))}`, ignored: 'not applied, the price did not move by it', unadjusted: 'UNADJUSTED, figures that span it are blank' }[status];
     console.log(`${day(exDate)}  ${reason}: ${effect}`);
   }
   return { date: figures.date, symbol };
