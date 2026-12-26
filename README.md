@@ -27,6 +27,9 @@ npm run discover                         # ask NSE for its tools again and rebui
 The first run of each takes a minute or two, because the app asks NSE at most once every 3 seconds. After that it uses
 the cache in `.cache/`: end-of-day data until 18:00 IST on the next weekday, live data for 60 seconds.
 
+Run one command at a time. The 3-second gap is kept within a command, not between two running together, and NSE's
+firewall blocks callers that go too fast.
+
 `top-stocks` works only for Nifty Bank. NSE's tools do not say which stocks belong to any other index.
 
 Behind a company proxy, set `NODE_USE_ENV_PROXY=1` along with `HTTPS_PROXY`.

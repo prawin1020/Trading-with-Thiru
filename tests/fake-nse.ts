@@ -44,7 +44,7 @@ export const symbolNotFound = () => {
 /** Answers get_stock_history as NSE does: one window per call, and an error for a window with no trades. */
 export const servesHistory = (bars: Bar[]) => ({ months, endDate }: { months: number; endDate: IsoDate }) => {
   const start = addMonths(endDate, -months);
-  const data = bars.filter((bar) => bar.date >= start && bar.date <= endDate);
+  const data = bars.filter((bar) => bar.date >= start && bar.date <= endDate).map((bar) => ({ series: 'EQ', ...bar }));
   return data.length > 0 ? { data, next_end_date: addDays(start, -1) } : symbolNotFound();
 };
 

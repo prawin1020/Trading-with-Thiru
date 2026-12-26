@@ -91,7 +91,7 @@ export function createPoliteFetch(options: PoliteFetchOptions): typeof fetch {
     if (clock.now() >= deniedUntil) return;
     const minutes = Math.ceil((deniedUntil - clock.now()) / 60_000);
     throw new AccessDeniedError(
-      `NSE refused access (HTTP 403), usually a temporary block after too many calls. Not calling it again for ${minutes} minutes.`,
+      `NSE refused access (HTTP 403), usually a temporary block after too many calls. Try again in ${minutes} minutes.`,
     );
   };
 

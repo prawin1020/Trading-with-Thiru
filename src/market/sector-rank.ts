@@ -23,12 +23,12 @@ export async function rankSectors(api: NseApi): Promise<SectorRanking> {
   for (const sector of SECTORS) {
     try {
       const { data, source } = await api.indexPerformance(sector, date);
-      if (data.date === date) {
+      const problem = whyNotRanked(data, date);
+      if (problem) {
+        ranking.unranked.push({ sector, reason: problem });
+      } else {
         ranking.rows.push({ sector, performance: data });
         ranking.sources.push(source);
-      } else {
-        // NSE falls back to an earlier day; ranking that against today's values would be wrong.
-        ranking.unranked.push({ sector, reason: `newest data is from ${data.date}` });
       }
     } catch (error) {
       if (!(error instanceof ToolError)) throw error;
@@ -38,4 +38,12 @@ export async function rankSectors(api: NseApi): Promise<SectorRanking> {
 
   ranking.rows.sort((a, b) => b.performance.high_low_52w.pct_below_high - a.performance.high_low_52w.pct_below_high);
   return ranking;
+}
+
+function whyNotRanked({ date, high_low_52w }: IndexPerformance, today: IsoDate): string | undefined {
+  // NSE falls back to an earlier day when it has nothing for this one.
+  if (date !== today) return `newest data is from ${date}`;
+  // Its high would be too low: Nifty Cement looked 20% off its peak when the live feed said 27%.
+  if (!high_low_52w.complete_52_weeks) return `less than 52 weeks of data, starting ${high_low_52w.window_from}`;
+  return undefined;
 }

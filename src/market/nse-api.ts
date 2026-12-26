@@ -17,6 +17,7 @@ const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const positive = z.number().positive();
 
 const cacheStatusSchema = z.object({ cache_to: isoDate });
+const indexSnapshotSchema = z.object({ date: isoDate });
 
 const indexPerformanceSchema = z.object({
   index: z.string(),
@@ -29,6 +30,7 @@ const indexPerformanceSchema = z.object({
     low: positive,
     low_date: isoDate,
     pct_below_high: z.number(),
+    window_from: isoDate,
     complete_52_weeks: z.boolean(),
   }),
   warning: z.string().optional(),
@@ -60,10 +62,16 @@ const corporateActionsSchema = z.object({
   warning: z.string().optional(),
 });
 
+/** Same-day settlement and block deals: the same share, but only a sliver of its trading. */
+const SIDE_MARKETS = new Set(['T0', 'BL']);
+
 const historySchema = z.object({
-  data: z.array(
-    z.object({ date: isoDate, open: z.number(), high: z.number(), low: z.number(), close: positive, volume: z.number() }),
-  ),
+  data: z
+    .array(
+      z.object({ date: isoDate, series: z.string(), open: z.number(), high: z.number(), low: z.number(), close: positive, volume: z.number() }),
+    )
+    // On rare days NSE sends a side market's row in place of the share's own: Vedanta, 15 October 2025, 2 shares traded.
+    .transform((rows): Bar[] => rows.filter((row) => !SIDE_MARKETS.has(row.series)).map(({ series: _, ...bar }) => bar)),
   next_end_date: isoDate.optional(),
 });
 
@@ -83,6 +91,9 @@ const moversSchema = z.object({
   losers: z.array(z.object({ symbol: z.string() })),
 });
 
+/** How often to ask whether a new day has been loaded. */
+const NEW_DAY_CHECK_MS = 10 * 60_000;
+
 /** NSE lists at most this many gainers and losers per index, so a full side means some are missing. */
 const MOVERS_CAP = 20;
 
@@ -91,14 +102,20 @@ export class NseApi {
   constructor(private readonly client: Pick<NseClient, 'call'>) {}
 
   /**
-   * The newest day NSE has published. Asking for this date explicitly keeps one
-   * run on one day's data even while NSE is loading the next file.
+   * The newest day for which NSE has loaded both stock and index prices, which
+   * arrive separately. Asked for a day it lacks, NSE answers for the one before,
+   * and that answer would then sit in the cache as if it were the newer day's.
    */
   async latestTradingDate(): Promise<IsoDate> {
-    const { data } = await this.request('nse-bhavcopy', 'get_cache_status', {}, cacheStatusSchema, (d) => d.cache_to, 10 * 60_000);
-    return data.cache_to;
+    const stocks = await this.request('nse-bhavcopy', 'get_cache_status', {}, cacheStatusSchema, (d) => d.cache_to, NEW_DAY_CHECK_MS);
+    const indices = await this.request('nse-bhavcopy', 'get_index_snapshot', { date: 'today', filter: 'Nifty 50' }, indexSnapshotSchema, (d) => d.date, NEW_DAY_CHECK_MS);
+    return stocks.data.cache_to < indices.data.date ? stocks.data.cache_to : indices.data.date;
   }
 
+  /**
+   * Preferred over the live feed for 52-week figures. That feed gives Nifty
+   * Chemicals a high of 31,895 that no daily bar supports, and some indices none.
+   */
   indexPerformance(indexName: string, date: IsoDate): Promise<Sourced<IndexPerformance>> {
     return this.request('nse-bhavcopy', 'get_index_performance', { indexName, date }, indexPerformanceSchema, (d) => d.date);
   }
@@ -129,7 +146,10 @@ export class NseApi {
     return { data: data.actions, source };
   }
 
-  /** Raw daily bars, oldest first. NSE serves three months per call, so this walks backwards. */
+  /**
+   * Raw daily bars, oldest first. NSE serves three months per call, so this walks
+   * backwards. Its data leaves out weekend sessions, such as Budget Sunday 2026.
+   */
   async history(symbol: string, from: IsoDate, to: IsoDate): Promise<Sourced<Bar[]>> {
     const bars: Bar[] = [];
     let source: Source | undefined;

@@ -50,7 +50,7 @@ async function printSectorRank(): Promise<void> {
   console.log(`Sectors ranked by distance from 52-week high   [EOD ${day(date)}]\n`);
   console.log(
     table(
-      [{ title: '#' }, { title: 'Sector', align: 'left' }, { title: 'From 52W high %' }, { title: '52W high' }, { title: 'High date' }, { title: 'Close' }, { title: '1D %' }, { title: '1M %' }, { title: '3M %' }, { title: '1Y %' }, { title: '', align: 'left' }],
+      [{ title: '#' }, { title: 'Sector', align: 'left' }, { title: 'From 52W high %' }, { title: '52W high' }, { title: 'High date' }, { title: 'Close' }, { title: '1D %' }, { title: '1M %' }, { title: '3M %' }, { title: '1Y %' }],
       rows.map(({ sector, performance: p }, i) => [
         String(i + 1),
         sector,
@@ -62,7 +62,6 @@ async function printSectorRank(): Promise<void> {
         pct(p.returns['1M']?.return_pct),
         pct(p.returns['3M']?.return_pct),
         pct(p.returns['1Y']?.return_pct),
-        p.high_low_52w.complete_52_weeks ? '' : 'less than 52 weeks of data',
       ]),
     ),
   );

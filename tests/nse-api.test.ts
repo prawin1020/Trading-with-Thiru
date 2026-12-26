@@ -3,7 +3,10 @@ import { dailyBars, fakeNse, realResponse, servesHistory, symbolNotFound } from 
 
 describe('against responses NSE really sent', () => {
   it('reads the latest trading date', async () => {
-    const { api } = fakeNse({ get_cache_status: () => realResponse('get_cache_status') });
+    const { api } = fakeNse({
+      get_cache_status: () => realResponse('get_cache_status'),
+      get_index_snapshot: () => realResponse('get_index_snapshot'),
+    });
     expect(await api.latestTradingDate()).toBe('2026-12-24');
   });
 
@@ -45,6 +48,14 @@ describe('against responses NSE really sent', () => {
     expect(members.source.asOf).toBeUndefined();
   });
 });
+
+it.each([['2026-12-24', '2026-12-23'], ['2026-12-23', '2026-12-24']])(
+  'stays on the older day while stocks are at %s and indices at %s',
+  async (stocks, indices) => {
+    const { api } = fakeNse({ get_cache_status: () => ({ cache_to: stocks }), get_index_snapshot: () => ({ date: indices }) });
+    expect(await api.latestTradingDate()).toBe('2026-12-23');
+  },
+);
 
 it('names the tool and the field when a response changes shape', async () => {
   const { stock } = realResponse('cm_get_stock_quote');
@@ -100,9 +111,22 @@ describe('history', () => {
     await expect(api.history('NOPE', '2025-11-24', '2026-12-24')).rejects.toThrow('Symbol not found');
   });
 
+  it('drops a day on which NSE sent a side market in place of the share', async () => {
+    // Vedanta in October 2025. The T0 row shows two shares traded, on a day that normally sees 14 million.
+    const rows = [
+      { date: '2025-10-14', series: 'EQ', open: 483.85, high: 489.1, low: 474.8, close: 480.05, volume: 14_181_566 },
+      { date: '2025-10-17', series: 'EQ', open: 478, high: 481.1, low: 467.55, close: 474.05, volume: 5_816_016 },
+      { date: '2025-10-15', series: 'T0', open: 485, high: 487, low: 485, close: 483.05, volume: 2 },
+    ];
+    const { api } = fakeNse({ get_stock_history: () => ({ data: rows }) });
+    const { data, source } = await api.history('VEDL', '2025-10-14', '2025-10-17');
+    expect(data.map((bar) => bar.volume)).toEqual([14_181_566, 5_816_016]);
+    expect(source.asOf).toBe('2025-10-17');
+  });
+
   it('does not loop when NSE repeats the same chunk', async () => {
     const bars = dailyBars('2026-12-01', '2026-12-24', () => 100);
-    const { api, calls } = fakeNse({ get_stock_history: () => ({ data: bars, next_end_date: '2026-12-24' }) });
+    const { api, calls } = fakeNse({ get_stock_history: (args) => ({ ...servesHistory(bars)(args), next_end_date: '2026-12-24' }) });
     expect((await api.history('TCS', '2025-11-24', '2026-12-24')).data).toEqual(bars);
     expect(calls).toHaveLength(1);
   });

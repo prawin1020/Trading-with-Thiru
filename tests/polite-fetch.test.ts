@@ -117,9 +117,9 @@ describe('when NSE refuses access', () => {
 
   it('tries again once the cool-down is over', async () => {
     const { politeFetch, startedAt, clock } = setup([403, 200]);
-    await expect(politeFetch('http://x')).rejects.toThrow('Not calling it again for 15 minutes');
+    await expect(politeFetch('http://x')).rejects.toThrow('Try again in 15 minutes');
     await clock.sleep(14 * 60_000);
-    await expect(politeFetch('http://x')).rejects.toThrow('for 1 minutes');
+    await expect(politeFetch('http://x')).rejects.toThrow('Try again in 1 minutes');
     await clock.sleep(60_000);
     expect((await politeFetch('http://x')).status).toBe(200);
     expect(startedAt).toHaveLength(2);

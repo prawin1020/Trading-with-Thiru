@@ -38,14 +38,15 @@ Checked against live responses on 27 December 2026 (data for 24 December). The t
 | Advances and declines | Ready | NSE has three versions that differ, so the UI must say which it shows (see below) |
 | Stocks in a sector, sector breadth | **BLOCKED** | No tool lists index members. Bank Nifty is the one exception: its 14 stocks can be read off its gainers and losers lists |
 
-The ranking covers the 23 indices NSE itself counts as sectors. It files others, such as Nifty India Defence, Nifty
-Energy and Nifty Power, elsewhere; adding one is a line in `src/market/sectors.ts`.
+The ranking covers the 23 indices NSE itself counts as sectors. Two of them, Nifty Cement and Nifty REITs & Realty, are
+listed but not ranked, because NSE has less than 52 weeks of data for them. NSE files other indices, such as Nifty India
+Defence, Nifty Energy and Nifty Power, elsewhere; adding one is a line in `src/market/sectors.ts`.
 
 ### Universes
 
 | Universe | Status | Source or reason |
 |---|---|---|
-| All NSE | Ready | `cm_get_equity_stocks`, one call per first letter. Its 3,189 rows include ETFs |
+| All NSE | Ready | `cm_get_equity_stocks`, one call per first letter or digit (500 rows at most per call). Its 3,189 rows include ETFs |
 | Custom watchlist | Ready | |
 | Nifty 50, 100, 200, 500, Midcap 150, Smallcap 250, sector indices | **BLOCKED** | No tool lists index members |
 
@@ -80,6 +81,9 @@ Each of these was seen in a live response.
 | `get_top_movers` mixes in bonds, and lists splits as crashes | Does not use it |
 | `get_ltp_by_date` and `moving_average` return a bare number with no date | Does not use them |
 | Turnover comes in rupees, in Rs crore, or as text such as `"28.06 L"`, depending on the tool | Converts at the edge (Phase 2) |
+| End-of-day data leaves out weekend sessions. 1 February 2026 (Budget day) and 8 November 2026 (Diwali) are missing | Dates every return by the day it really starts from. Phase 2 will take the previous close from `prevClose`, which is right on the day after |
+| On rare days `get_stock_history` holds another market's row. VEDL shows 2 shares traded on 15 October 2025, when only its same-day-settlement row was kept | Drops such a day |
+| The live feed's 52-week range for an index can disagree with NSE's own daily prices. It gives Nifty Chemicals a high of 31,895.45, but the highest daily bar since March 2025 is 31,026.95 | Takes index ranges from end-of-day data |
 | A renamed company's history is split. ETERNAL's older prices are under ZOMATO, and no tool links the two | Shows the date the history starts |
 | Marks every parameter as required, even those described as optional | Always sends them all |
 | Has no holiday calendar | Trusts the date in the response, not the clock |
@@ -95,8 +99,8 @@ Advances and declines for 24 December 2026, three ways:
 ## Staying within NSE's limits
 
 NSE publishes no call limit. On 27 December 2026 its firewall refused us (HTTP 403) after about 300 calls in 14 minutes,
-some 180 of them in the last four. The client now starts at most one call every 3 seconds, and stops completely for 15
-minutes if it is refused.
+some 180 of them in the last four. It let us in again within 17 minutes. The client now starts at most one call every 3
+seconds, and if it is refused it stops and says to wait 15 minutes.
 
 At that pace, for Phase 2:
 

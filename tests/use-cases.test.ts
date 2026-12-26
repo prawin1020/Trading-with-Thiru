@@ -8,7 +8,7 @@ import { AccessDeniedError } from '../src/mcp/polite-fetch.ts';
 import { dailyBars, fakeNse, realResponse, servesHistory } from './fake-nse.ts';
 
 const TODAY = '2026-12-24';
-const get_cache_status = () => ({ cache_to: TODAY });
+const loaded = { get_cache_status: () => ({ cache_to: TODAY }), get_index_snapshot: () => ({ date: TODAY }) };
 const refuse = () => {
   throw new AccessDeniedError('refused');
 };
@@ -30,45 +30,48 @@ describe('findSector', () => {
 });
 
 describe('rankSectors', () => {
-  const performance = (index: string, pctBelowHigh: number, date = TODAY) => {
+  const performance = (index: string, pctBelowHigh: number, { date = TODAY, complete = true } = {}) => {
     const real = realResponse('get_index_performance');
-    return { ...real, index, date, high_low_52w: { ...real.high_low_52w, pct_below_high: pctBelowHigh } };
+    const range = { ...real.high_low_52w, pct_below_high: pctBelowHigh, complete_52_weeks: complete };
+    return { ...real, index, date, high_low_52w: range };
   };
 
   it('puts the sector nearest its high first', async () => {
-    const { api } = fakeNse({ get_cache_status, get_index_performance: ({ indexName }) => performance(indexName, -SECTORS.indexOf(indexName)) });
+    const { api } = fakeNse({ ...loaded, get_index_performance: ({ indexName }) => performance(indexName, -SECTORS.indexOf(indexName)) });
     const { rows, unranked } = await rankSectors(api);
     expect(rows.map((row) => row.sector)).toEqual(SECTORS);
     expect(unranked).toEqual([]);
   });
 
-  it('leaves out a sector with old data or none, and says why', async () => {
+  it('leaves out a sector with old data, too little or none, and says why', async () => {
     const { api } = fakeNse({
-      get_cache_status,
+      ...loaded,
       get_index_performance: ({ indexName }) => {
         if (indexName === 'Nifty IT') throw new ToolError('get_index_performance: Index not found');
-        return performance(indexName, -1, indexName === 'Nifty Auto' ? '2026-12-23' : TODAY);
+        if (indexName === 'Nifty Auto') return performance(indexName, -1, { date: '2026-12-23' });
+        return performance(indexName, -1, { complete: indexName !== 'Nifty Cement' });
       },
     });
     const { rows, unranked } = await rankSectors(api);
-    expect(rows).toHaveLength(SECTORS.length - 2);
+    expect(rows).toHaveLength(SECTORS.length - 3);
     expect(unranked).toEqual([
       { sector: 'Nifty Auto', reason: 'newest data is from 2026-12-23' },
+      { sector: 'Nifty Cement', reason: 'less than 52 weeks of data, starting 2025-12-24' },
       { sector: 'Nifty IT', reason: 'get_index_performance: Index not found' },
     ]);
   });
 
   it('gives up when NSE refuses access, rather than ranking what is left', async () => {
-    const { api, calls } = fakeNse({ get_cache_status, get_index_performance: refuse });
+    const { api, calls } = fakeNse({ ...loaded, get_index_performance: refuse });
     await expect(rankSectors(api)).rejects.toThrow(AccessDeniedError);
-    expect(calls).toHaveLength(2);
+    expect(calls.filter((call) => call.tool === 'get_index_performance')).toHaveLength(1);
   });
 });
 
 describe('topStocks', () => {
   const bank = (actionsBySymbol: Record<string, unknown[]>) =>
     fakeNse({
-      get_cache_status,
+      ...loaded,
       nse_get_market_movers: () => ({ gainers: [{ symbol: 'FAR' }], losers: [{ symbol: 'NEAR' }, { symbol: 'MID' }] }),
       cm_get_stock_quote: ({ symbol }) => quoteFor(symbol, { NEAR: 99, MID: 95, FAR: 50 }[symbol as string]!, 100),
       get_corporate_actions: ({ symbol }) => ({ actions: actionsBySymbol[symbol] ?? [] }),
@@ -99,7 +102,7 @@ describe('topStocks', () => {
 describe('snapshot', () => {
   const market = (actions: unknown[], from: string, closeOn: (date: string) => number) =>
     fakeNse({
-      get_cache_status,
+      ...loaded,
       cm_get_stock_quote: ({ symbol }) => quoteFor(symbol, 100, 125),
       get_corporate_actions: () => ({ actions }),
       get_stock_history: servesHistory(dailyBars(from, TODAY, closeOn)),
