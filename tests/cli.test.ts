@@ -2,12 +2,12 @@ import { execFile } from 'node:child_process';
 import { copyFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import { openDatabase } from '../src/db/client.ts';
 import { addMonths } from '../src/market/dates.ts';
 import { runBackfill } from '../src/sync/backfill.ts';
 import { indicesWithHistory } from '../src/sync/config.ts';
-import { planBackfill } from '../src/sync/plan.ts';
+import { planBackfill, type WorkItem } from '../src/sync/plan.ts';
 import { fakeProvider, indexBars, stockBars, weekdays } from './fake-provider.ts';
 import { setMembers } from './test-database.ts';
 
@@ -31,7 +31,16 @@ beforeAll(async () => {
     indices: Object.fromEntries(indicesWithHistory.map((index, n) => [index, indexBars(index, DAYS, (day) => (index === 'Nifty Healthcare Index' || day < TODAY ? 1_000 : 900 - n))])),
     actions: { VEDL: [{ exDate: '2026-04-30', actionType: 'OTHER', purpose: 'Demerger', adjustmentFactor: 1 }] },
   });
-  await runBackfill(db, provider, await planBackfill(db, provider.limits, TODAY, 13), { onDone() {}, onFailed() {}, onWait() {}, sleep: async () => {} });
+  // The indices come in at 18:30, every stock an hour after the one before.
+  const start = Date.parse('2026-12-24T18:30+05:30');
+  vi.useFakeTimers({ toFake: ['Date'], now: start });
+  let stocks = 0;
+  const onDone = ({ kind }: WorkItem) => {
+    if (kind === 'stock') stocks++;
+    vi.setSystemTime(start + (stocks + 1) * 3_600_000);
+  };
+  await runBackfill(db, provider, await planBackfill(db, provider.limits, TODAY, 13), { onDone, onFailed() {}, onWait() {}, sleep: async () => {} });
+  vi.useRealTimers();
   await db.$disconnect();
 }, 30_000);
 
@@ -49,6 +58,7 @@ describe.concurrent('npm run screen', () => {
     expect(output).toMatch(/1 {2}Healthcare +Nifty Healthcare Index +0\.00/);
     expect(output).toMatch(/Top 10 of 2 stocks in Nifty Healthcare Index/);
     expect(output).toMatch(/1 {2}(CIPLA|TINY) /);
+    expect(output).toContain('Source: fake, end-of-day prices of 24 Dec 2026, fetched 24 Dec 2026 18:30 IST to 24 Dec 2026 22:30 IST.');
     expect(output).toContain('with no call to NSE');
     expect(output).toContain('Not investment advice');
     expect(output).toContain('non-commercial use only');
@@ -71,9 +81,9 @@ describe.concurrent('npm run screen', () => {
   it('trend: shows the query it ran, and what it could not test', async ({ expect }) => {
     const { output } = await command('screen', ['trend']);
     expect(output).toContain('Query: Price > DMA 200 AND % from 52w High > -5 AND RSI between 50 and 70');
-    expect(output).toMatch(/1 of 2 stocks match/);
+    expect(output).toMatch(/1 of 2 stocks tested match/);
     expect(output).toMatch(/1 {2}CIPLA +Testing/);
-    expect(output).toContain('1 stocks could not be tested');
+    expect(output).toContain('Not tested (UNADJUSTED, after a demerger or a similar event): VEDL');
   });
 
   it('stock: marks what a demerger spoils', async ({ expect }) => {
@@ -82,9 +92,11 @@ describe.concurrent('npm run screen', () => {
     expect(output).toMatch(/From 52W high % +n\/a/);
     expect(output).toMatch(/RSI 14 +\d/);
     expect(output).toContain('30 Apr 2026  Demerger: UNADJUSTED, figures that span it are blank');
+    expect(output).toContain('fetched 24 Dec 2026 18:30 IST to 24 Dec 2026 21:30 IST.'); // Its own price came in at 21:30.
   });
 
   it('refuses nonsense', async ({ expect }) => {
+    expect(await command('screen', ['stock', 'GOLD'])).toEqual({ code: 1, output: expect.stringContaining('GOLD is in none of the index lists') });
     expect(await command('screen', ['sector', 'gold'])).toEqual({ code: 1, output: expect.stringContaining('Unknown sector "gold"') });
     expect(await command('screen', ['tomorrow'])).toEqual({ code: 2, output: expect.stringContaining('Usage:') });
     expect(await command('screen', ['leaders'], empty)).toEqual({ code: 1, output: expect.stringContaining('npm run sync -- backfill') });
@@ -94,9 +106,14 @@ describe.concurrent('npm run screen', () => {
 describe.concurrent('npm run sync', () => {
   it('backfill: shows calls and time first, and sends nothing without --start', async ({ expect }) => {
     const { output } = await command('sync', ['backfill', '--years', '5']);
-    expect(output).toMatch(/Nifty 50, back to 20\d\d-\d\d-\d\d +1 +1\d +1 min/);
-    expect(output).toMatch(/Total +\d+ +\d+ +\d+ min/);
+    expect(output).toMatch(/Nifty 50, back to 2021-12-24 +1 +15 +1 min/);
+    expect(output).toMatch(/Total +\d+ +\d+ min/);
     expect(output).toContain('Nothing has been sent to NSE. To begin, add --start');
+  });
+
+  it('backfill: does not ask again for what is loaded, only for newer days', async ({ expect }) => {
+    const { output } = await command('sync', ['backfill']);
+    expect(output).toMatch(/\nDays after 24 Dec 2026, if there was trading +4 +\d+ +\d+ min\nTotal /);
   });
 
   it('status and budget', async ({ expect }) => {

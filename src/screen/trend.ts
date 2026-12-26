@@ -1,5 +1,6 @@
 import type { Db } from '../db/client.ts';
 import type { IsoDate } from '../market/dates.ts';
+import { whyNoFigures, type LeftOut } from './members.ts';
 
 export interface TrendRow {
   symbol: string;
@@ -17,9 +18,9 @@ export interface TrendRow {
 export interface TrendScreen {
   rows: TrendRow[];
   matches: number;
-  /** Stocks whose three figures are all known, out of all members. */
+  /** Stocks whose three figures are all known. */
   tested: number;
-  members: number;
+  untested: LeftOut[];
 }
 
 /** Shown to the user beside the result, so that nobody has to guess what was run. */
@@ -27,21 +28,33 @@ export const TREND_QUERY = 'Price > DMA 200 AND % from 52w High > -5 AND RSI bet
 
 /** Uptrend, near the high, not overbought. Written by hand until Phase 3 brings the query parser. */
 export async function trendScreen(db: Db, index: string, day: IsoDate, limit = 20): Promise<TrendScreen> {
-  const known = await db.$queryRaw<(TrendRow & { matches: bigint })[]>`
-    SELECT i.symbol, s.name, s.industry, i.close, i.dma_200 AS dma200, i.pct_from_52w_high AS pctFrom52wHigh, i.rsi_14 AS rsi14,
-      i.rs_nifty_6m AS rsNifty6m, i.volume_vs_20d AS volumeVs20d, i.history_from AS historyFrom,
+  const members = await db.$queryRaw<Member[]>`
+    SELECT s.symbol, s.name, s.industry, i.close, i.dma_200 AS dma200, i.pct_from_52w_high AS pctFrom52wHigh, i.rsi_14 AS rsi14,
+      i.rs_nifty_6m AS rsNifty6m, i.volume_vs_20d AS volumeVs20d, i.history_from AS historyFrom, i.unadjusted_fields AS unadjustedFields,
       i.close > i.dma_200 AND i.pct_from_52w_high > -5 AND i.rsi_14 BETWEEN 50 AND 70 AS matches
-    FROM indicators i
-    JOIN symbols s ON s.symbol = i.symbol
-    JOIN constituent_membership m ON m.symbol = i.symbol AND m.valid_to IS NULL
+    FROM constituent_membership m
     JOIN indices x ON x.id = m.index_id AND x.name = ${index}
-    WHERE i.date = ${day} AND i.dma_200 IS NOT NULL AND i.pct_from_52w_high IS NOT NULL AND i.rsi_14 IS NOT NULL
-    ORDER BY i.pct_from_52w_high DESC`;
-  const matching = known.filter((row) => Number(row.matches) === 1).map(({ matches: _, ...row }) => row);
+    JOIN symbols s ON s.symbol = m.symbol
+    LEFT JOIN indicators i ON i.symbol = m.symbol AND i.date = ${day}
+    WHERE m.valid_to IS NULL
+    ORDER BY i.pct_from_52w_high DESC, s.symbol`;
+  const why = await whyNoFigures(db, day);
+
+  const tested = members.filter(isTested);
+  const matching = tested.filter((row) => Number(row.matches) === 1);
   return {
-    rows: matching.slice(0, limit),
+    rows: matching.slice(0, limit).map(({ matches: _, unadjustedFields: __, ...row }) => row),
     matches: matching.length,
-    tested: known.length,
-    members: await db.constituentMembership.count({ where: { index: { name: index }, validTo: null } }),
+    tested: tested.length,
+    untested: members.filter((row) => !isTested(row)).map((row) => ({ name: row.symbol, reason: whyUntested(row) ?? why(row.symbol) })),
   };
+}
+
+type Member = { [K in keyof TrendRow]: K extends 'symbol' ? string : TrendRow[K] | null } & { unadjustedFields: string | null; matches: bigint | null };
+
+const isTested = (row: Member): row is Member & TrendRow => row.dma200 !== null && row.pctFrom52wHigh !== null && row.rsi14 !== null;
+
+function whyUntested(row: Member): string | undefined {
+  if (row.close === null) return undefined; // It has no figures at all.
+  return /dma_200|pct_from_52w_high|rsi_14/.test(row.unadjustedFields ?? '') ? 'UNADJUSTED, after a demerger or a similar event' : 'fewer than 200 days of prices';
 }

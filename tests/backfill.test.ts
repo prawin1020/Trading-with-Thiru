@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { addMonths } from '../src/market/dates.ts';
 import { NoDataError, SourceUnavailableError } from '../src/providers/price-provider.ts';
 import { loadHistory } from '../src/sync/load.ts';
-import { chunksNeeded, expectedDay, nextChunk, planBackfill, stockGroups } from '../src/sync/plan.ts';
+import { chunksNeeded, expectedDay, expectedDaysAfter, nextChunk, planBackfill, stockGroups } from '../src/sync/plan.ts';
 import { backfill, FIVE_YEARS, historyCalls, market, quiet, TODAY } from './backfill-fixture.ts';
 import { fakeProvider, stockBars, weekdays } from './fake-provider.ts';
 import { setMembers, testDatabase } from './test-database.ts';
@@ -33,6 +33,15 @@ it('expects a new day from 6 pm in India, and none at the weekend', () => {
   expect(at('2026-12-24T18:00')).toBe('2026-12-24');
   expect(at('2026-12-27T20:00')).toBe('2026-12-25');
   expect(at('2026-12-28T09:00')).toBe('2026-12-25');
+});
+
+it.each([
+  ['2026-12-24', '2026-12-25T09:00', 0],
+  ['2026-12-24', '2026-12-27T20:00', 1], // Friday the 25th, which turns out to be a holiday.
+  ['2026-12-24', '2026-12-29T19:00', 3],
+  ['2026-12-28', '2026-12-28T17:00', 0], // Published early.
+])('after %s, at %s, it expects %i more days', (last, now, days) => {
+  expect(expectedDaysAfter(last, Date.parse(`${now}+05:30`))).toBe(days);
 });
 
 describe('the plan', () => {

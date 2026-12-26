@@ -7,13 +7,23 @@ import { chunksNeeded, expectedDay, stockGroups } from './plan.ts';
 
 /** Opening an MCP session takes three requests before the first tool can be called. */
 const SESSION_CALLS = 3;
+/** Finding the newest day with an empty database: which days there are, and whether the indices are out as well. */
+export const FIRST_CALLS = SESSION_CALLS + 2;
+
+/** Calls for the daily update when `days` trading days have come out since the last one. After a weekend it takes one more. */
+export function updateCalls(stocks: number, days: number, limits: PriceProvider['limits']): number {
+  if (days === 0) return SESSION_CALLS;
+  const indices = 1 + days; // Which days there are, then all indices for each.
+  const prices = days === 1 ? Math.ceil(stocks / limits.quotesPerCall) : stocks; // Bulk quotes know only the newest day.
+  const actions = Math.min(syncConfig.actionRefreshesPerDay, stocks);
+  return SESSION_CALLS + indices + prices + actions;
+}
 
 export interface BudgetRow {
   universe: string;
   /** Together with every universe above it. */
   stocks: number;
   normalDay: number;
-  /** Bulk quotes know only the newest day, so each stock then needs a history call. */
   afterMissedDay: number;
   firstLoad: number;
   fiveYears: number;
@@ -26,18 +36,16 @@ export async function budgetTable(db: Db, limits: PriceProvider['limits']): Prom
     const goal = { from: addMonths(to, -months), to };
     const perIndex = chunksNeeded(undefined, goal, limits.indexHistoryMonths).calls;
     const perStock = chunksNeeded(undefined, goal, limits.stockHistoryMonths).calls + 1; // One for its corporate actions.
-    return SESSION_CALLS + 2 + indicesWithHistory.length * perIndex + stocks * perStock;
+    return FIRST_CALLS + indicesWithHistory.length * perIndex + stocks * perStock;
   };
   let stocks = 0;
   return (await stockGroups(db)).map(({ name, symbols }) => {
     stocks += symbols.length;
-    // Which days there are, all indices for the newest, and the corporate actions that are due for a check.
-    const everyDay = SESSION_CALLS + 2 + Math.min(syncConfig.actionRefreshesPerDay, stocks);
     return {
       universe: name,
       stocks,
-      normalDay: everyDay + Math.ceil(stocks / limits.quotesPerCall),
-      afterMissedDay: everyDay + 1 + stocks, // The indices of the day before, and each stock's history in place of the quotes.
+      normalDay: updateCalls(stocks, 1, limits),
+      afterMissedDay: updateCalls(stocks, 2, limits),
       firstLoad: load(stocks, syncConfig.backfillMonths),
       fiveYears: load(stocks, 60),
     };

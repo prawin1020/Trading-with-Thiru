@@ -100,6 +100,18 @@ const SETTLED_BY_HOUR = 18; // The hour from which NSE's end-of-day files are no
 /** The newest day that should have been published by now, holidays aside. */
 export function expectedDay(now: number): IsoDate {
   let day = istDate(now - SETTLED_BY_HOUR * 60 * 60_000);
-  while ([0, 6].includes(new Date(day).getUTCDay())) day = addDays(day, -1);
+  while (isWeekend(day)) day = addDays(day, -1);
   return day;
 }
+
+/** How many days should have been published after this one, holidays aside. */
+export function expectedDaysAfter(day: IsoDate, now: number): number {
+  let days = 0;
+  for (const last = expectedDay(now); day < last; ) {
+    day = addDays(day, 1);
+    if (!isWeekend(day)) days++;
+  }
+  return days;
+}
+
+const isWeekend = (day: IsoDate) => [0, 6].includes(new Date(day).getUTCDay());

@@ -3,6 +3,7 @@ import { BENCHMARK } from '../src/db/calendar.ts';
 import type { Db } from '../src/db/client.ts';
 import type { CorporateAction } from '../src/market/adjust.ts';
 import { SourceUnavailableError, type PriceProvider, type RawBar } from '../src/providers/price-provider.ts';
+import { updateCalls } from '../src/sync/budget.ts';
 import { syncConfig } from '../src/sync/config.ts';
 import { runDaily } from '../src/sync/daily.ts';
 import { derive } from '../src/sync/derive.ts';
@@ -54,6 +55,7 @@ describe('on a normal day', () => {
     const result = await runDaily(db, provider, evening('2026-12-21'));
     expect(calls.filter((call) => !call.startsWith('actions'))).toEqual(['available', 'index day 2026-12-21', 'index day 2026-12-20', 'quotes 12', 'quotes 12', 'quotes 6']);
     expect(count(calls, 'actions')).toBe(syncConfig.actionRefreshesPerDay);
+    expect(calls.length + 3).toBe(updateCalls(30, 1, provider.limits) + 1); // 3 to connect, and 1 more after a weekend.
     expect(result).toEqual({ day: '2026-12-21', newDays: ['2026-12-21'], actionsChecked: 25, incomplete: [], neverLoaded: [], stopped: undefined });
     expect(await db.indicator.count({ where: { date: '2026-12-21' } })).toBe(30);
     expect(await db.indexBar.count({ where: { date: '2026-12-21' } })).toBe(2);

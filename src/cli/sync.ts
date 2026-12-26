@@ -21,14 +21,14 @@ import { noCache } from '../mcp/cache.ts';
 import { NseClient } from '../mcp/nse.ts';
 import { NSE_LIMITS, NseMcpProvider } from '../providers/nse-mcp-provider.ts';
 import { runBackfill } from '../sync/backfill.ts';
-import { budgetTable, gapChecks } from '../sync/budget.ts';
+import { budgetTable, FIRST_CALLS, gapChecks, updateCalls } from '../sync/budget.ts';
 import { syncConfig } from '../sync/config.ts';
 import { crosscheck } from '../sync/crosscheck.ts';
 import { runDaily } from '../sync/daily.ts';
 import { findIssues, renderIssues } from '../sync/issues.ts';
 import { newestCompleteDay } from '../sync/load.ts';
 import { acquireLock } from '../sync/lock.ts';
-import { expectedDay, planBackfill, stockGroups, type WorkItem } from '../sync/plan.ts';
+import { expectedDay, expectedDaysAfter, planBackfill, stockGroups, type WorkItem } from '../sync/plan.ts';
 import { openNse } from './connect.ts';
 import { clock, day, DISCLAIMER, table } from './format.ts';
 import { run, UsageError } from './run.ts';
@@ -100,15 +100,26 @@ async function backfill(): Promise<void> {
   const months = years ? years * 12 : syncConfig.backfillMonths;
   const reach = years ? `${years} years` : `${months} months`;
 
-  // The estimate needs no calls. It assumes that NSE has published up to the last weekday.
-  let missing = 0;
+  // The estimate needs no calls.
+  let missing = false;
   await withDatabase(async (db) => {
-    const plan = await planBackfill(db, NSE_LIMITS, expectedDay(Date.now()), months);
-    if ((await stockGroups(db)).length === 0) throw new Error('No index lists are loaded yet. Run: npm run constituents -- import');
-    missing = plan.length;
-    console.log(`Backfill of ${reach}\n\n${planTable(plan)}`);
+    const symbols = (await stockGroups(db)).flatMap((group) => group.symbols);
+    if (symbols.length === 0) throw new Error('No index lists are loaded yet. Run: npm run constituents -- import');
+    const newest = await latestDay(db);
+    const newDays = newest ? expectedDaysAfter(newest, Date.now()) : 0;
+    const plan = await planBackfill(db, NSE_LIMITS, newest ?? expectedDay(Date.now()), months);
+    missing = plan.length > 0 || newDays > 0;
+    if (!missing) return;
+
+    const loaded = await db.syncState.count({ where: { kind: 'stock', name: { in: symbols }, coveredTo: { not: null } } });
+    const first = !newest
+      ? { group: 'Connection and newest day', calls: FIRST_CALLS }
+      : newDays === 0
+        ? { group: 'Connection', calls: updateCalls(loaded, 0, NSE_LIMITS) }
+        : { group: `Days after ${day(newest)}, if there was trading`, items: loaded, calls: updateCalls(loaded, newDays, NSE_LIMITS) + 1 };
+    console.log(`Backfill of ${reach}\n\n${planTable(first, plan)}`);
   });
-  if (missing === 0) return console.log('Nothing is missing.');
+  if (!missing) return console.log('Nothing is missing.');
   console.log(`\nAt one call every ${syncConfig.secondsBetweenCalls} seconds. This comes on top of the daily budget of ${syncConfig.dailyCallBudget} calls, which is for the nightly update.`);
   if (!options.start) return console.log('Nothing has been sent to NSE. To begin, add --start');
 
@@ -137,12 +148,18 @@ async function backfill(): Promise<void> {
   });
 }
 
-function planTable(plan: WorkItem[]): string {
-  const groups = [...Map.groupBy(plan, (item) => item.group)].map(([group, items]) => ({ group, items: items.length, calls: items.reduce((sum, item) => sum + item.calls, 0) }));
-  const total = { group: 'Total', items: plan.length, calls: groups.reduce((sum, group) => sum + group.calls, 0) };
+interface PlanRow {
+  group: string;
+  items?: number;
+  calls: number;
+}
+
+function planTable(first: PlanRow, plan: WorkItem[]): string {
+  const groups: PlanRow[] = [first, ...[...Map.groupBy(plan, (item) => item.group)].map(([group, items]) => ({ group, items: items.length, calls: items.reduce((sum, item) => sum + item.calls, 0) }))];
+  const total: PlanRow = { group: 'Total', calls: groups.reduce((sum, group) => sum + group.calls, 0) };
   return table(
     [{ title: 'In this order', align: 'left' }, { title: 'Stocks or indices' }, { title: 'Calls at most' }, { title: 'Time' }],
-    [...groups, total].map(({ group, items, calls }) => [group, count(items), count(calls), duration(calls)]),
+    [...groups, total].map(({ group, items, calls }) => [group, items === undefined ? '' : count(items), count(calls), duration(calls)]),
   );
 }
 

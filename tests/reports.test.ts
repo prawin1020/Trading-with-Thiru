@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Db } from '../src/db/client.ts';
 import { BudgetExhaustedError } from '../src/mcp/polite-fetch.ts';
-import { budgetTable, gapChecks } from '../src/sync/budget.ts';
+import { budgetTable, gapChecks, updateCalls } from '../src/sync/budget.ts';
 import { indicesWithHistory } from '../src/sync/config.ts';
 import { crosscheck } from '../src/sync/crosscheck.ts';
 import { findIssues, renderIssues } from '../src/sync/issues.ts';
@@ -33,6 +33,10 @@ describe('the budget table', () => {
     expect(rows.map((row) => row.afterMissedDay)).toEqual([81, 131, 231, 531]);
     // 13 months are 5 calls a stock and 2 an index, 5 years are 20 and 5. Each stock needs 1 more for its corporate actions.
     expect(rows.at(-1)).toMatchObject({ firstLoad: 5 + indices * 2 + 500 * 6, fiveYears: 5 + indices * 5 + 500 * 21 });
+  });
+
+  it('needs a call per stock after a missed day, however many there were', () => {
+    expect([0, 1, 2, 10].map((days) => updateCalls(100, days, LIMITS))).toEqual([3, 32, 131, 139]);
   });
 
   it('counts how many stocks jump far enough to need a check', async () => {

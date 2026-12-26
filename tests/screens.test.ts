@@ -6,7 +6,7 @@ import { membersByDistanceFromHigh } from '../src/screen/members.ts';
 import { breadth, rankSectors, sectorLeaders } from '../src/screen/sectors.ts';
 import { trendScreen } from '../src/screen/trend.ts';
 import { RESEARCH_SECTORS } from '../src/market/sectors.ts';
-import { saveIndexBars } from '../src/sync/store.ts';
+import { recordIssues, saveIndexBars } from '../src/sync/store.ts';
 import { indexBars, weekdays } from './fake-provider.ts';
 import { setMembers, testDatabase } from './test-database.ts';
 
@@ -35,7 +35,7 @@ describe('sector ranking', () => {
     ]);
     expect(ranked[1]!.subSectors.map((sub) => sub.index)).toEqual(['Nifty Bank', 'Nifty Private Bank', 'Nifty PSU Bank']);
     expect(unranked).toHaveLength(8);
-    expect(unranked[0]).toEqual({ sector: 'Automobiles', reason: 'no history loaded yet' });
+    expect(unranked[0]).toEqual({ name: 'Automobiles', reason: 'no history loaded yet' });
 
     // The research view has all 21, so Healthcare turns up three times.
     const research = await rankSectors(db, TODAY, 'research');
@@ -50,7 +50,7 @@ describe('sector ranking', () => {
       ...sector('Nifty FMCG', 100).slice(1),
       ...sector('Nifty Metal', 100).map((bar, i) => (i === 7 ? { ...bar, high: null } : bar)),
     ], 'x', SPAN);
-    const reasons = new Map((await rankSectors(db, TODAY)).unranked.map((row) => [row.sector, row.reason]));
+    const reasons = new Map((await rankSectors(db, TODAY)).unranked.map((row) => [row.name, row.reason]));
     expect(reasons.get('Automobiles')).toBe('newest value is from 2026-12-23');
     expect(reasons.get('FMCG')).toBe('less than 52 weeks of data, starting 2025-12-25');
     expect(reasons.get('Metals')).toBe('NSE gives no daily high for some days');
@@ -75,7 +75,7 @@ describe('sector ranking', () => {
 
 it('ranks members and explains each one it cannot rank', async () => {
   const db = await testDatabase();
-  await setMembers(db, { 'Nifty Bank': ['NEAR', 'FAR', 'DEMERGED', 'BEHIND', 'FAILED', 'NEW', 'HALTED'] });
+  await setMembers(db, { 'Nifty Bank': ['NEAR', 'FAR', 'DEMERGED', 'BEHIND', 'FAILED', 'NEW', 'LOADING', 'HALTED', 'DIVISLAB'] });
   await setFigures(db, 'FAR', { pctFrom52wHigh: -30 });
   await setFigures(db, 'NEAR', { pctFrom52wHigh: -0.5 });
   await setFigures(db, 'DEMERGED', { unadjustedReason: 'Demerger on 2026-04-30' });
@@ -84,18 +84,22 @@ it('ranks members and explains each one it cannot rank', async () => {
     data: [
       { kind: 'stock', name: 'BEHIND', coveredFrom: '2025-11-24', coveredTo: '2026-12-22' },
       { kind: 'stock', name: 'FAILED', error: 'Symbol not found' },
-      { kind: 'stock', name: 'HALTED', coveredFrom: '2025-11-24', coveredTo: TODAY },
+      { kind: 'stock', name: 'LOADING', coveredFrom: '2025-11-24', coveredTo: TODAY },
+      ...['HALTED', 'DIVISLAB'].map((name) => ({ kind: 'stock', name, coveredFrom: '2025-11-24', coveredTo: TODAY, actionsFrom: '2021-12-24', actionsTo: TODAY })),
     ],
   });
+  await db.$transaction(recordIssues(db, [{ kind: 'side market row', subject: 'DIVISLAB', date: TODAY, detail: 'A row of series BL' }]));
   const { ranked, unranked } = await membersByDistanceFromHigh(db, 'Nifty Bank', TODAY);
   expect(ranked.map((row) => row.symbol)).toEqual(['NEAR', 'FAR']);
   expect(ranked[0]).toMatchObject({ name: 'NEAR Ltd.', industry: 'Testing' });
-  expect(Object.fromEntries(unranked.map((row) => [row.symbol, row.reason]))).toEqual({
+  expect(Object.fromEntries(unranked.map((row) => [row.name, row.reason]))).toEqual({
     DEMERGED: 'UNADJUSTED: Demerger on 2026-04-30',
     BEHIND: 'prices complete only up to 2026-12-22',
     FAILED: 'Symbol not found',
     NEW: 'no history loaded yet',
-    HALTED: 'NSE has no usable price for this day',
+    LOADING: 'history not completely loaded yet',
+    HALTED: 'NSE has no price for this day',
+    DIVISLAB: 'A row of series BL',
   });
 });
 
@@ -125,13 +129,18 @@ describe('the trend screen', () => {
       RSI_HIGH: { ...fits, rsi14: 70.1 },
       RSI_LOW: { ...fits, rsi14: 49.9 },
       YOUNG: { ...fits, dma200: null },
-      DEMERGED: { ...fits, pctFrom52wHigh: null },
+      DEMERGED: { ...fits, pctFrom52wHigh: null, unadjustedFields: 'ret_1y,pct_from_52w_high' },
     };
     await setMembers(db, { 'Nifty 500': [...Object.keys(cases), 'NODATA'], 'Nifty India Defence': ['OUTSIDE'] });
     for (const [symbol, figures] of Object.entries({ ...cases, OUTSIDE: fits })) await setFigures(db, symbol, figures);
     const result = await trendScreen(db, 'Nifty 500', TODAY);
     expect(result.rows.map((row) => row.symbol)).toEqual(['FITS', 'RSI50', 'RSI70']);
-    expect(result).toMatchObject({ matches: 3, tested: 7, members: 10 });
+    expect(result).toMatchObject({ matches: 3, tested: 7 });
+    expect(Object.fromEntries(result.untested.map((row) => [row.name, row.reason]))).toEqual({
+      YOUNG: 'fewer than 200 days of prices',
+      DEMERGED: 'UNADJUSTED, after a demerger or a similar event',
+      NODATA: 'no history loaded yet',
+    });
     expect(result.rows[0]).toEqual({ symbol: 'FITS', name: 'FITS Ltd.', industry: 'Testing', ...fits, rsNifty6m: null, volumeVs20d: null, historyFrom: YEAR[0] });
   });
 

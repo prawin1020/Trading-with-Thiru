@@ -8,11 +8,11 @@
  *   npm run screen -- stock <symbol>        everything computed for one stock
  */
 import { parseArgs } from 'node:util';
-import { BENCHMARK, latestDay } from '../db/calendar.ts';
+import { latestDay } from '../db/calendar.ts';
 import { openDatabase, type Db } from '../db/client.ts';
 import { addMonths, type IsoDate } from '../market/dates.ts';
 import { findSector, LEADER_SECTORS } from '../market/sectors.ts';
-import { membersByDistanceFromHigh, type Members } from '../screen/members.ts';
+import { membersByDistanceFromHigh, whyNoFigures, type LeftOut, type Members } from '../screen/members.ts';
 import { breadth, rankSectors, sectorLeaders, type IndexStanding, type SectorView } from '../screen/sectors.ts';
 import { TREND_QUERY, trendScreen } from '../screen/trend.ts';
 import { day, DISCLAIMER, moment, pct, price, table } from './format.ts';
@@ -24,7 +24,7 @@ const argument = rest.join(' ').trim();
 const view: SectorView = options.research ? 'research' : 'leaders';
 
 await run(async () => {
-  let print: ((db: Db, today: IsoDate) => Promise<void>) | undefined;
+  let print: ((db: Db, today: IsoDate) => Promise<OneStock | void>) | undefined;
   if (command === 'leaders') print = printLeaders;
   else if (command === 'sector' && argument) print = printSector;
   else if (command === 'breadth') print = printBreadth;
@@ -36,21 +36,36 @@ await run(async () => {
   try {
     const today = await latestDay(db);
     if (!today) throw new Error('The database holds no prices yet. Load them with: npm run sync -- backfill');
-    await print(db, today);
-    const { source, fetchedAt } = await db.indexBar.findFirstOrThrow({ where: { date: today, index: { name: BENCHMARK } } });
-    console.log(`\nSource: ${source}, end-of-day prices of ${day(today)}, fetched ${moment(fetchedAt)}. Read from the local database, with no call to NSE.\n\n${DISCLAIMER}`);
+    const { date, symbol } = (await print(db, today)) ?? { date: today };
+    console.log(`\n${await sources(db, date, symbol)}\nRead from the local database, with no call to NSE.\n\n${DISCLAIMER}`);
   } finally {
     await db.$disconnect();
   }
 });
 
+/** What the source line is about, when it is not the whole market. */
+interface OneStock {
+  date: IsoDate;
+  symbol: string;
+}
+
+/** Where the day's prices came from, and when the first and the last of them were fetched. */
+async function sources(db: Db, date: IsoDate, symbol: string | null = null): Promise<string> {
+  const rows = await db.$queryRaw<{ source: string; first: string; last: string }[]>`
+    SELECT source, min(fetched_at) AS first, max(fetched_at) AS last FROM (
+      SELECT source, fetched_at FROM daily_bars WHERE date = ${date} AND (${symbol} IS NULL OR symbol = ${symbol})
+      UNION ALL SELECT source, fetched_at FROM index_bars WHERE date = ${date}
+    ) GROUP BY source`;
+  return rows.map(({ source, first, last }) => `Source: ${source}, end-of-day prices of ${day(date)}, fetched ${[...new Set([moment(first), moment(last)])].join(' to ')}.`).join('\n');
+}
+
 async function printLeaders(db: Db, today: IsoDate): Promise<void> {
   const { ranked, unranked, top } = await sectorLeaders(db, today, view);
   const [first] = ranked;
-  if (!first || !top) throw new Error(`No sector can be ranked: ${unranked.map(({ sector, reason }) => `${sector}: ${reason}`).join('; ')}`);
+  if (!first || !top) throw new Error(`No sector can be ranked: ${unranked.map(({ name, reason }) => `${name}: ${reason}`).join('; ')}`);
   console.log(`Top 5 of ${ranked.length} sectors, nearest to the 52-week high first   [EOD ${day(today)}]\n`);
   console.log(sectorTable(ranked.slice(0, 5)));
-  for (const { sector, reason } of unranked) console.log(`Not ranked: ${sector}: ${reason}`);
+  noteLeftOut('Not ranked', unranked);
   console.log(`\nTop 10 of ${top.ranked.length + top.unranked.length} stocks in ${first.index}, by the same measure   [EOD ${day(today)}]\n`);
   printMembers(top, 10, today);
 }
@@ -86,10 +101,10 @@ async function printBreadth(db: Db, today: IsoDate): Promise<void> {
 }
 
 async function printTrend(db: Db, today: IsoDate): Promise<void> {
-  const { rows, matches, tested, members } = await trendScreen(db, 'Nifty 500', today);
+  const { rows, matches, tested, untested } = await trendScreen(db, 'Nifty 500', today);
   console.log(`Query: ${TREND_QUERY}\nUniverse: Nifty 500   [EOD ${day(today)}]\n`);
-  if (members === 0) throw new Error('The member list of Nifty 500 is not loaded. See: npm run constituents -- status');
-  console.log(`${matches} of ${tested} stocks match${matches > rows.length ? `. The ${rows.length} nearest to their 52-week high:` : ':'}\n`);
+  if (tested + untested.length === 0) throw new Error('The member list of Nifty 500 is not loaded. See: npm run constituents -- status');
+  console.log(`${matches} of ${tested} stocks tested match${matches > rows.length ? `. The ${rows.length} nearest to their 52-week high:` : ':'}\n`);
   console.log(
     table(
       [{ title: '#' }, { title: 'Symbol', align: 'left' }, { title: 'Industry', align: 'left' }, { title: 'Close' }, { title: 'DMA 200' }, { title: 'From 52W high %' }, { title: 'RSI 14' }, { title: 'RS vs Nifty 6M' }, { title: 'Volume vs 20D' }],
@@ -97,14 +112,16 @@ async function printTrend(db: Db, today: IsoDate): Promise<void> {
     ),
   );
   noteYoungStocks(rows, today);
-  if (tested < members) console.log(`\n${members - tested} stocks could not be tested: too little history, prices that cannot be adjusted, or days still missing.`);
+  if (untested.length > 0) console.log(`\n${untested.length} stocks could not be tested, because a figure is missing.`);
+  noteLeftOut('Not tested', untested);
 }
 
-async function printStock(db: Db, today: IsoDate): Promise<void> {
+async function printStock(db: Db, today: IsoDate): Promise<OneStock> {
   const symbol = argument.toUpperCase();
   const stock = await db.stock.findUnique({ where: { symbol }, include: { memberships: { where: { validTo: null }, include: { index: true } } } });
   const figures = await db.indicator.findFirst({ where: { symbol }, orderBy: { date: 'desc' } });
-  if (!stock || !figures) throw new Error(`There are no figures for ${symbol} in the database`);
+  if (!stock) throw new Error(`${symbol} is in none of the index lists, so the database does not hold it`);
+  if (!figures) throw new Error(`There are no figures for ${symbol}: ${(await whyNoFigures(db, today))(symbol)}`);
 
   console.log(`${symbol}   ${stock.name ?? ''}   ${stock.industry ?? ''}   [EOD ${day(figures.date)}]`);
   if (figures.date < today) console.log(`No newer price than ${day(figures.date)}, while the market's newest day is ${day(today)}.`);
@@ -138,6 +155,7 @@ async function printStock(db: Db, today: IsoDate): Promise<void> {
     const effect = { applied: `earlier prices multiplied by ${factor}`, ignored: 'not applied, the price did not move by it', unadjusted: 'UNADJUSTED, figures that span it are blank' }[status];
     console.log(`${day(exDate)}  ${reason}: ${effect}`);
   }
+  return { date: figures.date, symbol };
 }
 
 function sectorTable(rows: (IndexStanding & { sector: string; subSectors: IndexStanding[] })[], firstRank = 1): string {
@@ -171,7 +189,16 @@ function printMembers({ ranked, unranked }: Members, limit: number, today: IsoDa
     ),
   );
   noteYoungStocks(shown, today);
-  for (const { symbol, reason } of unranked) console.log(`Not ranked: ${symbol}: ${reason}`);
+  noteLeftOut('Not ranked', unranked);
+}
+
+/** One line for each reason. */
+function noteLeftOut(what: string, rows: LeftOut[]): void {
+  const atMost = 40; // More than that only happens before the first load is complete.
+  for (const [reason, same] of Map.groupBy(rows, (row) => row.reason)) {
+    const names = same.slice(0, atMost).map(({ name }) => name).join(', ');
+    console.log(`${what} (${reason}): ${names}${same.length > atMost ? ` and ${same.length - atMost} more` : ''}`);
+  }
 }
 
 function noteYoungStocks(rows: { symbol: string; historyFrom: IsoDate }[], today: IsoDate): void {

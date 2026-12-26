@@ -2,7 +2,7 @@ import type { Db } from '../db/client.ts';
 import { addMonths, type IsoDate } from '../market/dates.ts';
 import { LEADER_SECTORS, RESEARCH_SECTORS } from '../market/sectors.ts';
 import { returnSince, yearRange } from '../market/stats.ts';
-import { membersByDistanceFromHigh, type Members } from './members.ts';
+import { membersByDistanceFromHigh, type LeftOut, type Members } from './members.ts';
 
 export interface IndexStanding {
   index: string;
@@ -24,7 +24,7 @@ export interface SectorStanding extends IndexStanding {
 export interface SectorRanking {
   /** Nearest to its 52-week high first. */
   ranked: SectorStanding[];
-  unranked: { sector: string; reason: string }[];
+  unranked: LeftOut[];
 }
 
 /** `leaders` has one index per economic sector. `research` has all 21, which overlap. */
@@ -36,7 +36,7 @@ export async function rankSectors(db: Db, day: IsoDate, view: SectorView = 'lead
   for (const { sector, index, subSectors } of sectors) {
     const own = await standing(db, index, day);
     if (typeof own === 'string') {
-      result.unranked.push({ sector, reason: own });
+      result.unranked.push({ name: sector, reason: own });
       continue;
     }
     const nested = await Promise.all(subSectors.map((name) => standing(db, name, day)));
