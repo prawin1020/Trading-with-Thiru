@@ -2,9 +2,9 @@ import { latestDay, tradingDays } from '../db/calendar.ts';
 import type { Db } from '../db/client.ts';
 import { addDays, type IsoDate } from '../market/dates.ts';
 import { SourceUnavailableError, type IndexBar, type PriceProvider, type RawBar } from '../providers/price-provider.ts';
-import { MAX_FAILURES_IN_A_ROW, syncConfig } from './config.ts';
+import { indicesWithHistory, MAX_FAILURES_IN_A_ROW, syncConfig } from './config.ts';
 import { derive } from './derive.ts';
-import { loadActions, loadHistory } from './load.ts';
+import { loadActions, loadHistory, type Kind } from './load.ts';
 import { expectedDay, stockGroups } from './plan.ts';
 import { clearError, recordError, saveIndexBars, saveStockBars } from './store.ts';
 
@@ -44,7 +44,7 @@ export async function runDaily(db: Db, provider: PriceProvider, now: number): Pr
   }
   await derive(db, symbols);
 
-  const states = await stockStates(db);
+  const states = await statesOf(db, 'stock');
   result.incomplete = symbols.filter((symbol) => (states.get(symbol)?.coveredTo ?? result.day) < result.day);
   result.neverLoaded = symbols.filter((symbol) => !states.get(symbol)?.coveredTo);
   return result;
@@ -52,22 +52,23 @@ export async function runDaily(db: Db, provider: PriceProvider, now: number): Pr
 
 async function update(db: Db, provider: PriceProvider, symbols: string[], now: number, result: DailyResult): Promise<void> {
   const nothingNew = result.day >= expectedDay(now);
-  if (nothingNew && (await stocksBehind(db, symbols, result.day)).length === 0 && (await stocksWithUncheckedGaps(db)).length === 0) return;
+  if (nothingNew && (await behind(db, 'stock', symbols, result.day)).length === 0 && (await stocksWithUncheckedGaps(db)).length === 0) return;
 
   result.newDays = await addIndexDays(db, provider, result.day);
   const day = result.newDays.at(-1) ?? result.day;
   result.day = day;
+  // Now and then an index is missing from the list for a day, and a hole could hide a 52-week high.
+  await forEach(db, 'index', await behind(db, 'index', indicesWithHistory, day), (index) => catchUp(db, provider, 'index', index, day));
 
   const renewActions = async (stocks: string[]) => {
-    await forEachStock(db, stocks, (symbol) => loadActions(db, provider, symbol, day));
+    await forEach(db, 'stock', stocks, (symbol) => loadActions(db, provider, symbol, day));
     result.actionsChecked += stocks.length;
   };
   await addLatestBars(db, provider, symbols, day);
   // Before anything else that costs calls: a split today makes today's figures wrong.
   await renewActions(await stocksWithUncheckedGaps(db));
-  await forEachStock(db, await stocksBehind(db, symbols, day), async (symbol) => {
-    const { coveredFrom } = await db.syncState.findUniqueOrThrow({ where: { kind_name: { kind: 'stock', name: symbol } } });
-    await loadHistory(db, provider, 'stock', symbol, { from: coveredFrom!, to: day });
+  await forEach(db, 'stock', await behind(db, 'stock', symbols, day), async (symbol) => {
+    await catchUp(db, provider, 'stock', symbol, day);
     if ((await stocksWithUncheckedGaps(db, symbol)).length > 0) {
       await loadActions(db, provider, symbol, day);
       result.actionsChecked++;
@@ -76,17 +77,22 @@ async function update(db: Db, provider: PriceProvider, symbols: string[], now: n
   if (result.newDays.length > 0) await renewActions(await longestUnchecked(db, symbols, day));
 }
 
-/** Stocks that lack days, apart from those whose last request failed. They get another try on the next new day. */
-async function stocksBehind(db: Db, symbols: string[], day: IsoDate): Promise<string[]> {
-  const states = await stockStates(db);
-  return symbols.filter((symbol) => {
-    const state = states.get(symbol);
+/** Those that lack days, apart from any whose last request failed. They get another try on the next new day. */
+async function behind(db: Db, kind: Kind, names: string[], day: IsoDate): Promise<string[]> {
+  const states = await statesOf(db, kind);
+  return names.filter((name) => {
+    const state = states.get(name);
     return state?.coveredTo && state.coveredTo < day && !state.error;
   });
 }
 
-async function stockStates(db: Db) {
-  return new Map((await db.syncState.findMany({ where: { kind: 'stock' } })).map((state) => [state.name, state]));
+async function statesOf(db: Db, kind: Kind) {
+  return new Map((await db.syncState.findMany({ where: { kind } })).map((state) => [state.name, state]));
+}
+
+async function catchUp(db: Db, provider: PriceProvider, kind: Kind, name: string, day: IsoDate): Promise<void> {
+  const { coveredFrom } = await db.syncState.findUniqueOrThrow({ where: { kind_name: { kind, name } } });
+  await loadHistory(db, provider, kind, name, { from: coveredFrom!, to: day });
 }
 
 /**
@@ -122,7 +128,7 @@ async function addIndexDays(db: Db, provider: PriceProvider, since: IsoDate): Pr
  * before, they are asked about here first, which costs next to nothing.
  */
 async function addLatestBars(db: Db, provider: PriceProvider, symbols: string[], day: IsoDate): Promise<void> {
-  const states = await stockStates(db);
+  const states = await statesOf(db, 'stock');
   const [lastDay = day] = await tradingDays(db, { before: day, limit: 1 });
   const lacksOnlyToday = (symbol: string) => states.get(symbol)!.coveredTo! >= lastDay;
   const lacking = symbols.filter((symbol) => {
@@ -138,7 +144,7 @@ async function addLatestBars(db: Db, provider: PriceProvider, symbols: string[],
     for (const symbol of batch) {
       const bar = bars.get(symbol);
       if (!bar) {
-        await recordError(db, 'stock', symbol, 'The source does not know this symbol. It may have been renamed or delisted.');
+        await recordError(db, 'stock', symbol, 'The source has no quote for this symbol. It may have been renamed or delisted.');
         continue;
       }
       if (states.get(symbol)!.error) await clearError(db, 'stock', symbol); // The source answers for it again, so it gets another try.
@@ -210,18 +216,18 @@ async function longestUnchecked(db: Db, symbols: string[], day: IsoDate): Promis
 }
 
 /** One stock's trouble must not hold up the others, unless they all have it. */
-async function forEachStock(db: Db, symbols: string[], work: (symbol: string) => Promise<void>): Promise<void> {
+async function forEach(db: Db, kind: Kind, names: string[], work: (name: string) => Promise<void>): Promise<void> {
   let failuresInARow = 0;
-  for (const symbol of symbols) {
+  for (const name of names) {
     try {
-      await work(symbol);
+      await work(name);
       failuresInARow = 0;
     } catch (error) {
       if (error instanceof SourceUnavailableError) throw error;
       const reason = (error as Error).message;
-      await recordError(db, 'stock', symbol, reason);
+      await recordError(db, kind, name, reason);
       if (++failuresInARow >= MAX_FAILURES_IN_A_ROW) {
-        throw new SourceUnavailableError(`${MAX_FAILURES_IN_A_ROW} stocks in a row failed, so this is not about single stocks. The last one, ${symbol}: ${reason}`);
+        throw new SourceUnavailableError(`${MAX_FAILURES_IN_A_ROW} in a row failed, so this is not about single stocks. The last one, ${name}: ${reason}`);
       }
     }
   }

@@ -4,7 +4,7 @@ import { NoDataError, type PriceProvider } from '../providers/price-provider.ts'
 import { nextChunk, type Span } from './plan.ts';
 import { extendCoverage, saveActions, saveIndexBars, saveStockBars } from './store.ts';
 
-type Kind = 'stock' | 'index';
+export type Kind = 'stock' | 'index';
 
 /** NSE loads shares and indices separately. This is the newest day that has both. */
 export async function newestCompleteDay(provider: PriceProvider): Promise<IsoDate> {

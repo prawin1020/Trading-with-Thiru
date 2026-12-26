@@ -16,6 +16,22 @@ export type Sourced<T> = { data: T; source: Source };
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const positive = z.number().positive();
 
+/**
+ * The rows of a reply about many stocks or indices. One that cannot be read must
+ * not cost the others, and is left out like a name NSE does not know. More than
+ * a few mean that the format has changed, and then none can be trusted.
+ */
+function readableRows<T>(row: z.ZodType<T>) {
+  return z.array(z.unknown()).transform((rows, context) => {
+    const results = rows.map((value) => row.safeParse(value));
+    const errors = results.flatMap((result) => (result.success ? [] : [result.error]));
+    if (errors.length > Math.max(1, rows.length / 10)) {
+      context.addIssue({ code: 'custom', message: `${errors.length} of ${rows.length} rows cannot be read. The first: ${z.prettifyError(errors[0]!)}` });
+    }
+    return results.flatMap((result) => (result.success ? [result.data] : []));
+  });
+}
+
 const cacheStatusSchema = z.object({ cache_from: isoDate, cache_to: isoDate });
 
 const indexValueSchema = z.object({
@@ -35,11 +51,11 @@ const indexValueSchema = z.object({
 });
 export type IndexValue = z.infer<typeof indexValueSchema>;
 
-const indexSnapshotSchema = z.object({ date: isoDate, indices: z.array(indexValueSchema) });
+const indexSnapshotSchema = z.object({ date: isoDate, indices: readableRows(indexValueSchema) });
 const indexHistorySchema = z.object({ data: z.array(indexValueSchema), next_end_date: isoDate });
 
 const bulkQuoteSchema = z.object({
-  quotes: z.array(
+  quotes: readableRows(
     z.object({
       symbol: z.string(),
       date: isoDate,

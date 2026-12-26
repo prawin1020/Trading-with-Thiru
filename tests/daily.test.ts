@@ -107,6 +107,16 @@ describe('on a normal day', () => {
     expect(count(calls, 'history')).toBe(0);
   });
 
+  it('fetches an index that the list for the day lacks from its own history', async () => {
+    const { db, provider, calls } = await setup({ symbols: ['A'], today: '2026-12-22' });
+    const { indexDay } = provider;
+    provider.indexDay = async (date) => (await indexDay(date)).filter((bar) => bar.index !== 'Nifty Bank' || bar.date !== '2026-12-21');
+    await runDaily(db, provider, evening('2026-12-22'));
+    expect(calls.filter((call) => /^index Nifty/.test(call))).toEqual(['index Nifty Bank 2026-12-22']);
+    const bars = await db.indexBar.findMany({ where: { index: { name: 'Nifty Bank' }, date: { gt: FRIDAY } }, orderBy: { date: 'asc' } });
+    expect(bars.map((bar) => bar.date)).toEqual(['2026-12-21', '2026-12-22']);
+  });
+
   it('goes on with a stock that has left the index', async () => {
     const { db, provider } = await setup({ symbols: ['A', 'LEFT'], today: '2026-12-21' });
     await setMembers(db, { 'Nifty 500': ['A'] });
@@ -286,7 +296,7 @@ describe('trouble with single stocks', () => {
     hooks.before = (call) => {
       if (call.startsWith('history')) throw new Error('Unexpected response');
     };
-    expect((await runDaily(db, provider, evening('2026-12-22'))).stopped).toContain('10 stocks in a row failed');
+    expect((await runDaily(db, provider, evening('2026-12-22'))).stopped).toContain('10 in a row failed');
     expect(count(calls, 'history')).toBe(10);
   });
 

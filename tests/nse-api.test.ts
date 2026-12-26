@@ -57,6 +57,20 @@ it.each([['2026-12-24', '2026-12-23'], ['2026-12-23', '2026-12-24']])(
   },
 );
 
+describe('a reply about many stocks', () => {
+  const quote = (symbol: string, more = {}) => ({ symbol, date: '2026-12-24', open: 1, high: 1, low: 1, close: 1, prev_close: 1, volume: 1, ...more });
+
+  it('leaves out one that cannot be read, and keeps the others', async () => {
+    const { api } = fakeNse({ get_bulk_quote: () => ({ quotes: [quote('A'), quote('B', { close: null }), quote('C')] }) });
+    expect((await api.bulkQuote(['A', 'B', 'C'])).data.map((q) => q.symbol)).toEqual(['A', 'C']);
+  });
+
+  it('is refused when the format has changed', async () => {
+    const { api } = fakeNse({ get_bulk_quote: () => ({ quotes: [quote('A'), quote('B', { close: '1.00' }), quote('C', { close: '1.00' })] }) });
+    await expect(api.bulkQuote(['A', 'B', 'C'])).rejects.toThrow(/get_bulk_quote[^]*2 of 3 rows cannot be read[^]*close/);
+  });
+});
+
 it('names the tool and the field when a response changes shape', async () => {
   const { stock } = realResponse('cm_get_stock_quote');
   const { api } = fakeNse({ cm_get_stock_quote: () => ({ stock: { ...stock, lastTradedPrice: 0 } }) });
