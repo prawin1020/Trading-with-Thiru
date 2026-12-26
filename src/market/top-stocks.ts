@@ -2,7 +2,6 @@ import { ToolError } from '../mcp/connection.ts';
 import { unadjustableActions, type CorporateAction } from './adjust.ts';
 import { addMonths } from './dates.ts';
 import type { NseApi, Quote, Source } from './nse-api.ts';
-import type { Sector } from './sectors.ts';
 
 export interface StockRow {
   symbol: string;
@@ -13,7 +12,7 @@ export interface StockRow {
 }
 
 export interface TopStocks {
-  sector: Sector;
+  sector: string;
   memberCount: number;
   /** Nearest to its 52-week high first. */
   rows: StockRow[];
@@ -26,7 +25,7 @@ export class BlockedError extends Error {
   override readonly name = 'BlockedError';
 }
 
-export async function topStocks(api: NseApi, sector: Sector, limit = 10): Promise<TopStocks> {
+export async function topStocks(api: NseApi, sector: string, limit = 10): Promise<TopStocks> {
   if (sector !== 'Nifty Bank') {
     throw new BlockedError(
       `No NSE MCP tool lists the stocks in ${sector}. Only Nifty Bank's members can be read from NSE's data.`,

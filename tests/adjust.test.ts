@@ -42,14 +42,15 @@ describe('adjustForSplits', () => {
     // TVS Motor closed at these prices either side of a bonus paid in preference shares.
     const tvs = [flat('2025-08-22', 3294.6), flat('2025-08-25', 3284.7)];
     const bonus = action('2025-08-25', 'BONUS', 'Scheme Of Arrangement - Bonus Ncrps 4:1', 0.2);
-    expect(adjustForSplits(tvs, [bonus])).toEqual({ bars: tvs, ignored: [bonus] });
+    expect(adjustForSplits(tvs, [bonus])).toEqual({ bars: tvs, applied: [], ignored: [bonus] });
   });
 
   it('combines a split and a bonus that share an ex-date', () => {
     // Bajaj Finance did this on 16 June 2025. Neither factor alone explains the price.
     const both = [action('2025-06-16', 'BONUS', 'Bonus 4:1', 0.2), action('2025-06-16', 'SPLIT', 'From Rs 2 To Re 1', 0.5)];
-    const { bars, ignored } = adjustForSplits([flat('2025-06-13', 1000), flat('2025-06-16', 101)], both);
+    const { bars, applied, ignored } = adjustForSplits([flat('2025-06-13', 1000), flat('2025-06-16', 101)], both);
     expect(bars[0]!.close).toBeCloseTo(100, 6);
+    expect(applied).toEqual([{ exDate: '2025-06-16', factor: expect.closeTo(0.1, 10), reason: 'Bonus 4:1; From Rs 2 To Re 1' }]);
     expect(ignored).toEqual([]);
   });
 
@@ -67,18 +68,26 @@ describe('adjustForSplits', () => {
   it('leaves the series alone when the event lies outside it', () => {
     for (const exDate of ['2026-01-12', '2025-01-01', '2026-02-01']) {
       const event = action(exDate, 'SPLIT', 'split', 0.2);
-      expect(adjustForSplits(KOTAK, [event])).toEqual({ bars: KOTAK, ignored: [] });
+      expect(adjustForSplits(KOTAK, [event])).toEqual({ bars: KOTAK, applied: [], ignored: [] });
     }
   });
 });
 
 describe('findBreaks', () => {
-  it('reports a demerger once, although it is also a large one-day move', () => {
+  it('reports a demerger once, although it is also a large opening gap', () => {
     expect(findBreaks(VEDANTA, [VEDANTA_DEMERGER])).toEqual([{ date: '2026-04-30', reason: 'Demerger' }]);
   });
 
   it('reports a collapse that NSE has no corporate action for', () => {
-    expect(findBreaks(KOTAK, [])).toEqual([{ date: '2026-01-14', reason: '-80.3% one-day move with no recorded cause' }]);
+    expect(findBreaks(KOTAK, [])).toEqual([{ date: '2026-01-14', reason: '-80.0% opening gap with no recorded cause' }]);
+  });
+
+  it('takes a crash during the day for what it is', () => {
+    expect(findBreaks([flat('2026-01-01', 100), bar('2026-01-02', 97, 98, 40, 45, 1_000)], [])).toEqual([]);
+  });
+
+  it('goes by the close when NSE sends no opening price', () => {
+    expect(findBreaks([flat('2026-01-01', 100), bar('2026-01-02', 0, 101, 99, 100, 1_000)], [])).toEqual([]);
   });
 
   it('accepts ordinary volatility', () => {

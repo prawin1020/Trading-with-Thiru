@@ -10,10 +10,10 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { connectToNse } from '../mcp/nse.ts';
 import { AccessDeniedError } from '../mcp/polite-fetch.ts';
 import { SERVER_IDS, SERVERS, type ServerId } from '../mcp/servers.ts';
 import { abridge, isReadOnly, renderServer, type Discovery, type Sample } from '../mcp/tools-doc.ts';
+import { openNse } from './connect.ts';
 import { SAMPLE_CALLS } from './sample-calls.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -21,9 +21,10 @@ const SAMPLES_FILE = join(ROOT, 'docs', 'mcp', 'samples.json');
 
 const offline = process.argv.includes('--offline');
 const withSamples = process.argv.includes('--samples') && !offline;
-const connections = connectToNse();
+let nse: Awaited<ReturnType<typeof openNse>> | undefined;
 
 try {
+  if (!offline) nse = await openNse('discover');
   // Collect everything before writing, so a failure leaves the last good files alone.
   const discoveries: Discovery[] = [];
   for (const server of SERVER_IDS) discoveries.push(await (offline ? savedDiscovery(server) : discover(server)));
@@ -40,11 +41,11 @@ try {
   console.error(`Discovery failed, nothing written: ${explain(error)}`);
   process.exitCode = 1;
 } finally {
-  await Promise.all(SERVER_IDS.map((id) => connections[id].close()));
+  await nse?.close();
 }
 
 async function discover(server: ServerId): Promise<Discovery> {
-  const connection = connections[server];
+  const connection = nse!.connections[server];
   const description = await connection.describe();
   const tools = await connection.listTools();
   console.log(`${server}: ${tools.length} tools (${description.name} ${description.version})`);
@@ -64,7 +65,7 @@ async function captureSamples(discoveries: Discovery[]): Promise<Sample[]> {
       }
       let outcome: Sample['outcome'];
       try {
-        outcome = { ok: true, data: abridge(await connections[server].callTool(name, args)) };
+        outcome = { ok: true, data: abridge(await nse!.connections[server].callTool(name, args)) };
       } catch (error) {
         // A refusal says nothing about the tool, so it must not replace a good sample.
         if (error instanceof AccessDeniedError) throw error;

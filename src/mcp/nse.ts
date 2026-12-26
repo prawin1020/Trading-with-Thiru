@@ -1,8 +1,8 @@
-import { join } from 'node:path';
-import { cacheKey, expiryFor, FileCache, type CacheStore } from './cache.ts';
+import type { CallLog } from '../db/call-log.ts';
+import { cacheKey, expiryFor, type CacheStore } from './cache.ts';
 import { McpConnection } from './connection.ts';
 import type { TOOL_NAMES } from './generated/tool-names.ts';
-import { createPoliteFetch, RateLimiter } from './polite-fetch.ts';
+import { createPoliteFetch } from './polite-fetch.ts';
 import { SERVER_IDS, SERVERS, type Freshness, type ServerId } from './servers.ts';
 
 /** Only names returned by a live tools/list compile, so a made-up tool is a type error. */
@@ -14,25 +14,22 @@ export interface Sourced<T = unknown> {
   source: { server: ServerId; tool: string; freshness: Freshness; fetchedAt: Date; cached: boolean };
 }
 
-/**
- * At most 20 calls a minute. NSE publishes no limit, but its firewall blocked us
- * in December 2026 after about 180 calls in under four minutes.
- */
-const MIN_REQUEST_INTERVAL_MS = 3_000;
+export type Connections = Record<ServerId, Pick<McpConnection, 'callTool' | 'close'>>;
 
-/** Both servers share a host, so they share one limiter. */
-export function connectToNse(): Record<ServerId, McpConnection> {
-  const limiter = new RateLimiter(MIN_REQUEST_INTERVAL_MS);
-  const politeFetch = createPoliteFetch({ limiter });
+/** Both servers share a host, so every connection goes through the same log. */
+export function connectToNse(log: CallLog): Record<ServerId, McpConnection> {
   return Object.fromEntries(
-    SERVER_IDS.map((id) => [id, new McpConnection(SERVERS[id].url, politeFetch)]),
+    SERVER_IDS.map((server) => [
+      server,
+      new McpConnection(SERVERS[server].url, createPoliteFetch({ server, gate: log }), (request, message) => log.recordToolError(request, message)),
+    ]),
   ) as Record<ServerId, McpConnection>;
 }
 
 export class NseClient {
   constructor(
-    private readonly connections: Record<ServerId, Pick<McpConnection, 'callTool' | 'close'>> = connectToNse(),
-    private readonly cache: CacheStore = new FileCache(join('.cache', 'mcp')),
+    private readonly connections: Connections,
+    private readonly cache: CacheStore,
     private readonly now: () => number = Date.now,
   ) {}
 

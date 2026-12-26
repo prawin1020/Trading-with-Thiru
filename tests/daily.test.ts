@@ -1,0 +1,212 @@
+import { describe, expect, it } from 'vitest';
+import { BENCHMARK } from '../src/db/calendar.ts';
+import type { Db } from '../src/db/client.ts';
+import type { CorporateAction } from '../src/market/adjust.ts';
+import { SourceUnavailableError, type RawBar } from '../src/providers/price-provider.ts';
+import { syncConfig } from '../src/sync/config.ts';
+import { runDaily } from '../src/sync/daily.ts';
+import { derive } from '../src/sync/derive.ts';
+import { saveActions, saveIndexBars, saveStockBars } from '../src/sync/store.ts';
+import { fakeProvider, indexBars, stockBars, weekdays, type Market } from './fake-provider.ts';
+import { setMembers, testDatabase } from './test-database.ts';
+
+/** Friday, the last day in the database before each test. The market goes on until Wednesday the 23rd. */
+const FRIDAY = '2026-12-18';
+const DAYS = weekdays('2026-11-02', '2026-12-23');
+const evening = (date: string) => Date.parse(`${date}T19:00+05:30`);
+
+interface Setup {
+  symbols: string[];
+  /** Replaces a stock's ordinary bars. */
+  bars?: Record<string, RawBar[]>;
+  actions?: Record<string, CorporateAction[]>;
+  today: string;
+}
+
+/** A database that is complete up to Friday, and a market that has moved on to `today`. */
+async function setup({ symbols, bars = {}, actions = {}, today }: Setup) {
+  const market: Market = {
+    today,
+    stocks: Object.fromEntries(symbols.map((symbol) => [symbol, bars[symbol] ?? stockBars(DAYS, () => 100)])),
+    indices: { [BENCHMARK]: indexBars(BENCHMARK, DAYS, (_, i) => 20_000 + i), 'Nifty Bank': indexBars('Nifty Bank', DAYS, () => 50_000) },
+    actions,
+  };
+  const db = await testDatabase();
+  await setMembers(db, { 'Nifty 500': symbols });
+  const covered = { from: DAYS[0]!, to: FRIDAY };
+  const known = <B extends { date: string }>(all: B[]) => all.filter((bar) => bar.date <= FRIDAY);
+  await saveIndexBars(db, Object.values(market.indices).flatMap(known), 'fake', covered);
+  for (const symbol of symbols) {
+    await saveStockBars(db, symbol, { bars: known(market.stocks[symbol]!) }, 'fake', covered);
+    await saveActions(db, symbol, [], { from: '2021-12-18', to: FRIDAY });
+  }
+  await derive(db, symbols);
+  return { db, market, ...fakeProvider(market) };
+}
+
+const names = (count: number) => Array.from({ length: count }, (_, i) => `S${100 + i}`);
+const count = (calls: string[], what: string) => calls.filter((call) => call.startsWith(what)).length;
+const figures = (db: Db, symbol: string) => db.indicator.findFirstOrThrow({ where: { symbol }, orderBy: { date: 'desc' } });
+
+describe('on a normal day', () => {
+  it('adds the day for 120 stocks with six calls and the 25 routine checks', async () => {
+    const { db, provider, calls } = await setup({ symbols: names(120), today: '2026-12-21' });
+    const result = await runDaily(db, provider, evening('2026-12-21'));
+    expect(calls.filter((call) => !call.startsWith('actions'))).toEqual(['available', 'index day 2026-12-21', 'index day 2026-12-20', 'quotes 50', 'quotes 50', 'quotes 20']);
+    expect(count(calls, 'actions')).toBe(syncConfig.actionRefreshesPerDay);
+    expect(result).toEqual({ day: '2026-12-21', newDays: ['2026-12-21'], actionsChecked: 25, incomplete: [], neverLoaded: [], stopped: undefined });
+    expect(await db.indicator.count({ where: { date: '2026-12-21' } })).toBe(120);
+    expect(await db.indexBar.count({ where: { date: '2026-12-21' } })).toBe(2);
+  });
+
+  it('asks for nothing when it runs again, or at the weekend, or before the evening', async () => {
+    const { db, provider, calls } = await setup({ symbols: ['A'], today: FRIDAY });
+    await runDaily(db, provider, evening('2026-12-20'));
+    await runDaily(db, provider, Date.parse('2026-12-21T17:30+05:30'));
+    expect(calls).toEqual([]);
+
+    const later = await setup({ symbols: ['A'], today: '2026-12-21' });
+    await runDaily(later.db, later.provider, evening('2026-12-21'));
+    const before = later.calls.length;
+    expect(await runDaily(later.db, later.provider, evening('2026-12-21'))).toMatchObject({ day: '2026-12-21', newDays: [] });
+    expect(later.calls).toHaveLength(before);
+  });
+
+  it('finds out about a holiday with a single call', async () => {
+    const { db, provider, calls } = await setup({ symbols: names(60), today: FRIDAY });
+    expect(await runDaily(db, provider, evening('2026-12-21'))).toMatchObject({ day: FRIDAY, newDays: [], stopped: undefined });
+    expect(calls).toEqual(['available']);
+  });
+
+  it('checks every stock in turn', async () => {
+    const { db, market, provider, calls } = await setup({ symbols: names(60), today: '2026-12-21' });
+    for (const today of ['2026-12-21', '2026-12-22', '2026-12-23']) {
+      market.today = today;
+      await runDaily(db, provider, evening(today));
+    }
+    expect(new Set(calls.filter((call) => call.startsWith('actions'))).size).toBe(60);
+  });
+
+  it('waits while NSE has loaded shares but not indices', async () => {
+    const { db, market, provider, calls } = await setup({ symbols: ['A'], today: '2026-12-21' });
+    const { indices } = market;
+    market.indices = Object.fromEntries(Object.entries(indices).map(([name, bars]) => [name, bars.filter((bar) => bar.date <= FRIDAY)]));
+    expect(await runDaily(db, provider, evening('2026-12-21'))).toMatchObject({ day: FRIDAY, newDays: [] });
+    expect(calls).toEqual(['available', 'index day 2026-12-21']);
+    market.indices = indices;
+    expect(await runDaily(db, provider, evening('2026-12-21'))).toMatchObject({ day: '2026-12-21' });
+  });
+
+  it('counts a stock without trading as up to date', async () => {
+    const { db, provider } = await setup({ symbols: ['A', 'HALTED'], bars: { HALTED: stockBars(DAYS.filter((day) => day <= FRIDAY), () => 100) }, today: '2026-12-21' });
+    expect(await runDaily(db, provider, evening('2026-12-21'))).toMatchObject({ incomplete: [], stopped: undefined });
+    expect((await figures(db, 'HALTED')).date).toBe(FRIDAY); // So no screen for the 21st shows it.
+  });
+});
+
+describe('after missed days', () => {
+  it('fetches the days in between stock by stock, and nothing twice', async () => {
+    const { db, provider, calls } = await setup({ symbols: ['A', 'B', 'C'], today: '2026-12-23' });
+    const result = await runDaily(db, provider, evening('2026-12-23'));
+    expect(result).toMatchObject({ newDays: ['2026-12-21', '2026-12-22', '2026-12-23'], incomplete: [] });
+    expect(calls.filter((call) => call.startsWith('history'))).toEqual(['history A 2026-12-23', 'history B 2026-12-23', 'history C 2026-12-23']);
+    expect(await db.dailyBar.count({ where: { date: { gt: FRIDAY } } })).toBe(9);
+  });
+
+  it('stops when the budget is used up, and carries on the next time', async () => {
+    const { db, provider, calls, hooks } = await setup({ symbols: names(10), today: '2026-12-22' });
+    hooks.before = (call, n) => {
+      if (n > 9) throw new SourceUnavailableError("Today's budget of 9 calls to NSE is used up.");
+    };
+    const first = await runDaily(db, provider, evening('2026-12-22'));
+    expect(first.stopped).toContain('budget');
+    const history = count(calls, 'history');
+    expect(first.incomplete).toHaveLength(10 - (history - 1)); // The last of them was refused.
+    // Complete stocks can be screened already. For the others the newest day is held back, because one before it is missing.
+    expect(await db.indicator.count({ where: { date: '2026-12-22' } })).toBe(history - 1);
+
+    hooks.before = () => {};
+    const second = await runDaily(db, provider, evening('2026-12-22'));
+    expect(second).toMatchObject({ day: '2026-12-22', newDays: [], incomplete: [], stopped: undefined });
+    expect(count(calls, 'history')).toBe(10 + 1);
+    expect(await db.indicator.count({ where: { date: '2026-12-22' } })).toBe(10);
+  });
+});
+
+describe('on the day of a split', () => {
+  const halved = stockBars(DAYS, (day) => (day < '2026-12-21' ? 100 : 50));
+  const bonus: CorporateAction = { exDate: '2026-12-21', actionType: 'BONUS', purpose: 'Bonus 1:1', adjustmentFactor: 0.5 };
+
+  it('checks the stock at once and shows no crash', async () => {
+    const { db, provider, calls } = await setup({ symbols: [...names(40), 'ZBONUS'], bars: { ZBONUS: halved }, actions: { ZBONUS: [bonus] }, today: '2026-12-21' });
+    await runDaily(db, provider, evening('2026-12-21'));
+    expect(calls.find((call) => call.startsWith('actions'))).toBe('actions ZBONUS');
+    expect(await figures(db, 'ZBONUS')).toMatchObject({ date: '2026-12-21', ret1d: 0, ret1m: 0, pctFrom52wHigh: 0, unadjustedFields: null });
+  });
+
+  it('marks the stock while NSE has not listed the event yet, and corrects it later', async () => {
+    const { db, market, provider } = await setup({ symbols: ['ZBONUS'], bars: { ZBONUS: halved }, today: '2026-12-21' });
+    await runDaily(db, provider, evening('2026-12-21'));
+    expect(await figures(db, 'ZBONUS')).toMatchObject({ ret1d: null, pctFrom52wHigh: null, unadjustedReason: '-50.0% opening gap with no recorded cause on 2026-12-21' });
+    market.actions.ZBONUS = [bonus];
+    market.today = '2026-12-22';
+    await runDaily(db, provider, evening('2026-12-22'));
+    expect(await figures(db, 'ZBONUS')).toMatchObject({ ret1w: 0, pctFrom52wHigh: 0, unadjustedFields: null });
+  });
+
+  it('still checks the stock on the next run if the budget ended in between', async () => {
+    const { db, provider, hooks } = await setup({ symbols: ['ZBONUS'], bars: { ZBONUS: halved }, actions: { ZBONUS: [bonus] }, today: '2026-12-21' });
+    hooks.before = (call) => {
+      if (call.startsWith('actions')) throw new SourceUnavailableError('budget');
+    };
+    await runDaily(db, provider, evening('2026-12-21'));
+    expect(await figures(db, 'ZBONUS')).toMatchObject({ pctFrom52wHigh: null, unadjustedReason: '-50.0% opening gap not yet checked against corporate actions on 2026-12-21' });
+    hooks.before = () => {};
+    await runDaily(db, provider, evening('2026-12-21'));
+    expect(await figures(db, 'ZBONUS')).toMatchObject({ pctFrom52wHigh: 0, unadjustedFields: null });
+  });
+});
+
+describe('trouble with single stocks', () => {
+  it('notes a renamed stock and leaves it alone until the next day', async () => {
+    const { db, market, provider, calls } = await setup({ symbols: ['A', 'GONE'], today: '2026-12-21' });
+    delete market.stocks.GONE;
+    expect(await runDaily(db, provider, evening('2026-12-21'))).toMatchObject({ day: '2026-12-21', incomplete: ['GONE'] });
+    expect(await db.dataIssue.findMany({ select: { kind: true, subject: true } })).toEqual([{ kind: 'not found', subject: 'GONE' }]);
+    expect(count(calls, 'history')).toBe(0);
+    const before = calls.length;
+    await runDaily(db, provider, evening('2026-12-21'));
+    expect(calls).toHaveLength(before);
+  });
+
+  it("does not store a side market's row as the stock's price", async () => {
+    // Two shares changed hands in a side market, and the bulk quote shows that row. The history call has the real one.
+    const { db, market, provider, calls } = await setup({ symbols: ['VEDL'], today: '2026-12-21' });
+    const latestBars = provider.latestBars;
+    provider.latestBars = async (symbols) => new Map([...(await latestBars(symbols))].map(([symbol, bar]) => [symbol, { ...bar, close: 77, volume: 2 }]));
+    await runDaily(db, provider, evening('2026-12-21'));
+    expect(calls).toContain('history VEDL 2026-12-21');
+    expect(await figures(db, 'VEDL')).toMatchObject({ date: '2026-12-21', close: market.stocks.VEDL!.at(-1)!.close });
+  });
+
+  it('gives up when all of them fail', async () => {
+    const { db, provider, calls, hooks } = await setup({ symbols: names(40), today: '2026-12-22' });
+    hooks.before = (call) => {
+      if (call.startsWith('history')) throw new Error('Unexpected response');
+    };
+    expect((await runDaily(db, provider, evening('2026-12-22'))).stopped).toContain('10 stocks in a row failed');
+    expect(count(calls, 'history')).toBe(10);
+  });
+
+  it('reports stocks that are in a list but were never loaded', async () => {
+    const { db, provider, calls } = await setup({ symbols: ['A'], today: '2026-12-21' });
+    await setMembers(db, { 'Nifty Bank': ['LATER'] });
+    expect(await runDaily(db, provider, evening('2026-12-21'))).toMatchObject({ incomplete: [], neverLoaded: ['LATER'] });
+    expect(calls.filter((call) => call.includes('LATER'))).toEqual([]);
+  });
+});
+
+it('sends you to the backfill when there is nothing to add to', async () => {
+  const { provider } = fakeProvider({ today: FRIDAY, stocks: {}, indices: {}, actions: {} });
+  await expect(runDaily(await testDatabase(), provider, evening('2026-12-21'))).rejects.toThrow('npm run sync -- backfill');
+});

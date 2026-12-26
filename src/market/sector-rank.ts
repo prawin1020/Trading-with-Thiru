@@ -1,10 +1,10 @@
 import { ToolError } from '../mcp/connection.ts';
 import type { IsoDate } from './dates.ts';
 import type { IndexPerformance, NseApi, Source } from './nse-api.ts';
-import { SECTORS, type Sector } from './sectors.ts';
+import { RESEARCH_SECTORS } from './sectors.ts';
 
 export interface SectorRow {
-  sector: Sector;
+  sector: string;
   performance: IndexPerformance;
 }
 
@@ -12,7 +12,7 @@ export interface SectorRanking {
   date: IsoDate;
   /** Nearest to its 52-week high first. */
   rows: SectorRow[];
-  unranked: { sector: Sector; reason: string }[];
+  unranked: { sector: string; reason: string }[];
   sources: Source[];
 }
 
@@ -20,7 +20,7 @@ export async function rankSectors(api: NseApi): Promise<SectorRanking> {
   const date = await api.latestTradingDate();
   const ranking: SectorRanking = { date, rows: [], unranked: [], sources: [] };
 
-  for (const sector of SECTORS) {
+  for (const sector of RESEARCH_SECTORS) {
     try {
       const { data, source } = await api.indexPerformance(sector, date);
       const problem = whyNotRanked(data, date);

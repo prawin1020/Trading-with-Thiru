@@ -1,0 +1,154 @@
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import type { Db } from '../src/db/client.ts';
+import { budgetTable, gapChecks } from '../src/sync/budget.ts';
+import { indicesWithHistory } from '../src/sync/config.ts';
+import { crosscheck } from '../src/sync/crosscheck.ts';
+import { findIssues, renderIssues } from '../src/sync/issues.ts';
+import { acquireLock } from '../src/sync/lock.ts';
+import { saveIndexBars, saveStockBars } from '../src/sync/store.ts';
+import { fakeNse, realResponse } from './fake-nse.ts';
+import { indexBars, stockBars, weekdays } from './fake-provider.ts';
+import { rawBar, setMembers, testDatabase } from './test-database.ts';
+
+const TODAY = '2026-12-24';
+const LIMITS = { quotesPerCall: 50, stockHistoryMonths: 3, indexHistoryMonths: 12 };
+
+describe('the budget table', () => {
+  it('adds up the calls for each universe', async () => {
+    const db = await testDatabase();
+    const symbols = Array.from({ length: 500 }, (_, i) => `S${i}`);
+    await setMembers(db, { 'Nifty 50': symbols.slice(0, 50), 'Nifty 100': symbols.slice(0, 100), 'Nifty 200': symbols.slice(0, 200), 'Nifty 500': symbols });
+    await saveIndexBars(db, indexBars('Nifty 50', [TODAY], () => 100), 'x', { from: TODAY, to: TODAY });
+    const indices = indicesWithHistory.length;
+    const rows = await budgetTable(db, LIMITS);
+    // A day: 3 to connect, 1 for the dates, 1 for all indices, 1 per 50 stocks, 25 routine checks.
+    expect(rows.map((row) => [row.universe, row.stocks, row.normalDay])).toEqual([['Nifty 50', 50, 31], ['Nifty 100', 100, 32], ['Nifty 200', 200, 34], ['Nifty 500', 500, 40]]);
+    // After a missed day: 1 more for the indices of that day and 1 for every stock.
+    expect(rows.map((row) => row.afterMissedDay)).toEqual([82, 133, 235, 541]);
+    // 13 months are 5 calls a stock and 2 an index, 5 years are 20 and 5. Each stock needs 1 more for its corporate actions.
+    expect(rows.at(-1)).toMatchObject({ firstLoad: 5 + indices * 2 + 500 * 6, fiveYears: 5 + indices * 5 + 500 * 21 });
+  });
+
+  it('counts how many stocks jump far enough to need a check', async () => {
+    const db = await testDatabase();
+    expect(await gapChecks(db)).toBeUndefined();
+    await setMembers(db, { 'Nifty 50': ['A', 'B'] });
+    const days = { from: '2026-12-23', to: TODAY };
+    await saveStockBars(db, 'A', { bars: [rawBar('2026-12-23', 100), rawBar(TODAY, 105, { prevClose: 100 })] }, 'x', days);
+    await saveStockBars(db, 'B', { bars: [rawBar('2026-12-23', 100), rawBar(TODAY, 90, { open: 0, prevClose: 100 })] }, 'x', days);
+    expect(await gapChecks(db)).toEqual({ average: 1, most: 2, mostOn: TODAY });
+  });
+});
+
+describe('the list of data issues', () => {
+  const days = weekdays('2026-01-26', '2026-02-06');
+  const store = async (db: Db, symbol: string, bars = stockBars(days, () => 100)) => saveStockBars(db, symbol, { bars }, 'x', { from: days[0]!, to: days.at(-1)! });
+
+  it("finds the Sunday session that NSE's history lacks", async () => {
+    const db = await testDatabase();
+    await setMembers(db, { 'Nifty 50': ['A', 'B', 'C'] });
+    await saveIndexBars(db, indexBars('Nifty 50', days, () => 100), 'x', { from: days[0]!, to: days.at(-1)! });
+    // On Sunday 1 February 2026 (Budget day) all of them moved, so Monday's previous close is not Friday's close.
+    for (const symbol of ['A', 'B', 'C']) await store(db, symbol, stockBars(days, () => 100).map((bar) => (bar.date === '2026-02-02' ? { ...bar, prevClose: 97 } : bar)));
+    await findIssues(db);
+    await findIssues(db);
+    const issues = await db.dataIssue.findMany({ where: { kind: 'missing session' }, select: { subject: true, date: true, detail: true } });
+    expect(issues).toEqual([{ subject: 'market', date: '2026-02-02', detail: "3 of 3 stocks name a previous close other than their last one on record, 2026-01-30. NSE's history lacks a session between the two days" }]);
+  });
+
+  it('tells a day that one stock lacks from a session that all lack', async () => {
+    const db = await testDatabase();
+    await setMembers(db, { 'Nifty 50': ['A', 'B', 'C'] });
+    await saveIndexBars(db, indexBars('Nifty 50', days, () => 100), 'x', { from: days[0]!, to: days.at(-1)! });
+    await store(db, 'A');
+    await store(db, 'B');
+    await store(db, 'C', stockBars(days, () => 100).map((bar) => (bar.date === '2026-02-04' ? { ...bar, prevClose: 95 } : bar)));
+    await findIssues(db);
+    expect(await db.dataIssue.findMany({ select: { kind: true, subject: true, detail: true } })).toEqual([{ kind: 'missing day', subject: 'C', detail: 'The previous close should be 95, but the last one on record (2026-02-03) is 100' }]);
+    const text = await renderIssues(db);
+    expect(text).toContain('| 2026-02-04 | C | The previous close should be 95, but the last one on record (2026-02-03) is 100 |');
+    expect(text).toContain('Newest prices: 2026-02-06');
+  });
+});
+
+describe("the comparison with NSE's live feed", () => {
+  const liveIndex = (yearHigh: number, timeVal = '24-Dec-2026 15:50') => ({ index: { ...realResponse('cm_get_index_quote').index, yearHigh, yearLow: 90, timeVal } });
+  const stock = (symbol: string, fiftyTwoWeekHigh: number, fiftyTwoWeekLow: number, latestTimestamp = '2026-12-24 16:00:28') => ({ symbol, fiftyTwoWeekHigh, fiftyTwoWeekLow, latestTimestamp });
+
+  async function setup() {
+    const db = await testDatabase();
+    const year = weekdays('2025-12-24', TODAY);
+    const bars = ['Nifty Chemicals', 'Nifty Oil & Gas'].flatMap((index) => indexBars(index, year, (_, i) => (i === 9 ? 31_026.95 : i === 20 ? 90 : 30_000)));
+    await saveIndexBars(db, bars, 'x', { from: year[0]!, to: TODAY });
+    await setMembers(db, { 'Nifty 50': ['ACC', 'ABB', 'TCS'] });
+    for (const [symbol, high52w] of [['ACC', 100], ['ABB', 200], ['TCS', 300]] as const) await db.indicator.create({ data: { symbol, date: TODAY, close: 1, high52w, low52w: 50, historyFrom: year[0]! } });
+    return db;
+  }
+
+  it('logs every difference and changes nothing', async () => {
+    const db = await setup();
+    const { api, calls } = fakeNse({
+      cm_get_index_quote: ({ indexName }) => liveIndex(indexName === 'NIFTY CHEMICALS' ? 31_895.45 : 31_026.95),
+      cm_get_equity_stocks: ({ symbolFilter }) => ({ stocks: symbolFilter === 'A' ? [stock('ACC', 100.05, 50), stock('ABB', 200, 45)] : [stock('TCS', 999, 1, '2026-12-28 10:00:00')] }),
+    });
+    const before = await db.indicator.findMany();
+    const result = await crosscheck(db, api, TODAY);
+    // TCS has already traded on the next day, so the two describe different years.
+    expect(result).toMatchObject({ indices: 2, stocks: 2 });
+    expect(result.disagreements.map((issue) => [issue.subject, issue.detail])).toEqual([
+      ['Nifty Chemicals', '52-week high: 31026.95 from daily bars, 31895.45 live'],
+      ['ABB', '52-week low: 50.00 from daily bars, 45.00 live'],
+    ]);
+    expect(await db.dataIssue.count({ where: { kind: 'live feed disagrees' } })).toBe(2);
+    expect(await db.indicator.findMany()).toEqual(before);
+    expect(calls.map((call) => call.args.indexName ?? call.args.symbolFilter)).toEqual(['NIFTY CHEMICALS', 'NIFTY OIL AND GAS', 'A', 'T']);
+  });
+
+  it('forgets a difference that is gone', async () => {
+    const db = await setup();
+    const answers = (yearHigh: number) => fakeNse({ cm_get_index_quote: () => liveIndex(yearHigh), cm_get_equity_stocks: () => ({ stocks: [] }) }).api;
+    await crosscheck(db, answers(40_000), TODAY);
+    expect(await db.dataIssue.count()).toBe(2);
+    await crosscheck(db, answers(31_026.95), TODAY);
+    expect(await db.dataIssue.count()).toBe(0);
+  });
+});
+
+describe('the lock', () => {
+  const path = () => join(mkdtempSync(join(tmpdir(), 'lock-')), 'sync.lock');
+
+  it('keeps a second sync out until the first is done', () => {
+    const file = path();
+    const release = acquireLock(file);
+    expect(() => acquireLock(file)).toThrow(`Another sync is running (process ${process.pid})`);
+    release();
+    acquireLock(file)();
+    expect(existsSync(file)).toBe(false);
+  });
+
+  it('is not held up by a process that was killed', async () => {
+    const file = path();
+    const child = spawn('sleep', ['60']);
+    writeFileSync(file, String(child.pid));
+    expect(() => acquireLock(file)).toThrow('Another sync');
+    child.kill('SIGKILL');
+    await once(child, 'exit');
+    acquireLock(file)();
+  });
+});
+
+it('never loads any NSE code for a screen', () => {
+  // Type-only imports are fine, because they are gone at run time.
+  const loaded = spawnSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', `
+    import { registerHooks } from 'node:module';
+    registerHooks({ load(url, context, next) { if (url.includes('/src/')) console.log(url); return next(url, context); } });
+    process.argv = ['node', 'screen'];
+    await import('./src/cli/screen.ts');`], { encoding: 'utf8', env: { ...process.env, DATABASE_URL: 'file:/nowhere/none.db' } }).stdout;
+  expect(loaded).toContain('/src/screen/trend.ts');
+  expect(loaded.split('\n').filter((url) => /\/src\/(mcp|providers|sync)\//.test(url))).toEqual([]);
+});

@@ -1,6 +1,13 @@
 /** Trading dates are plain `yyyy-MM-dd` strings, so they compare and sort as text. */
 export type IsoDate = string;
 
+export const IST_OFFSET_MS = 5.5 * 60 * 60_000; // India has no daylight saving.
+
+/** The calendar day in India at this moment. */
+export function istDate(ms: number): IsoDate {
+  return new Date(ms + IST_OFFSET_MS).toISOString().slice(0, 10);
+}
+
 export function addDays(date: IsoDate, days: number): IsoDate {
   const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);

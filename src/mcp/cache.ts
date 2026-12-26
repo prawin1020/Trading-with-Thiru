@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { IST_OFFSET_MS } from '../market/dates.ts';
 import type { Freshness } from './servers.ts';
 
 export interface CacheEntry {
@@ -9,35 +8,13 @@ export interface CacheEntry {
   data: unknown;
 }
 
-/** Phase 2 replaces the file store with a SQLite one behind this interface. */
 export interface CacheStore {
   get(key: string): Promise<CacheEntry | undefined>;
   set(key: string, entry: CacheEntry): Promise<void>;
 }
 
-export class FileCache implements CacheStore {
-  constructor(private readonly dir: string) {}
-
-  async get(key: string): Promise<CacheEntry | undefined> {
-    try {
-      return JSON.parse(await readFile(this.path(key), 'utf8')) as CacheEntry;
-    } catch {
-      return undefined; // Missing or corrupt: treat as a miss and refetch.
-    }
-  }
-
-  async set(key: string, entry: CacheEntry): Promise<void> {
-    await mkdir(this.dir, { recursive: true });
-    // Write then rename, so a reader never sees a half-written file.
-    const tmp = `${this.path(key)}.${process.pid}.tmp`;
-    await writeFile(tmp, JSON.stringify(entry));
-    await rename(tmp, this.path(key));
-  }
-
-  private path(key: string): string {
-    return join(this.dir, `${key}.json`);
-  }
-}
+/** For jobs that store what they fetch themselves, and must never be handed yesterday's answer. */
+export const noCache: CacheStore = { get: async () => undefined, set: async () => {} };
 
 /** Argument order must not matter: {a,b} and {b,a} are the same request. */
 export function cacheKey(server: string, tool: string, args: Record<string, unknown>): string {
@@ -59,7 +36,6 @@ function sortKeys(value: unknown): unknown {
 const LIVE_TTL_MS = 60_000;
 const HOUR_MS = 60 * 60_000;
 const DAY_MS = 24 * HOUR_MS;
-const IST_OFFSET_MS = 5.5 * HOUR_MS; // IST has no daylight saving.
 const EOD_REFRESH_HOUR = 18;
 
 export function expiryFor(freshness: Freshness, now: number): number {

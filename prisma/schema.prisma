@@ -1,0 +1,259 @@
+// Trading days are yyyy-MM-dd text, which sorts and compares as a date.
+// Triggers and the adjusted_bars view live in the migrations: Prisma's schema language has no words for them.
+
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/db/generated"
+  runtime                = "nodejs"
+  moduleFormat           = "esm"
+  generatedFileExtension = "ts"
+  importFileExtension    = "ts"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+/// Called Stock because Symbol is a JavaScript built-in.
+model Stock {
+  symbol         String  @id
+  name           String?
+  industry       String?
+  /// The index whose list the name and industry come from: "Nifty 500", the master, or a sector index for a stock outside it.
+  industrySource String? @map("industry_source")
+  isin           String?
+
+  memberships ConstituentMembership[]
+  bars        DailyBar[]
+  actions     CorporateAction[]
+  adjustments PriceAdjustment[]
+  indicators  Indicator[]
+
+  @@map("symbols")
+}
+
+model MarketIndex {
+  id               Int     @id @default(autoincrement())
+  /// NSE's end-of-day name, such as "Nifty Healthcare Index".
+  name             String  @unique
+  /// Date of the newest member list loaded.
+  constituentsAsOf String? @map("constituents_as_of")
+
+  memberships ConstituentMembership[]
+  bars        IndexBar[]
+
+  @@map("indices")
+}
+
+/// A stock was in the index from validFrom up to, but not including, validTo. Null validTo: it still is.
+/// Nothing is known about days before an index's first list, so those days must never be read as "no change".
+model ConstituentMembership {
+  indexId   Int     @map("index_id")
+  symbol    String
+  validFrom String  @map("valid_from")
+  validTo   String? @map("valid_to")
+
+  index MarketIndex @relation(fields: [indexId], references: [id])
+  stock Stock       @relation(fields: [symbol], references: [symbol])
+
+  @@id([indexId, symbol, validFrom])
+  @@index([symbol])
+  @@map("constituent_membership")
+}
+
+/// Prices exactly as published. Triggers refuse every update and delete.
+model DailyBar {
+  symbol    String
+  date      String
+  open      Float
+  high      Float
+  low       Float
+  close     Float
+  /// As published. Right even on the day after a session that NSE's history leaves out.
+  prevClose Float?   @map("prev_close")
+  volume    Float
+  /// Rupees. Only the history tool gives it, not the bulk quote.
+  turnover  Float?
+  series    String?
+  source    String
+  fetchedAt DateTime @map("fetched_at")
+
+  stock Stock @relation(fields: [symbol], references: [symbol])
+
+  @@id([symbol, date])
+  @@index([date])
+  @@map("daily_bars")
+}
+
+/// Index values exactly as published, under the same triggers. Some indices have no open, high or low.
+model IndexBar {
+  indexId       Int      @map("index_id")
+  date          String
+  open          Float?
+  high          Float?
+  low           Float?
+  close         Float
+  pctChange     Float?   @map("pct_change")
+  volume        Float?
+  turnoverCr    Float?   @map("turnover_cr")
+  pe            Float?
+  pb            Float?
+  dividendYield Float?   @map("dividend_yield")
+  source        String
+  fetchedAt     DateTime @map("fetched_at")
+
+  index MarketIndex @relation(fields: [indexId], references: [id])
+
+  @@id([indexId, date])
+  @@index([date])
+  @@map("index_bars")
+}
+
+model CorporateAction {
+  symbol     String
+  exDate     String @map("ex_date")
+  actionType String @map("action_type")
+  purpose    String
+  /// NSE's figure, not yet checked against the price. See PriceAdjustment.
+  factor     Float
+
+  stock Stock @relation(fields: [symbol], references: [symbol])
+
+  @@id([symbol, exDate, purpose])
+  @@map("corporate_actions")
+}
+
+/// What each corporate action does to earlier prices. Derived, and rebuilt whenever bars or actions change.
+model PriceAdjustment {
+  symbol           String
+  exDate           String @map("ex_date")
+  /// applied: prices before exDate are multiplied by the factor.
+  /// ignored: NSE states a factor that the price contradicts.
+  /// unadjusted: the price breaks here and nothing says by how much, so figures across it are not comparable.
+  status           String
+  factor           Float?
+  /// This factor times every later applied one: what a bar just before exDate is multiplied by.
+  cumulativeFactor Float? @map("cumulative_factor")
+  reason           String
+
+  stock Stock @relation(fields: [symbol], references: [symbol])
+
+  @@id([symbol, exDate, status])
+  @@map("price_adjustments")
+}
+
+/// One stock on one day, computed from adjusted bars up to that day. Null: too little history, or see unadjustedFields.
+model Indicator {
+  symbol            String
+  date              String
+  close             Float
+  ret1d             Float?  @map("ret_1d")
+  ret1w             Float?  @map("ret_1w")
+  ret1m             Float?  @map("ret_1m")
+  ret3m             Float?  @map("ret_3m")
+  ret6m             Float?  @map("ret_6m")
+  retYtd            Float?  @map("ret_ytd")
+  ret1y             Float?  @map("ret_1y")
+  ret3y             Float?  @map("ret_3y")
+  ret5y             Float?  @map("ret_5y")
+  dma20             Float?  @map("dma_20")
+  dma50             Float?  @map("dma_50")
+  dma100            Float?  @map("dma_100")
+  dma200            Float?  @map("dma_200")
+  ema20             Float?  @map("ema_20")
+  ema50             Float?  @map("ema_50")
+  rsi14             Float?  @map("rsi_14")
+  atr14             Float?  @map("atr_14")
+  volatility30d     Float?  @map("volatility_30d")
+  volumeVs20d       Float?  @map("volume_vs_20d")
+  high52w           Float?  @map("high_52w")
+  high52wOn         String? @map("high_52w_on")
+  low52w            Float?  @map("low_52w")
+  low52wOn          String? @map("low_52w_on")
+  pctFrom52wHigh    Float?  @map("pct_from_52w_high")
+  pctFrom52wLow     Float?  @map("pct_from_52w_low")
+  rsNifty3m         Float?  @map("rs_nifty_3m")
+  rsNifty6m         Float?  @map("rs_nifty_6m")
+  /// 1: crossed above on this day. -1: crossed below. 0: neither.
+  dma50Over200Cross Int?    @map("dma_50_over_200_cross")
+  ema20Over50Cross  Int?    @map("ema_20_over_50_cross")
+  priceOver200Cross Int?    @map("price_over_dma_200_cross")
+  /// Most recent days on which DMA 50 crossed DMA 200, as far back as the history allows.
+  goldenCrossOn     String? @map("golden_cross_on")
+  deathCrossOn      String? @map("death_cross_on")
+  /// First bar available. Under a year old for a new listing, or an older company renamed.
+  historyFrom       String  @map("history_from")
+  /// Columns left null because a demerger or an unexplained jump falls inside their window.
+  unadjustedFields  String? @map("unadjusted_fields")
+  unadjustedReason  String? @map("unadjusted_reason")
+
+  stock Stock @relation(fields: [symbol], references: [symbol])
+
+  @@id([symbol, date])
+  @@index([date])
+  @@map("indicators")
+}
+
+/// How far the data goes for each stock and index, so that a stopped job carries on where it was.
+model SyncState {
+  /// stock or index
+  kind        String
+  name        String
+  /// Every day from coveredFrom to coveredTo has been asked for, so a day without a bar had no trading.
+  coveredFrom String?  @map("covered_from")
+  coveredTo   String?  @map("covered_to")
+  /// The source has nothing older: the listing date, or the start of its own history.
+  atStart     Boolean  @default(false) @map("at_start")
+  /// Corporate actions are complete from the first day to the second.
+  actionsFrom String?  @map("actions_from")
+  actionsTo   String?  @map("actions_to")
+  error       String?
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@id([kind, name])
+  @@map("sync_state")
+}
+
+/// Every request to NSE, written just before it is sent. The pacing, the daily budget and the pause after a
+/// refusal are read from this table, so they outlast a restart and hold between two programs running together.
+model McpCall {
+  id         Int      @id @default(autoincrement())
+  sentAt     DateTime @map("sent_at")
+  /// The day in India, for the daily budget.
+  day        String
+  job        String
+  server     String
+  method     String
+  tool       String?
+  args       String?
+  /// Null while in flight, or if the program was killed before the reply.
+  httpStatus Int?     @map("http_status")
+  error      String?
+  durationMs Int?     @map("duration_ms")
+
+  @@index([day, job])
+  @@index([sentAt])
+  @@map("mcp_call_log")
+}
+
+model McpCacheEntry {
+  key       String   @id
+  fetchedAt DateTime @map("fetched_at")
+  expiresAt DateTime @map("expires_at")
+  data      String
+
+  @@map("mcp_cache")
+}
+
+/// Everything wrong with the data that was noticed while loading it. Printed to docs/DATA_ISSUES.md.
+model DataIssue {
+  kind    String
+  /// A symbol, an index name, or "market".
+  subject String
+  date    String
+  detail  String
+  foundAt DateTime @default(now()) @map("found_at")
+
+  @@id([kind, subject, date])
+  @@map("data_issues")
+}

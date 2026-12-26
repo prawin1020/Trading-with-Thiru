@@ -1,6 +1,9 @@
 import type { Break } from '../market/adjust.ts';
 import type { Source } from '../market/nse-api.ts';
 
+export const DISCLAIMER = `Educational use only. Not investment advice. Not for order execution.
+NSE provides this data for information and non-commercial use only. Do not redistribute it.`;
+
 type Column = { title: string; align?: 'left' | 'right' };
 
 export function table(columns: Column[], rows: string[][]): string {
@@ -13,17 +16,18 @@ export function table(columns: Column[], rows: string[][]): string {
   return [line(columns.map((c) => c.title)), line(widths.map((w) => '-'.repeat(w))), ...rows.map(line)].join('\n');
 }
 
-export const price = (n: number) => n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const price = (n: number | null) => n?.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) ?? 'n/a';
 
 /** Signed, without a % sign: column titles carry the unit. */
-export const pct = (n: number | undefined) => (n === undefined ? 'n/a' : `${n > 0 ? '+' : ''}${n.toFixed(2)}`);
+export const pct = (n: number | null | undefined) => (n == null ? 'n/a' : `${n > 0 ? '+' : ''}${n.toFixed(2)}`);
 
 const dayFormat = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
 const timeFormat = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 
 /** en-GB abbreviates September to four letters, which breaks column alignment. */
 export const day = (date: string | Date) => dayFormat.format(new Date(date)).replace('Sept', 'Sep');
-const moment = (date: string | Date) => `${day(date)} ${timeFormat.format(new Date(date))} IST`;
+export const clock = (time = new Date()) => `${timeFormat.format(time)} IST`;
+export const moment = (date: string | Date) => `${day(date)} ${clock(new Date(date))}`;
 
 export function badge({ freshness, asOf }: Source): string {
   if (!asOf) return `[${freshness}, NSE gives no data time]`;

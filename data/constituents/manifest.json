@@ -1,0 +1,107 @@
+[
+  {
+    "index": "Nifty 50",
+    "source_url": "https://nsearchives.nseindia.com/content/indices/ind_nifty50list.csv",
+    "downloaded_on": null,
+    "row_count": null,
+    "sha256": null
+  },
+  {
+    "index": "Nifty 100",
+    "source_url": "https://nsearchives.nseindia.com/content/indices/ind_nifty100list.csv",
+    "downloaded_on": null,
+    "row_count": null,
+    "sha256": null
+  },
+  {
+    "index": "Nifty 200",
+    "source_url": "https://nsearchives.nseindia.com/content/indices/ind_nifty200list.csv",
+    "downloaded_on": null,
+    "row_count": null,
+    "sha256": null
+  },
+  {
+    "index": "Nifty 500",
+    "source_url": "https://nsearchives.nseindia.com/content/indices/ind_nifty500list.csv",
+    "downloaded_on": null,
+    "row_count": null,
+    "sha256": null
+  },
+  {
+    "index": "Nifty Midcap 150",
+    "source_url": "https://nsearchives.nseindia.com/content/indices/ind_niftymidcap150list.csv",
+    "downloaded_on": null,
+    "row_count": null,
+    "sha256": null
+  },
+  {
+    "index": "Nifty Smallcap 250",
+    "source_url": "https://nsearchives.nseindia.com/content/indices/ind_niftysmallcap250list.csv",
+    "downloaded_on": null,
+    "row_count": null,
+    "sha256": null
+  },
+  {
+    "index": "Nifty Bank",
+    "source_url": "https://nsearchives.nseindia.com/content/indices/ind_niftybanklist.csv",
+    "downloaded_on": null,
+    "row_count": null,
+    "sha256": null
+  },
+  {
+    "index": "Nifty Pharma",
+    "source_url": "https://nsearchives.nseindia.com/content/indices/ind_niftypharmalist.csv",
+    "downloaded_on": null,
+    "row_count": null,
+    "sha256": null
+  },
+  {
+    "index": "Nifty IT",
+    "source_url": "https://nsearchives.nseindia.com/content/indices/ind_niftyitlist.csv",
+    "downloaded_on": null,
+    "row_count": null,
+    "sha256": null
+  },
+  {
+    "index": "Nifty Auto",
+    "source_url": "https://nsearchives.nseindia.com/content/indices/ind_niftyautolist.csv",
+    "downloaded_on": null,
+    "row_count": null,
+    "sha256": null
+  },
+  {
+    "index": "Nifty FMCG",
+    "source_url": "https://nsearchives.nseindia.com/content/indices/ind_niftyfmcglist.csv",
+    "downloaded_on": null,
+    "row_count": null,
+    "sha256": null
+  },
+  {
+    "index": "Nifty Metal",
+    "source_url": "https://nsearchives.nseindia.com/content/indices/ind_niftymetallist.csv",
+    "downloaded_on": null,
+    "row_count": null,
+    "sha256": null
+  },
+  {
+    "index": "Nifty Realty",
+    "source_url": "https://nsearchives.nseindia.com/content/indices/ind_niftyrealtylist.csv",
+    "downloaded_on": null,
+    "row_count": null,
+    "sha256": null
+  },
+  {
+    "index": "Nifty Healthcare Index",
+    "source_url": "https://nsearchives.nseindia.com/content/indices/ind_niftyhealthcarelist.csv",
+    "downloaded_on": null,
+    "row_count": null,
+    "sha256": null
+  },
+  {
+    "index": "Nifty India Defence",
+    "source_url": "https://nsearchives.nseindia.com/content/indices/ind_niftyindiadefencelist.csv",
+    "downloaded_on": null,
+    "row_count": null,
+    "sha256": null
+  }
+]

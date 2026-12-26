@@ -1,5 +1,5 @@
 /**
- * Phase 1 proof that the NSE data is usable. No trading, no advice.
+ * Asks NSE directly, as a check on what the local database says. No trading, no advice.
  *
  *   npm run nse -- sector-rank
  *   npm run nse -- top-stocks "Nifty Bank"
@@ -7,43 +7,41 @@
  */
 import { NseApi } from '../market/nse-api.ts';
 import { rankSectors } from '../market/sector-rank.ts';
-import { findSector, SECTORS } from '../market/sectors.ts';
+import { findSector, RESEARCH_SECTORS } from '../market/sectors.ts';
 import { snapshot } from '../market/snapshot.ts';
-import { BlockedError, topStocks } from '../market/top-stocks.ts';
+import { topStocks } from '../market/top-stocks.ts';
+import { DbCache } from '../db/mcp-cache.ts';
 import { NseClient } from '../mcp/nse.ts';
-import { badge, day, pct, price, sourceLines, table, unadjusted } from './format.ts';
+import { openNse } from './connect.ts';
+import { badge, day, DISCLAIMER, pct, price, sourceLines, table, unadjusted } from './format.ts';
+import { run, UsageError } from './run.ts';
 
 const USAGE = `Usage:
   npm run nse -- sector-rank
   npm run nse -- top-stocks <sector>
   npm run nse -- snapshot <symbol>`;
 
-const client = new NseClient();
-const api = new NseApi(client);
 const [command, ...rest] = process.argv.slice(2);
 const argument = rest.join(' ').trim();
+let api: NseApi;
 
-let run: (() => Promise<void>) | undefined;
-if (command === 'sector-rank') run = printSectorRank;
-else if (command === 'top-stocks' && argument) run = () => printTopStocks(argument);
-else if (command === 'snapshot' && argument) run = () => printSnapshot(argument.toUpperCase());
+await run(async () => {
+  let print: (() => Promise<void>) | undefined;
+  if (command === 'sector-rank') print = printSectorRank;
+  else if (command === 'top-stocks' && argument) print = () => printTopStocks(argument);
+  else if (command === 'snapshot' && argument) print = () => printSnapshot(argument.toUpperCase());
+  if (!print) throw new UsageError(USAGE);
 
-try {
-  if (run) {
+  const nse = await openNse('nse');
+  api = new NseApi(new NseClient(nse.connections, new DbCache(nse.db)));
+  try {
     console.error('Asking NSE at most once every 3 seconds, so a first run can take a minute or two. Repeat runs use the cache.\n');
-    await run();
-    console.log('\nEducational use only. Not investment advice. Not for order execution.');
-  } else {
-    console.error(USAGE);
-    process.exitCode = 2;
+    await print();
+    console.log(`\n${DISCLAIMER}`);
+  } finally {
+    await nse.close();
   }
-} catch (error) {
-  const cause = error instanceof Error && error.cause instanceof Error ? ` (${error.cause.message})` : '';
-  console.error(`${error instanceof BlockedError ? 'BLOCKED' : 'Error'}: ${error instanceof Error ? error.message : error}${cause}`);
-  process.exitCode = 1;
-} finally {
-  await client.close();
-}
+});
 
 async function printSectorRank(): Promise<void> {
   const { date, rows, unranked, sources } = await rankSectors(api);
@@ -71,7 +69,7 @@ async function printSectorRank(): Promise<void> {
 
 async function printTopStocks(query: string): Promise<void> {
   const sector = findSector(query);
-  if (!sector) throw new Error(`Unknown sector "${query}". Known sectors: ${SECTORS.join(', ')}`);
+  if (!sector) throw new Error(`Unknown sector "${query}". Known sectors: ${RESEARCH_SECTORS.join(', ')}`);
   const { memberCount, rows, unranked, sources } = await topStocks(api, sector);
   console.log(`Top ${rows.length} of ${memberCount} stocks in ${sector} by distance from 52-week high\n`);
   console.log(

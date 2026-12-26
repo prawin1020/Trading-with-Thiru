@@ -1,0 +1,38 @@
+{
+  "research": [
+    "Nifty Auto",
+    "Nifty Bank",
+    "Nifty Chemicals",
+    "Nifty Consumer Durables",
+    "Nifty Financial Services",
+    "Nifty Financial Services 25/50",
+    "Nifty Financial Services Ex-Bank",
+    "Nifty FMCG",
+    "Nifty Healthcare Index",
+    "Nifty IT",
+    "Nifty Media",
+    "Nifty Metal",
+    "Nifty MidSmall Financial Services",
+    "Nifty MidSmall Healthcare",
+    "Nifty MidSmall IT & Telecom",
+    "Nifty Oil & Gas",
+    "Nifty Pharma",
+    "Nifty Private Bank",
+    "Nifty PSU Bank",
+    "Nifty Realty",
+    "Nifty500 Healthcare"
+  ],
+  "leaders": [
+    { "sector": "Automobiles", "index": "Nifty Auto" },
+    { "sector": "Chemicals", "index": "Nifty Chemicals" },
+    { "sector": "Consumer Durables", "index": "Nifty Consumer Durables" },
+    { "sector": "Financials", "index": "Nifty Financial Services", "subSectors": ["Nifty Bank", "Nifty Private Bank", "Nifty PSU Bank"] },
+    { "sector": "FMCG", "index": "Nifty FMCG" },
+    { "sector": "Healthcare", "index": "Nifty Healthcare Index" },
+    { "sector": "Information Technology", "index": "Nifty IT" },
+    { "sector": "Media", "index": "Nifty Media" },
+    { "sector": "Metals", "index": "Nifty Metal" },
+    { "sector": "Oil & Gas", "index": "Nifty Oil & Gas" },
+    { "sector": "Realty", "index": "Nifty Realty" }
+  ]
+}

@@ -19,6 +19,13 @@ export interface CorporateAction {
 
 const isShareCountChange = (action: CorporateAction) => action.actionType === 'SPLIT' || action.actionType === 'BONUS';
 
+/** All splits and bonuses of one ex-date together. Earlier prices are multiplied by the factor. */
+export interface AppliedFactor {
+  exDate: IsoDate;
+  factor: number;
+  reason: string;
+}
+
 /**
  * Restates raw bars on today's share count.
  *
@@ -26,8 +33,8 @@ const isShareCountChange = (action: CorporateAction) => action.actionType === 'S
  * preference shares as an ordinary 4:1 bonus, and applying that would invent a
  * fivefold gain. Such events come back in `ignored`.
  */
-export function adjustForSplits(raw: Bar[], actions: CorporateAction[]): { bars: Bar[]; ignored: CorporateAction[] } {
-  const applied: { exDate: IsoDate; factor: number }[] = [];
+export function adjustForSplits(raw: Bar[], actions: CorporateAction[]): { bars: Bar[]; applied: AppliedFactor[]; ignored: CorporateAction[] } {
+  const applied: AppliedFactor[] = [];
   const ignored: CorporateAction[] = [];
 
   // A split and a bonus can share an ex-date, and the price then shows only their product.
@@ -35,9 +42,9 @@ export function adjustForSplits(raw: Bar[], actions: CorporateAction[]): { bars:
     const first = raw.findIndex((bar) => bar.date >= exDate);
     if (first < 1) continue; // Entirely before or after this history, so it changes nothing here.
     const factor = events.reduce((product, event) => product * event.adjustmentFactor, 1);
-    const gap = raw[first]!.open / raw[first - 1]!.close;
+    const gap = 1 + openingGapPct(raw[first]!, raw[first - 1]!.close) / 100;
     // Is the opening price nearer to what the factor predicts than to no change at all?
-    if (Math.abs(Math.log(gap / factor)) < Math.abs(Math.log(gap))) applied.push({ exDate, factor });
+    if (Math.abs(Math.log(gap / factor)) < Math.abs(Math.log(gap))) applied.push({ exDate, factor, reason: events.map((e) => e.purpose).join('; ') });
     else ignored.push(...events);
   }
 
@@ -54,7 +61,7 @@ export function adjustForSplits(raw: Bar[], actions: CorporateAction[]): { bars:
       volume: bar.volume / factor,
     };
   });
-  return { bars, ignored };
+  return { bars, applied, ignored };
 }
 
 /** A break in the price series that no split or bonus explains, so figures spanning it are not comparable. */
@@ -64,7 +71,7 @@ export interface Break {
 }
 
 /** Bigger than any daily price band, and rare even in stocks that have none. */
-const SUSPICIOUS_MOVE_PCT = 25;
+const UNEXPLAINED_GAP_PCT = 25;
 
 /** Events NSE files as OTHER that do not change what a share is worth beyond an ordinary payout. */
 const HARMLESS = /general meeting|buy\s?-?back|distribution/i;
@@ -76,15 +83,20 @@ export function unadjustableActions(actions: CorporateAction[]): Break[] {
     .map((a) => ({ date: a.exDate, reason: a.purpose }));
 }
 
+/** How far a stock opened from the close before, in %. A corporate action shows here; an ordinary crash happens after the open. */
+export function openingGapPct(bar: Pick<Bar, 'open' | 'close'>, previousClose: number): number {
+  return ((bar.open || bar.close) / previousClose - 1) * 100; // NSE sends an open of 0 on a day without an opening trade.
+}
+
 /** Everything that still distorts a series after adjustForSplits, including events NSE has no record of. */
 export function findBreaks(adjusted: Bar[], actions: CorporateAction[]): Break[] {
   const known = unadjustableActions(actions);
   const breaks = [...known];
   for (let i = 1; i < adjusted.length; i++) {
     const bar = adjusted[i]!;
-    const movePct = (bar.close / adjusted[i - 1]!.close - 1) * 100;
-    if (Math.abs(movePct) > SUSPICIOUS_MOVE_PCT && !known.some((k) => k.date === bar.date)) {
-      breaks.push({ date: bar.date, reason: `${movePct.toFixed(1)}% one-day move with no recorded cause` });
+    const gap = openingGapPct(bar, adjusted[i - 1]!.close);
+    if (Math.abs(gap) > UNEXPLAINED_GAP_PCT && !known.some((k) => k.date === bar.date)) {
+      breaks.push({ date: bar.date, reason: `${gap.toFixed(1)}% opening gap with no recorded cause` });
     }
   }
   return breaks.sort((a, b) => (a.date < b.date ? -1 : 1));

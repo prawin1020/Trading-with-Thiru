@@ -1,4 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises';
+import type { ServerId } from './servers.ts';
 
 export interface Clock {
   now(): number;
@@ -10,48 +11,59 @@ export const systemClock: Clock = {
   sleep: (ms) => delay(ms),
 };
 
-/** Spaces out request starts. Share one instance across everything that calls the same host. */
-export class RateLimiter {
-  private nextSlot = 0;
+/** One HTTP request to NSE, as the call log records it. */
+export interface McpRequest {
+  server: ServerId;
+  /** The JSON-RPC method, or the HTTP verb when there is no body. */
+  method: string;
+  tool?: string;
+  /** JSON. */
+  args?: string;
+}
 
-  constructor(
-    private readonly minIntervalMs: number,
-    private readonly clock: Clock = systemClock,
-  ) {}
+/** Decides when a request may go out, and remembers what became of it. */
+export interface RequestGate {
+  /** Waits for a turn. Rejects when NSE must not be called at all right now. */
+  admit(request: McpRequest): Promise<Admission>;
+  /** Holds back the next request, whoever makes it. */
+  pause(ms: number): void;
+  /** Set while NSE is refusing us. */
+  refusal(): Promise<AccessDeniedError | undefined>;
+}
 
-  async acquire(): Promise<void> {
-    const now = this.clock.now();
-    const slot = Math.max(now, this.nextSlot);
-    this.nextSlot = slot + this.minIntervalMs;
-    if (slot > now) await this.clock.sleep(slot - now);
-  }
-
-  /** Holds back every caller, not only the one that was throttled. */
-  pause(ms: number): void {
-    this.nextSlot = Math.max(this.nextSlot, this.clock.now() + ms);
-  }
+export interface Admission {
+  settle(outcome: { status: number } | { error: string }): Promise<void>;
 }
 
 /** NSE's firewall refused the request. Calling again soon would only prolong the block. */
 export class AccessDeniedError extends Error {
   override readonly name = 'AccessDeniedError';
+
+  constructor(readonly retryAt: Date, now: number) {
+    const minutes = Math.ceil((retryAt.getTime() - now) / 60_000);
+    super(`NSE refused access (HTTP 403), usually a temporary block after too many calls. Try again in ${minutes} minutes.`);
+  }
+}
+
+/** Today's allowance is used up. */
+export class BudgetExhaustedError extends Error {
+  override readonly name = 'BudgetExhaustedError';
 }
 
 export interface PoliteFetchOptions {
-  limiter: RateLimiter;
-  clock?: Clock;
+  server: ServerId;
+  /** Share one between everything that calls the same host. */
+  gate: RequestGate;
   fetch?: typeof fetch;
   maxAttempts?: number;
   /** How long one attempt may wait for response headers before it counts as hung. */
   attemptTimeoutMs?: number;
   baseDelayMs?: number;
   maxDelayMs?: number;
-  /** How long to make no calls at all after a 403. */
-  cooldownMs?: number;
   random?: () => number;
 }
 
-const RETRYABLE_STATUS = new Set([408, 425, 429, 500, 502, 503, 504]);
+export const RETRYABLE_STATUS: ReadonlySet<number> = new Set([408, 425, 429, 500, 502, 503, 504]);
 
 const TRANSIENT_CODES = new Set([
   'ECONNRESET',
@@ -66,40 +78,29 @@ const TRANSIENT_CODES = new Set([
 ]);
 
 /**
- * A fetch that rate-limits every attempt and retries transient failures with
- * exponential backoff and jitter. Retrying is safe because only tools marked
+ * A fetch that asks the gate before every attempt and retries transient failures
+ * with exponential backoff and jitter. Retrying is safe because only tools marked
  * read-only by the server can be called (see ToolName).
  */
 export function createPoliteFetch(options: PoliteFetchOptions): typeof fetch {
   const {
-    limiter,
-    clock = systemClock,
+    server,
+    gate,
     fetch: baseFetch = fetch,
     maxAttempts = 4,
     attemptTimeoutMs = 30_000,
-    baseDelayMs = 1_000,
+    baseDelayMs = 5_000,
     maxDelayMs = 60_000,
-    cooldownMs = 15 * 60_000,
     random = Math.random,
   } = options;
 
   const backoff = (attempt: number) =>
     Math.min(maxDelayMs, baseDelayMs * 2 ** (attempt - 1)) * (0.5 + random() / 2);
 
-  let deniedUntil = 0;
-  const stopIfDenied = () => {
-    if (clock.now() >= deniedUntil) return;
-    const minutes = Math.ceil((deniedUntil - clock.now()) / 60_000);
-    throw new AccessDeniedError(
-      `NSE refused access (HTTP 403), usually a temporary block after too many calls. Try again in ${minutes} minutes.`,
-    );
-  };
-
   return async (input, init) => {
+    const request: McpRequest = { server, ...describe(init) };
     for (let attempt = 1; ; attempt++) {
-      stopIfDenied();
-      await limiter.acquire();
-      stopIfDenied(); // Another caller may have been refused while this one was queued.
+      const admission = await gate.admit(request);
       const isLast = attempt >= maxAttempts;
 
       // Cleared once headers arrive, so a long streamed body is not cut off.
@@ -114,31 +115,48 @@ export function createPoliteFetch(options: PoliteFetchOptions): typeof fetch {
       try {
         response = await baseFetch(input, { ...init, signal });
       } catch (error) {
+        await admission.settle({ error: reasonFor(error) });
         if (isLast || init?.signal?.aborted || !isTransient(error)) throw error;
-        limiter.pause(backoff(attempt));
+        gate.pause(backoff(attempt));
         continue;
       } finally {
         clearTimeout(timer);
       }
 
-      if (response.status === 403) {
+      await admission.settle({ status: response.status });
+      const refusal = await gate.refusal();
+      if (refusal) {
         await response.body?.cancel();
-        deniedUntil = clock.now() + cooldownMs;
-        stopIfDenied();
+        throw refusal;
       }
       if (isLast || !RETRYABLE_STATUS.has(response.status)) return response;
       await response.body?.cancel();
-      const asked = parseRetryAfter(response.headers.get('retry-after'), clock.now());
-      limiter.pause(asked === undefined ? backoff(attempt) : Math.min(asked, maxDelayMs));
+      const asked = parseRetryAfter(response.headers.get('retry-after'), Date.now());
+      gate.pause(asked === undefined ? backoff(attempt) : Math.min(asked, maxDelayMs));
     }
   };
 }
 
-function isTransient(error: unknown): boolean {
+function describe(init: RequestInit | undefined): Omit<McpRequest, 'server'> {
+  if (typeof init?.body !== 'string') return { method: init?.method ?? 'GET' };
+  const { method, params } = JSON.parse(init.body) as { method: string; params?: { name?: string; arguments?: unknown } };
+  return method === 'tools/call' ? { method, tool: params?.name, args: JSON.stringify(params?.arguments ?? {}) } : { method };
+}
+
+/** Node's fetch reports network failures as TypeError('fetch failed') with the reason in `cause`. */
+function causeOf(error: unknown): unknown {
+  return error instanceof Error ? (error.cause ?? error) : error;
+}
+
+function reasonFor(error: unknown): string {
+  const cause = causeOf(error);
+  return cause instanceof Error ? cause.message : String(cause);
+}
+
+/** Worth trying again: the network hiccuped, and nothing was wrong with the request. */
+export function isTransient(error: unknown): boolean {
   if (error instanceof Error && error.name === 'TimeoutError') return true;
-  // Node's fetch reports network failures as TypeError('fetch failed') with the reason in `cause`.
-  const cause = error instanceof Error ? (error.cause ?? error) : error;
-  const code = (cause as { code?: unknown } | null)?.code;
+  const code = (causeOf(error) as { code?: unknown } | null)?.code;
   return typeof code === 'string' && TRANSIENT_CODES.has(code);
 }
 

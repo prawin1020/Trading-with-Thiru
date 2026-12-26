@@ -1,38 +1,24 @@
-/**
- * The 23 sector indices, by end-of-day name: the 21 NSE groups as "sectoral" in
- * its live feed, plus Nifty Bank and Nifty Financial Services, which it files
- * under "derivatives". They overlap: seven cover finance and four healthcare.
- */
-export const SECTORS = [
-  'Nifty Auto',
-  'Nifty Bank',
-  'Nifty Cement',
-  'Nifty Chemicals',
-  'Nifty Consumer Durables',
-  'Nifty Financial Services',
-  'Nifty Financial Services 25/50',
-  'Nifty Financial Services Ex-Bank',
-  'Nifty FMCG',
-  'Nifty Healthcare Index',
-  'Nifty IT',
-  'Nifty Media',
-  'Nifty Metal',
-  'Nifty MidSmall Financial Services',
-  'Nifty MidSmall Healthcare',
-  'Nifty MidSmall IT & Telecom',
-  'Nifty Oil & Gas',
-  'Nifty Pharma',
-  'Nifty Private Bank',
-  'Nifty PSU Bank',
-  'Nifty Realty',
-  'Nifty REITs & Realty',
-  'Nifty500 Healthcare',
-] as const;
+import * as z from 'zod';
+import config from '../../config/sectors.json' with { type: 'json' };
 
-export type Sector = (typeof SECTORS)[number];
+const schema = z
+  .strictObject({
+    /** Every sector index ranked in Phase 1. They overlap: seven cover finance and four healthcare. */
+    research: z.array(z.string()).nonempty(),
+    /** One index for each economic sector. Sub-sectors are shown beneath it but not ranked. */
+    leaders: z.array(z.strictObject({ sector: z.string(), index: z.string(), subSectors: z.array(z.string()).default([]) })).nonempty(),
+  })
+  .refine(
+    ({ research, leaders }) => leaders.every(({ index, subSectors }) => [index, ...subSectors].every((name) => research.includes(name))),
+    'config/sectors.json: every leader and sub-sector must also be in "research"',
+  );
 
-/** Accepts "bank", "nifty bank" or "Nifty Bank". */
-export function findSector(query: string): Sector | undefined {
+/** The reasons for each choice are in docs/SECTORS.md. */
+export const { research: RESEARCH_SECTORS, leaders: LEADER_SECTORS } = schema.parse(config);
+
+/** Accepts "healthcare", "nifty pharma" or "Nifty PSU Bank", and gives the index name. A plain sector name means its leader. */
+export function findSector(query: string): string | undefined {
   const normalise = (name: string) => name.toLowerCase().replace(/^nifty\s*/, '').replace(/\s+index$/, '').trim();
-  return SECTORS.find((sector) => normalise(sector) === normalise(query));
+  const leader = LEADER_SECTORS.find(({ sector }) => normalise(sector) === normalise(query));
+  return leader?.index ?? RESEARCH_SECTORS.find((index) => normalise(index) === normalise(query));
 }

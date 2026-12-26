@@ -1,18 +1,24 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { CallLog } from '../src/db/call-log.ts';
+import type { Db } from '../src/db/client.ts';
 import { McpConnection, payloadOf, ToolError } from '../src/mcp/connection.ts';
-import { AccessDeniedError, createPoliteFetch, RateLimiter } from '../src/mcp/polite-fetch.ts';
+import { AccessDeniedError, createPoliteFetch } from '../src/mcp/polite-fetch.ts';
 import { startMockServer, type MockServer } from './mock-mcp-server.ts';
+import { testDatabase } from './test-database.ts';
 
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => {
   while (cleanups.length) await cleanups.pop()!();
 });
 
-async function connectTo(options?: Parameters<typeof startMockServer>[0]): Promise<[McpConnection, MockServer]> {
+async function connectTo(options?: Parameters<typeof startMockServer>[0]): Promise<[McpConnection, MockServer, Db]> {
+  const db = await testDatabase();
+  const log = new CallLog(db, { job: 'test', dailyBudget: 100, minIntervalMs: 0 });
   const server = await startMockServer(options);
-  const connection = new McpConnection(server.url, createPoliteFetch({ limiter: new RateLimiter(0), baseDelayMs: 1 }));
+  const politeFetch = createPoliteFetch({ server: 'nse-bhavcopy', gate: log, baseDelayMs: 1 });
+  const connection = new McpConnection(server.url, politeFetch, (request, message) => log.recordToolError(request, message));
   cleanups.push(() => server.close(), () => connection.close());
-  return [connection, server];
+  return [connection, server, db];
 }
 
 const calls = (server: MockServer, method: string) => server.received.filter((m) => m === method).length;
@@ -80,6 +86,18 @@ it('raises an error that NSE reports inside a successful reply', async () => {
   const [connection, server] = await connectTo();
   server.onCall = () => ({ result: { content: [{ type: 'text', text: '{"error":"Symbol not found: NOPE","hint":"..."}' }] } });
   await expect(connection.callTool('fake_alpha')).rejects.toThrow('fake_alpha: Symbol not found: NOPE');
+});
+
+it('logs every request, and what NSE reports inside a successful reply', async () => {
+  const [connection, server, db] = await connectTo();
+  server.onCall = () => ({ result: { content: [{ type: 'text', text: '{"error":"Symbol not found: NOPE"}' }] } });
+  await expect(connection.callTool('fake_alpha', { symbol: 'NOPE' })).rejects.toThrow();
+  const log = await db.mcpCall.findMany({ orderBy: { id: 'asc' }, select: { job: true, method: true, tool: true, args: true, httpStatus: true, error: true } });
+  expect(log.filter((call) => call.method !== 'GET')).toEqual([
+    { job: 'test', method: 'initialize', tool: null, args: null, httpStatus: 200, error: null },
+    { job: 'test', method: 'notifications/initialized', tool: null, args: null, httpStatus: 202, error: null },
+    { job: 'test', method: 'tools/call', tool: 'fake_alpha', args: '{"symbol":"NOPE"}', httpStatus: 200, error: 'Symbol not found: NOPE' },
+  ]);
 });
 
 it('recovers after the first connection attempt fails', async () => {

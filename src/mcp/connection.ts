@@ -1,16 +1,25 @@
 import {
   Client,
+  SdkError,
+  SdkErrorCode,
   SdkHttpError,
   StreamableHTTPClientTransport,
   type CallToolResult,
   type Tool,
 } from '@modelcontextprotocol/client';
+import { isTransient, RETRYABLE_STATUS } from './polite-fetch.ts';
 
 export type { Tool };
 
 /** The tool ran and reported a failure, such as an unknown symbol. */
 export class ToolError extends Error {
   override readonly name = 'ToolError';
+}
+
+/** The server or the network failed, and the same call may well work later. */
+export function isOutage(error: unknown): boolean {
+  if (error instanceof SdkHttpError) return error.status !== undefined && RETRYABLE_STATUS.has(error.status);
+  return isTransient(error) || (error instanceof SdkError && error.code === SdkErrorCode.RequestTimeout);
 }
 
 export interface ServerDescription {
@@ -31,6 +40,7 @@ export class McpConnection {
   constructor(
     private readonly url: string,
     private readonly fetchImpl: typeof fetch,
+    private readonly onToolError: (request: { tool: string; args: string }, message: string) => Promise<void> = async () => {},
   ) {}
 
   describe(): Promise<ServerDescription> {
@@ -56,11 +66,11 @@ export class McpConnection {
     const result = await this.withSession((client) =>
       client.callTool({ name, arguments: args }, { timeout: REQUEST_TIMEOUT_MS }),
     );
-    if (result.isError) throw new ToolError(`${name}: ${textOf(result) || 'no error message'}`);
     const payload = payloadOf(result);
-    const reported = reportedError(payload);
-    if (reported !== undefined) throw new ToolError(`${name}: ${reported}`);
-    return payload;
+    const problem = result.isError ? textOf(result) || 'no error message' : reportedError(payload);
+    if (problem === undefined) return payload;
+    await this.onToolError({ tool: name, args: JSON.stringify(args) }, problem);
+    throw new ToolError(`${name}: ${problem}`);
   }
 
   async close(): Promise<void> {

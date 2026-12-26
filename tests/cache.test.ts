@@ -1,8 +1,7 @@
-import { mkdtemp, readdir, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { cacheKey, expiryFor, FileCache, nextEodRefresh } from '../src/mcp/cache.ts';
+import { DbCache } from '../src/db/mcp-cache.ts';
+import { cacheKey, expiryFor, nextEodRefresh } from '../src/mcp/cache.ts';
+import { testDatabase } from './test-database.ts';
 
 const ist = (local: string) => Date.parse(`${local}+05:30`);
 
@@ -42,21 +41,21 @@ describe('cacheKey', () => {
   });
 });
 
-describe('FileCache', () => {
-  it('round-trips an entry and leaves no temporary files', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'cache-'));
-    const cache = new FileCache(join(dir, 'nested'));
-    const entry = { fetchedAt: 1, expiresAt: 2, data: { rows: [1, null, 'x'] } };
+describe('DbCache', () => {
+  it('returns what was stored, and nothing for an unknown key', async () => {
+    const cache = new DbCache(await testDatabase());
+    const entry = { fetchedAt: 1_000, expiresAt: 2_000, data: { rows: [1, null, 'x'] } };
+    await cache.set('k', { ...entry, data: 'older' });
     await cache.set('k', entry);
     expect(await cache.get('k')).toEqual(entry);
-    expect(await readdir(join(dir, 'nested'))).toEqual(['k.json']);
+    expect(await cache.get('absent')).toBeUndefined();
   });
 
-  it('treats a missing or corrupt file as a miss', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'cache-'));
-    await writeFile(join(dir, 'bad.json'), '{"fetchedAt":');
-    const cache = new FileCache(dir);
-    expect(await cache.get('bad')).toBeUndefined();
-    expect(await cache.get('absent')).toBeUndefined();
+  it('throws out expired entries when it stores a new one', async () => {
+    const db = await testDatabase();
+    const cache = new DbCache(db);
+    await cache.set('old', { fetchedAt: 0, expiresAt: 1_000, data: 1 });
+    await cache.set('new', { fetchedAt: 5_000, expiresAt: 9_000, data: 2 });
+    expect(await db.mcpCacheEntry.count()).toBe(1);
   });
 });

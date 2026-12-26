@@ -52,7 +52,7 @@ describe('against responses NSE really sent', () => {
 it.each([['2026-12-24', '2026-12-23'], ['2026-12-23', '2026-12-24']])(
   'stays on the older day while stocks are at %s and indices at %s',
   async (stocks, indices) => {
-    const { api } = fakeNse({ get_cache_status: () => ({ cache_to: stocks }), get_index_snapshot: () => ({ date: indices }) });
+    const { api } = fakeNse({ get_cache_status: () => ({ cache_from: '2021-12-27', cache_to: stocks }), get_index_snapshot: () => ({ date: indices, indices: [] }) });
     expect(await api.latestTradingDate()).toBe('2026-12-23');
   },
 );
@@ -117,8 +117,8 @@ describe('history', () => {
       { date: '2025-10-14', series: 'EQ', open: 483.85, high: 489.1, low: 474.8, close: 480.05, volume: 14_181_566 },
       { date: '2025-10-17', series: 'EQ', open: 478, high: 481.1, low: 467.55, close: 474.05, volume: 5_816_016 },
       { date: '2025-10-15', series: 'T0', open: 485, high: 487, low: 485, close: 483.05, volume: 2 },
-    ];
-    const { api } = fakeNse({ get_stock_history: () => ({ data: rows }) });
+    ].map((row) => ({ ...row, prevClose: 480, totalTradedValue: 0 }));
+    const { api } = fakeNse({ get_stock_history: () => ({ data: rows, next_end_date: '2025-07-16' }) });
     const { data, source } = await api.history('VEDL', '2025-10-14', '2025-10-17');
     expect(data.map((bar) => bar.volume)).toEqual([14_181_566, 5_816_016]);
     expect(source.asOf).toBe('2025-10-17');

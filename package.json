@@ -8,6 +8,11 @@
     "node": ">=22.18"
   },
   "scripts": {
+    "postinstall": "prisma generate",
+    "db:setup": "prisma migrate deploy",
+    "constituents": "tsx src/cli/constituents.ts",
+    "sync": "tsx src/cli/sync.ts",
+    "screen": "tsx src/cli/screen.ts",
     "discover": "tsx src/cli/discover.ts",
     "nse": "tsx src/cli/nse.ts",
     "test": "vitest run",
@@ -15,10 +20,14 @@
   },
   "dependencies": {
     "@modelcontextprotocol/client": "^2.6.0",
+    "@prisma/adapter-better-sqlite3": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "csv-parse": "^7.0.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
+    "prisma": "^7.10.1",
     "tsx": "^4.23.16",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"

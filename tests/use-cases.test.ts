@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findSector, SECTORS } from '../src/market/sectors.ts';
+import { RESEARCH_SECTORS } from '../src/market/sectors.ts';
 import { rankSectors } from '../src/market/sector-rank.ts';
 import { snapshot } from '../src/market/snapshot.ts';
 import { topStocks } from '../src/market/top-stocks.ts';
@@ -8,9 +8,9 @@ import { AccessDeniedError } from '../src/mcp/polite-fetch.ts';
 import { dailyBars, fakeNse, realResponse, servesHistory } from './fake-nse.ts';
 
 const TODAY = '2026-12-24';
-const loaded = { get_cache_status: () => ({ cache_to: TODAY }), get_index_snapshot: () => ({ date: TODAY }) };
+const loaded = { get_cache_status: () => ({ cache_from: '2021-12-27', cache_to: TODAY }), get_index_snapshot: () => ({ date: TODAY, indices: [] }) };
 const refuse = () => {
-  throw new AccessDeniedError('refused');
+  throw new AccessDeniedError(new Date(60_000), 0);
 };
 
 const quoteFor = (symbol: string, last: number, high: number) => {
@@ -21,14 +21,6 @@ const split = { exDate: '2026-10-01', actionType: 'SPLIT', purpose: 'Rs 5 to Re 
 const demerger = { exDate: '2026-10-01', actionType: 'OTHER', purpose: 'Demerger', adjustmentFactor: 1 };
 const dividend = { exDate: '2026-07-01', actionType: 'DIVIDEND', purpose: 'Dividend - Rs 8', adjustmentFactor: 1 };
 
-describe('findSector', () => {
-  it.each([['bank', 'Nifty Bank'], ['NIFTY IT', 'Nifty IT'], ['Nifty Healthcare', 'Nifty Healthcare Index'], ['oil & gas', 'Nifty Oil & Gas']])(
-    '%s -> %s',
-    (query, sector) => expect(findSector(query)).toBe(sector),
-  );
-  it('does not guess', () => expect(findSector('defence')).toBeUndefined());
-});
-
 describe('rankSectors', () => {
   const performance = (index: string, pctBelowHigh: number, { date = TODAY, complete = true } = {}) => {
     const real = realResponse('get_index_performance');
@@ -37,9 +29,9 @@ describe('rankSectors', () => {
   };
 
   it('puts the sector nearest its high first', async () => {
-    const { api } = fakeNse({ ...loaded, get_index_performance: ({ indexName }) => performance(indexName, -SECTORS.indexOf(indexName)) });
+    const { api } = fakeNse({ ...loaded, get_index_performance: ({ indexName }) => performance(indexName, -RESEARCH_SECTORS.indexOf(indexName)) });
     const { rows, unranked } = await rankSectors(api);
-    expect(rows.map((row) => row.sector)).toEqual(SECTORS);
+    expect(rows.map((row) => row.sector)).toEqual(RESEARCH_SECTORS);
     expect(unranked).toEqual([]);
   });
 
@@ -49,14 +41,14 @@ describe('rankSectors', () => {
       get_index_performance: ({ indexName }) => {
         if (indexName === 'Nifty IT') throw new ToolError('get_index_performance: Index not found');
         if (indexName === 'Nifty Auto') return performance(indexName, -1, { date: '2026-12-23' });
-        return performance(indexName, -1, { complete: indexName !== 'Nifty Cement' });
+        return performance(indexName, -1, { complete: indexName !== 'Nifty Chemicals' });
       },
     });
     const { rows, unranked } = await rankSectors(api);
-    expect(rows).toHaveLength(SECTORS.length - 3);
+    expect(rows).toHaveLength(RESEARCH_SECTORS.length - 3);
     expect(unranked).toEqual([
       { sector: 'Nifty Auto', reason: 'newest data is from 2026-12-23' },
-      { sector: 'Nifty Cement', reason: 'less than 52 weeks of data, starting 2025-12-24' },
+      { sector: 'Nifty Chemicals', reason: 'less than 52 weeks of data, starting 2025-12-24' },
       { sector: 'Nifty IT', reason: 'get_index_performance: Index not found' },
     ]);
   });
