@@ -2,106 +2,211 @@
   {
     "index": "Nifty 50",
     "source_url": "https://nsearchives.nseindia.com/content/indices/ind_nifty50list.csv",
-    "downloaded_on": null,
-    "row_count": null,
-    "sha256": null
+    "downloaded_on": "2026-12-27",
+    "row_count": 50,
+    "sha256": "f5ba4027d935ae72879d5c24bbebf0e8439ec8ed504ffdf4175fde69206244b3"
   },
   {
     "index": "Nifty 100",
     "source_url": "https://nsearchives.nseindia.com/content/indices/ind_nifty100list.csv",
-    "downloaded_on": null,
-    "row_count": null,
-    "sha256": null
+    "downloaded_on": "2026-12-27",
+    "row_count": 100,
+    "sha256": "405f91aafafa5dee330c135af9b27a0770e3d88364db7d85dcb9b2a16a4ce0a5"
   },
   {
     "index": "Nifty 200",
     "source_url": "https://nsearchives.nseindia.com/content/indices/ind_nifty200list.csv",
-    "downloaded_on": null,
-    "row_count": null,
-    "sha256": null
+    "downloaded_on": "2026-12-27",
+    "row_count": 200,
+    "sha256": "4b4a16ba43caa63996951ea51644d6d1e5cd5d2b1a32a6a145eb9e9876fd2eb1"
   },
   {
     "index": "Nifty 500",
     "source_url": "https://nsearchives.nseindia.com/content/indices/ind_nifty500list.csv",
-    "downloaded_on": null,
-    "row_count": null,
-    "sha256": null
+    "downloaded_on": "2026-12-27",
+    "row_count": 500,
+    "sha256": "6fe41733699da03e8d3eed44206d7376516b00b22001788fedd30fb2a350e9b1"
   },
   {
     "index": "Nifty Midcap 150",
     "source_url": "https://nsearchives.nseindia.com/content/indices/ind_niftymidcap150list.csv",
-    "downloaded_on": null,
-    "row_count": null,
-    "sha256": null
+    "downloaded_on": "2026-12-27",
+    "row_count": 150,
+    "sha256": "c99b7ef386cd421c5816c0d3e7517c69ce29f8f27a204deff55a7e0a99c909ee"
   },
   {
     "index": "Nifty Smallcap 250",
     "source_url": "https://nsearchives.nseindia.com/content/indices/ind_niftysmallcap250list.csv",
-    "downloaded_on": null,
-    "row_count": null,
-    "sha256": null
+    "downloaded_on": "2026-12-27",
+    "row_count": 250,
+    "sha256": "4550eefca1414766b2c6cc393dd6f143bc6a73d8b082c90218a3759bdf79f13f"
   },
   {
     "index": "Nifty Bank",
     "source_url": "https://nsearchives.nseindia.com/content/indices/ind_niftybanklist.csv",
-    "downloaded_on": null,
-    "row_count": null,
-    "sha256": null
+    "downloaded_on": "2026-12-27",
+    "row_count": 14,
+    "sha256": "eac5d4d5a1d9cfdbfceca604b274bcc999a1f1f36405263569cc2466ef55c64f"
   },
   {
     "index": "Nifty Pharma",
     "source_url": "https://nsearchives.nseindia.com/content/indices/ind_niftypharmalist.csv",
-    "downloaded_on": null,
-    "row_count": null,
-    "sha256": null
+    "downloaded_on": "2026-12-27",
+    "row_count": 20,
+    "sha256": "9013c84ddc85388dae3554d0e0cef4c56114e622d72ca2b0fdb3e544137a9f89"
   },
   {
     "index": "Nifty IT",
     "source_url": "https://nsearchives.nseindia.com/content/indices/ind_niftyitlist.csv",
-    "downloaded_on": null,
-    "row_count": null,
-    "sha256": null
+    "downloaded_on": "2026-12-27",
+    "row_count": 10,
+    "sha256": "22d3781a4d27ac42fb4d6d537c54341ea6afa62fda02509375c4243671eb7d60"
   },
   {
     "index": "Nifty Auto",
     "source_url": "https://nsearchives.nseindia.com/content/indices/ind_niftyautolist.csv",
-    "downloaded_on": null,
-    "row_count": null,
-    "sha256": null
+    "downloaded_on": "2026-12-27",
+    "row_count": 15,
+    "sha256": "87595f93f8a35f445e913e5d1b5bb9fe1daaee610378c38d1e4798202c1ab488"
   },
   {
     "index": "Nifty FMCG",
     "source_url": "https://nsearchives.nseindia.com/content/indices/ind_niftyfmcglist.csv",
-    "downloaded_on": null,
-    "row_count": null,
-    "sha256": null
+    "downloaded_on": "2026-12-27",
+    "row_count": 15,
+    "sha256": "7a178fecd4813a44ef3916df9c48d7d280489e5ccd6a29682723a3e1a16104dd"
   },
   {
     "index": "Nifty Metal",
     "source_url": "https://nsearchives.nseindia.com/content/indices/ind_niftymetallist.csv",
-    "downloaded_on": null,
-    "row_count": null,
-    "sha256": null
+    "downloaded_on": "2026-12-27",
+    "row_count": 15,
+    "sha256": "44e0ab7b8278fdd499c10bd1c89a99281d5f0574944162932fd3bd155d4c2ed9"
   },
   {
     "index": "Nifty Realty",
     "source_url": "https://nsearchives.nseindia.com/content/indices/ind_niftyrealtylist.csv",
-    "downloaded_on": null,
-    "row_count": null,
-    "sha256": null
+    "downloaded_on": "2026-12-27",
+    "row_count": 10,
+    "sha256": "4ca77c907a374f8d7deaa1534012809a5049a8304554cd4a4411cec6aec0563b"
   },
   {
     "index": "Nifty Healthcare Index",
     "source_url": "https://nsearchives.nseindia.com/content/indices/ind_niftyhealthcarelist.csv",
-    "downloaded_on": null,
-    "row_count": null,
-    "sha256": null
+    "downloaded_on": "2026-12-27",
+    "row_count": 20,
+    "sha256": "b0300c4617a4c18123579c6f5923bb2cef2b90bcb4f1f3fa19369060679729f4"
   },
   {
     "index": "Nifty India Defence",
-    "source_url": "https://nsearchives.nseindia.com/content/indices/ind_niftyindiadefencelist.csv",
-    "downloaded_on": null,
-    "row_count": null,
-    "sha256": null
+    "source_url": "https://nsearchives.nseindia.com/content/indices/ind_niftyindiadefence_list.csv",
+    "downloaded_on": "2026-12-27",
+    "row_count": 22,
+    "sha256": "7246c93644eafaa06e16acb127fbd4ab34f2a8de6c8c352f47d6e4589ba0c191"
+  },
+  {
+    "index": "Nifty Consumer Durables",
+    "source_url": "https://nsearchives.nseindia.com/content/indices/ind_niftyconsumerdurableslist.csv",
+    "downloaded_on": "2026-12-27",
+    "row_count": 14,
+    "sha256": "d1b22d8a637a454b8ac27ac9e15d59b069bc6baa872b8f61a48fbd62916248c0"
+  },
+  {
+    "index": "Nifty Oil & Gas",
+    "source_url": "https://nsearchives.nseindia.com/content/indices/ind_niftyoilgaslist.csv",
+    "downloaded_on": "2026-12-27",
+    "row_count": 15,
+    "sha256": "4a79a3c9a982be6595da0785c0651ee4958fcd57bb8f6b74c44d35fd6387912d"
+  },
+  {
+    "index": "Nifty Media",
+    "source_url": "https://nsearchives.nseindia.com/content/indices/ind_niftymedialist.csv",
+    "downloaded_on": "2026-12-27",
+    "row_count": 10,
+    "sha256": "7bd7ecba724eb810cde13482c09ff842ad2b8921bfffade39b61e348bac7f391"
+  },
+  {
+    "index": "Nifty PSU Bank",
+    "source_url": "https://nsearchives.nseindia.com/content/indices/ind_niftypsubanklist.csv",
+    "downloaded_on": "2026-12-27",
+    "row_count": 12,
+    "sha256": "2358aa7e864324e4798d3176fecddf2dd5f6829420a1c9c98e082fb59c4944c8"
+  },
+  {
+    "index": "Nifty Private Bank",
+    "source_url": "https://nsearchives.nseindia.com/content/indices/ind_nifty_privatebanklist.csv",
+    "downloaded_on": "2026-12-27",
+    "row_count": 10,
+    "sha256": "082756a2101687020380fd7718a7c59afa9a76b5f753c7b6ff7320da1a083eb6"
+  },
+  {
+    "index": "Nifty Financial Services",
+    "source_url": "https://nsearchives.nseindia.com/content/indices/ind_niftyfinancelist.csv",
+    "downloaded_on": "2026-12-27",
+    "row_count": 20,
+    "sha256": "2940005fd8c544b7dc83bb937b2eaa68fba7686dfb291864783cbef6402ba57f"
+  },
+  {
+    "index": "Nifty Chemicals",
+    "source_url": "https://nsearchives.nseindia.com/content/indices/ind_niftyChemicals_list.csv",
+    "downloaded_on": "2026-12-27",
+    "row_count": 20,
+    "sha256": "64a7465bd0d5f024719eaff1aba69028d030900221e08f82926ddfaa68ef9dab"
+  },
+  {
+    "index": "Nifty Financial Services 25/50",
+    "source_url": "https://nsearchives.nseindia.com/content/indices/ind_niftyfinancialservices25_50list.csv",
+    "downloaded_on": "2026-12-27",
+    "row_count": 20,
+    "sha256": "14ab385bad4d718b0b00242b829d4544f984af6cbe74f68846ac0d63caf4c171"
+  },
+  {
+    "index": "Nifty Financial Services Ex-Bank",
+    "source_url": "https://nsearchives.nseindia.com/content/indices/ind_niftyfinancialservicesexbank_list.csv",
+    "downloaded_on": "2026-12-27",
+    "row_count": 30,
+    "sha256": "e73f93c32c412f38d28375d41bb95029e530c69b6b5d692820efc9bbd7b177a6"
+  },
+  {
+    "index": "Nifty MidSmall Healthcare",
+    "source_url": "https://nsearchives.nseindia.com/content/indices/ind_niftymidsmallhealthcare_list.csv",
+    "downloaded_on": "2026-12-27",
+    "row_count": 30,
+    "sha256": "d92299681bcde4058c513d6b594cb05ac4134b8ae96288af035838acd5bc429f"
+  },
+  {
+    "index": "Nifty MidSmall Financial Services",
+    "source_url": "https://nsearchives.nseindia.com/content/indices/ind_niftymidsmallfinancailservice_list.csv",
+    "downloaded_on": "2026-12-27",
+    "row_count": 30,
+    "sha256": "1bfdf26d5617c65f019c11db57017478c9c2b0d606b2db19fe52f6df7d300851"
+  },
+  {
+    "index": "Nifty MidSmall IT & Telecom",
+    "source_url": "https://nsearchives.nseindia.com/content/indices/ind_niftymidsmallitAndtelecom_list.csv",
+    "downloaded_on": "2026-12-27",
+    "row_count": 20,
+    "sha256": "99c769707579421008959ffe4d7c287fb19b72e2871430347439c302409c8fd0"
+  },
+  {
+    "index": "Nifty500 Healthcare",
+    "source_url": "https://nsearchives.nseindia.com/content/indices/ind_nifty500Healthcare_list.csv",
+    "downloaded_on": "2026-12-27",
+    "row_count": 44,
+    "sha256": "a30d399de0a1a125362bdeea412507ae5b05766a67e2738eb3d4a198338e24e4"
+  },
+  {
+    "index": "Nifty Cement",
+    "source_url": "https://nsearchives.nseindia.com/content/indices/ind_niftyCement_list.csv",
+    "downloaded_on": "2026-12-27",
+    "row_count": 12,
+    "sha256": "316acb534d400d00439fb04663dafdf4f0937c6fbc1e9dd7fdb95a60506ca981"
+  },
+  {
+    "index": "Nifty REITs & Realty",
+    "source_url": "https://nsearchives.nseindia.com/content/indices/ind_niftyREITsRealty_list.csv",
+    "downloaded_on": "2026-12-27",
+    "row_count": 15,
+    "sha256": "0c96569fac7798f39d24f6aa82f7e9a23a921b5842b5f1936bc1e28dc693aebd"
   }
 ]

@@ -29,8 +29,8 @@ describe('the budget table', () => {
     const rows = await budgetTable(db, LIMITS);
     // A day: 3 to connect, 1 for the dates, 1 for all indices, 1 per 50 stocks, 25 routine checks.
     expect(rows.map((row) => [row.universe, row.stocks, row.normalDay])).toEqual([['Nifty 50', 50, 31], ['Nifty 100', 100, 32], ['Nifty 200', 200, 34], ['Nifty 500', 500, 40]]);
-    // After a missed day: 1 more for the indices of that day and 1 for every stock.
-    expect(rows.map((row) => row.afterMissedDay)).toEqual([82, 133, 235, 541]);
+    // After a missed day: 1 more for the indices of that day, and 1 per stock in place of the quotes.
+    expect(rows.map((row) => row.afterMissedDay)).toEqual([81, 131, 231, 531]);
     // 13 months are 5 calls a stock and 2 an index, 5 years are 20 and 5. Each stock needs 1 more for its corporate actions.
     expect(rows.at(-1)).toMatchObject({ firstLoad: 5 + indices * 2 + 500 * 6, fiveYears: 5 + indices * 5 + 500 * 21 });
   });

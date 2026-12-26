@@ -43,7 +43,7 @@ it("sorts a side market's row out and reports it", async () => {
   const data = [{ ...row, date: '2025-10-16', series: 'EQ', volume: 5_000_000 }, { ...row, date: '2025-10-15', series: 'T0', volume: 2 }, { ...row, date: '2025-10-14', series: 'EQ', volume: 6_000_000 }];
   const chunk = await provider({ get_stock_history: () => ({ data, next_end_date: '2025-07-16' }) }).stockHistory('VEDL', '2025-10-16');
   expect(chunk.bars.map((bar) => bar.date)).toEqual(['2025-10-14', '2025-10-16']);
-  expect(chunk.problems).toEqual([{ date: '2025-10-15', detail: "NSE sent the row of a side market (series T0, 2 shares) in place of the day's price" }]);
+  expect(chunk.problems).toEqual([{ date: '2025-10-15', detail: "NSE sent a row of series T0 (2 shares) in place of the day's price" }]);
 });
 
 it('refuses a reply that does not lead back in time', async () => {

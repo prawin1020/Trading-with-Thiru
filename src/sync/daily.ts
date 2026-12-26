@@ -1,7 +1,7 @@
 import { latestDay, tradingDays } from '../db/calendar.ts';
 import type { Db } from '../db/client.ts';
 import { addDays, type IsoDate } from '../market/dates.ts';
-import { NoDataError, SourceUnavailableError, type IndexBar, type PriceProvider } from '../providers/price-provider.ts';
+import { NoDataError, SourceUnavailableError, type IndexBar, type PriceProvider, type RawBar } from '../providers/price-provider.ts';
 import { MAX_FAILURES_IN_A_ROW, syncConfig } from './config.ts';
 import { derive } from './derive.ts';
 import { loadActions, loadHistory } from './load.ts';
@@ -68,8 +68,11 @@ async function update(db: Db, provider: PriceProvider, symbols: string[], now: n
   await forEachStock(db, await stocksBehind(db, symbols, day), day, async (symbol) => {
     const { coveredFrom } = await db.syncState.findUniqueOrThrow({ where: { kind_name: { kind: 'stock', name: symbol } } });
     await loadHistory(db, provider, 'stock', symbol, { from: coveredFrom!, to: day });
+    if ((await stocksWithUncheckedGaps(db, symbol)).length > 0) {
+      await loadActions(db, provider, symbol, day);
+      result.actionsChecked++;
+    }
   });
-  await renewActions(await stocksWithUncheckedGaps(db));
   if (result.newDays.length > 0) await renewActions(await longestUnchecked(db, symbols, day));
 }
 
@@ -113,18 +116,20 @@ async function addIndexDays(db: Db, provider: PriceProvider, since: IsoDate): Pr
   return days.map(({ date }) => date);
 }
 
-/** Below this share of its usual volume, a day is more likely a side market's row than the stock's own. */
-const PLAUSIBLE_VOLUME = 0.01;
-
-/** Adds the newest day for all stocks, up to 50 with each call. */
+/** Adds the newest day for all stocks, up to 50 with each call. Those that lack earlier days need their history anyway. */
 async function addLatestBars(db: Db, provider: PriceProvider, symbols: string[], day: IsoDate): Promise<void> {
   const states = await stockStates(db);
-  const lacking = symbols.filter((symbol) => (states.get(symbol)?.coveredTo ?? day) < day);
-  const usualVolume = await averageVolumes(db);
+  const [lastDay = day] = await tradingDays(db, { before: day, limit: 1 });
+  const lacking = symbols.filter((symbol) => {
+    const coveredTo = states.get(symbol)?.coveredTo;
+    return coveredTo && coveredTo < day && coveredTo >= lastDay;
+  });
+  const known = await recentTrading(db);
 
   for (let i = 0; i < lacking.length; i += provider.limits.quotesPerCall) {
     const batch = lacking.slice(i, i + provider.limits.quotesPerCall);
     const bars = await provider.latestBars(batch);
+    const doubtful = fromSideMarkets(bars, known);
     for (const symbol of batch) {
       const bar = bars.get(symbol);
       if (!bar) {
@@ -132,8 +137,7 @@ async function addLatestBars(db: Db, provider: PriceProvider, symbols: string[],
         await db.$transaction(recordIssues(db, [{ kind: 'not found', subject: symbol, date: day, detail: 'No longer known under this symbol: renamed or delisted' }]));
         continue;
       }
-      // Stored bars can never be corrected, so a doubtful one is left to the history call, which names the market it comes from.
-      if (bar.volume < (usualVolume.get(symbol) ?? 0) * PLAUSIBLE_VOLUME) continue;
+      if (doubtful.has(symbol)) continue; // The history call, which comes next, says which market a price is from.
       if (bar.date > day) continue; // Published this very minute. The next run takes it.
       // The reply also says that there was no trading between the bar and today.
       const [dayBefore] = await tradingDays(db, { before: bar.date, limit: 1 });
@@ -142,20 +146,49 @@ async function addLatestBars(db: Db, provider: PriceProvider, symbols: string[],
   }
 }
 
-async function averageVolumes(db: Db): Promise<Map<string, number>> {
-  const rows = await db.$queryRaw<{ symbol: string; average: number }[]>`
-    SELECT symbol, avg(volume) AS average
-    FROM (SELECT symbol, volume, row_number() OVER (PARTITION BY symbol ORDER BY date DESC) AS n FROM daily_bars)
+interface RecentTrading {
+  date: IsoDate;
+  close: number;
+  averageVolume: number;
+}
+
+async function recentTrading(db: Db): Promise<Map<string, RecentTrading>> {
+  const rows = await db.$queryRaw<(RecentTrading & { symbol: string })[]>`
+    SELECT symbol, max(date) AS date, max(CASE WHEN n = 1 THEN close END) AS close, avg(volume) AS averageVolume
+    FROM (SELECT symbol, date, close, volume, row_number() OVER (PARTITION BY symbol ORDER BY date DESC) AS n FROM daily_bars)
     WHERE n <= 20 GROUP BY symbol`;
-  return new Map(rows.map((row) => [row.symbol, row.average]));
+  return new Map(rows.map((row) => [row.symbol, row]));
+}
+
+/** Below this share of a stock's usual volume, a quote is more likely from same-day settlement than from normal trading. */
+const PLAUSIBLE_VOLUME = 0.01;
+/** So many stocks can show whether a disputed previous close is their own trouble or the whole market's. */
+const ENOUGH_TO_COMPARE = 10;
+
+/**
+ * Now and then NSE sends a side market's price in place of the stock's own, and
+ * a quote does not say so. Stored bars can never be corrected, so it has to be
+ * noticed here: hardly any volume, or a previous close other than ours. For a
+ * block deal, that is the price of the last block deal, however long ago.
+ */
+function fromSideMarkets(bars: Map<string, RawBar>, known: Map<string, RecentTrading>): Set<string> {
+  const quotes = [...bars].flatMap(([symbol, bar]) => {
+    const last = known.get(symbol);
+    return last && bar.date > last.date ? [{ symbol, bar, last }] : [];
+  });
+  const thin = quotes.filter(({ bar, last }) => bar.volume < last.averageVolume * PLAUSIBLE_VOLUME);
+  const disputed = quotes.filter(({ bar, last }) => bar.prevClose !== null && bar.prevClose !== last.close);
+  // After a session that NSE left out, nearly every stock names another previous close.
+  const sessionMissing = quotes.length >= ENOUGH_TO_COMPARE && disputed.length > quotes.length / 2;
+  return new Set([...thin, ...(sessionMissing ? [] : disputed)].map(({ symbol }) => symbol));
 }
 
 /** Those that opened far from their last close since their corporate actions were fetched. It may have been a split. */
-async function stocksWithUncheckedGaps(db: Db): Promise<string[]> {
+async function stocksWithUncheckedGaps(db: Db, only: string | null = null): Promise<string[]> {
   const rows = await db.$queryRaw<{ symbol: string }[]>`
     SELECT DISTINCT b.symbol FROM daily_bars b
     JOIN sync_state s ON s.kind = 'stock' AND s.name = b.symbol AND s.error IS NULL
-    WHERE b.date > s.actions_to AND b.prev_close > 0
+    WHERE (${only} IS NULL OR b.symbol = ${only}) AND b.date > s.actions_to AND b.prev_close > 0
       AND abs((CASE WHEN b.open > 0 THEN b.open ELSE b.close END) / b.prev_close - 1) * 100 >= ${syncConfig.suspiciousGapPct}
     ORDER BY b.symbol`;
   return rows.map((row) => row.symbol);

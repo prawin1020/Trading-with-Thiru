@@ -31,9 +31,16 @@ export async function budgetTable(db: Db, limits: PriceProvider['limits']): Prom
   let stocks = 0;
   return (await stockGroups(db)).map(({ name, symbols }) => {
     stocks += symbols.length;
-    const newestDay = 2 + Math.ceil(stocks / limits.quotesPerCall); // Which days there are, all indices, and the quotes.
-    const normalDay = SESSION_CALLS + newestDay + Math.min(syncConfig.actionRefreshesPerDay, stocks);
-    return { universe: name, stocks, normalDay, afterMissedDay: normalDay + 1 + stocks, firstLoad: load(stocks, syncConfig.backfillMonths), fiveYears: load(stocks, 60) };
+    // Which days there are, all indices for the newest, and the corporate actions that are due for a check.
+    const everyDay = SESSION_CALLS + 2 + Math.min(syncConfig.actionRefreshesPerDay, stocks);
+    return {
+      universe: name,
+      stocks,
+      normalDay: everyDay + Math.ceil(stocks / limits.quotesPerCall),
+      afterMissedDay: everyDay + 1 + stocks, // The indices of the day before, and each stock's history in place of the quotes.
+      firstLoad: load(stocks, syncConfig.backfillMonths),
+      fiveYears: load(stocks, 60),
+    };
   });
 }
 

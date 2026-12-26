@@ -112,8 +112,12 @@ const corporateActionsSchema = z.object({
   warning: z.string().optional(),
 });
 
-/** Same-day settlement and block deals: the same share, but only a sliver of its trading. */
-const SIDE_MARKETS = new Set(['T0', 'BL']);
+/**
+ * The series a share trades in under its own price: normal, trade-for-trade and
+ * non-compliant, the same three on the SME platform, REIT and InvIT. Others,
+ * such as T0 (same-day settlement) and BL (block deals), are side markets.
+ */
+const OWN_SERIES = new Set(['EQ', 'BE', 'BZ', 'SM', 'ST', 'SZ', 'RR', 'IV']);
 
 const historyRowSchema = z.object({
   date: isoDate,
@@ -132,8 +136,8 @@ const historySchema = z
   .object({ data: z.array(historyRowSchema), next_end_date: isoDate })
   // On rare days NSE sends a side market's row in place of the share's own: Vedanta, 15 October 2025, 2 shares traded.
   .transform(({ data, next_end_date }) => ({
-    rows: data.filter((row) => !SIDE_MARKETS.has(row.series)),
-    sideMarketRows: data.filter((row) => SIDE_MARKETS.has(row.series)),
+    rows: data.filter((row) => OWN_SERIES.has(row.series)),
+    sideMarketRows: data.filter((row) => !OWN_SERIES.has(row.series)),
     nextEndDate: next_end_date,
   }));
 export type HistoryChunk = z.infer<typeof historySchema>;
