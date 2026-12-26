@@ -200,7 +200,7 @@ describe('the lock', () => {
 
   it('is not held up by a process that was killed', async () => {
     const file = path();
-    const child = spawn('sleep', ['60']);
+    const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60_000)']);
     writeFileSync(file, String(child.pid));
     expect(() => acquireLock(file)).toThrow('Another sync');
     child.kill('SIGKILL');
