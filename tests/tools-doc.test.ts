@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { abridge, renderServer, typeLabel, type Discovery } from '../src/mcp/tools-doc.ts';
+import { abridge, isReadOnly, renderServer, typeLabel, type Discovery } from '../src/mcp/tools-doc.ts';
 
 const discovery: Discovery = {
   server: 'cm-market',
@@ -9,6 +9,7 @@ const discovery: Discovery = {
   tools: [
     {
       name: 'fake_quote',
+      annotations: { readOnlyHint: true },
       description: 'First line.\n\nSecond | line.',
       inputSchema: {
         type: 'object',
@@ -19,13 +20,15 @@ const discovery: Discovery = {
         required: ['symbol'],
       },
     },
-    { name: 'fake_ping', inputSchema: { type: 'object' } },
+    { name: 'fake_ping', annotations: { readOnlyHint: true }, inputSchema: { type: 'object' } },
+    { name: 'fake_admin', annotations: { readOnlyHint: false }, inputSchema: { type: 'object' } },
+    { name: 'fake_unlabelled', inputSchema: { type: 'object' } },
   ],
 };
 
 describe('renderServer', () => {
   const doc = renderServer(discovery, [
-    { server: 'cm-market', tool: 'fake_quote', args: { symbol: 'X' }, capturedAt: 'T1', outcome: { ok: true, data: { rows: [1, 2, 3] } } },
+    { server: 'cm-market', tool: 'fake_quote', args: { symbol: 'X' }, capturedAt: 'T1', outcome: { ok: true, data: { rows: [1, 2, '... 1 more'] } } },
     { server: 'cm-market', tool: 'fake_ping', args: {}, capturedAt: 'T2', outcome: { ok: false, error: 'down' } },
     { server: 'nse-bhavcopy', tool: 'fake_quote', args: { symbol: 'OTHER' }, capturedAt: 'T3', outcome: { ok: true, data: {} } },
   ]);
@@ -45,6 +48,11 @@ describe('renderServer', () => {
   it('says so when a tool has no sample', () => {
     expect(renderServer(discovery, [])).toContain('*No sample captured.*');
   });
+});
+
+it('treats a tool as unsafe unless the server marks it read-only', () => {
+  expect(discovery.tools.filter(isReadOnly).map((t) => t.name)).toEqual(['fake_quote', 'fake_ping']);
+  expect(renderServer(discovery, []).match(/Never called by this app/g)).toHaveLength(2);
 });
 
 describe('typeLabel', () => {

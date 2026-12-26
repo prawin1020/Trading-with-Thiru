@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { McpConnection, payloadOf, ToolError } from '../src/mcp/connection.ts';
-import { createPoliteFetch, RateLimiter } from '../src/mcp/polite-fetch.ts';
+import { AccessDeniedError, createPoliteFetch, RateLimiter } from '../src/mcp/polite-fetch.ts';
 import { startMockServer, type MockServer } from './mock-mcp-server.ts';
 
 const cleanups: Array<() => Promise<void>> = [];
@@ -58,12 +58,28 @@ it('rides out throttling', async () => {
   expect(await connection.callTool('fake_alpha')).toEqual({ attempts: 3 });
 });
 
+it('makes no further requests once access is refused', async () => {
+  const [connection, server] = await connectTo();
+  server.onCall = () => ({ httpStatus: 403 });
+  await expect(connection.callTool('fake_alpha')).rejects.toThrow(AccessDeniedError);
+  const requests = server.received.length;
+  await expect(connection.callTool('fake_beta')).rejects.toThrow(AccessDeniedError);
+  await expect(connection.listTools()).rejects.toThrow(AccessDeniedError);
+  expect(server.received).toHaveLength(requests);
+});
+
 it('raises tool failures instead of returning them as data', async () => {
   const [connection, server] = await connectTo();
   server.onCall = () => ({ result: { isError: true, content: [{ type: 'text', text: 'Unknown symbol' }] } });
   const failure = connection.callTool('fake_alpha', { symbol: 'NOPE' });
   await expect(failure).rejects.toThrow(ToolError);
   await expect(failure).rejects.toThrow('fake_alpha: Unknown symbol');
+});
+
+it('raises an error that NSE reports inside a successful reply', async () => {
+  const [connection, server] = await connectTo();
+  server.onCall = () => ({ result: { content: [{ type: 'text', text: '{"error":"Symbol not found: NOPE","hint":"..."}' }] } });
+  await expect(connection.callTool('fake_alpha')).rejects.toThrow('fake_alpha: Symbol not found: NOPE');
 });
 
 it('recovers after the first connection attempt fails', async () => {

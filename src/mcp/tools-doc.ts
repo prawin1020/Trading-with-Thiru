@@ -14,6 +14,7 @@ export interface Sample {
   tool: string;
   args: Record<string, unknown>;
   capturedAt: string;
+  /** Successful data is stored abridged. */
   outcome: { ok: true; data: unknown } | { ok: false; error: string };
 }
 
@@ -34,6 +35,9 @@ interface JsonSchema {
   $ref?: string;
   $defs?: Record<string, JsonSchema>;
 }
+
+/** A tool that does not say it is read-only is treated as if it is not. */
+export const isReadOnly = (tool: Tool): boolean => tool.annotations?.readOnlyHint === true;
 
 /** Renders the reference section for one server. Pure, so the doc can only contain what was discovered. */
 export function renderServer(discovery: Discovery, samples: Sample[]): string {
@@ -65,6 +69,9 @@ export function renderServer(discovery: Discovery, samples: Sample[]): string {
 function renderTool(server: ServerId, tool: Tool, samples: Sample[]): string[] {
   const schema = tool.inputSchema as JsonSchema;
   const lines = [`<a id="${anchor(server, tool.name)}"></a>`, '', `### \`${tool.name}\``, ''];
+  if (!isReadOnly(tool)) {
+    lines.push('**Never called by this app:** the server does not mark this tool as read-only.', '');
+  }
   if (tool.description) lines.push(quote(tool.description), '');
 
   const params = Object.entries(schema.properties ?? {});
@@ -80,10 +87,10 @@ function renderTool(server: ServerId, tool: Tool, samples: Sample[]): string[] {
     lines.push('No parameters.', '');
   }
 
-  if (samples.length === 0) lines.push('*No sample captured.*', '');
+  if (samples.length === 0 && isReadOnly(tool)) lines.push('*No sample captured.*', '');
   for (const sample of samples) {
     lines.push(`**Sample:** \`${JSON.stringify(sample.args)}\`, captured ${sample.capturedAt}`, '');
-    if (sample.outcome.ok) lines.push('```json', JSON.stringify(abridge(sample.outcome.data), null, 2), '```', '');
+    if (sample.outcome.ok) lines.push('```json', JSON.stringify(sample.outcome.data, null, 2), '```', '');
     else lines.push(`Returned an error: \`${sample.outcome.error.replaceAll('`', "'")}\``, '');
   }
   return lines;

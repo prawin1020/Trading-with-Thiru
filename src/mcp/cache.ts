@@ -57,12 +57,13 @@ function sortKeys(value: unknown): unknown {
 }
 
 const LIVE_TTL_MS = 60_000;
-const DAY_MS = 86_400_000;
-const IST_OFFSET_MS = 5.5 * 3_600_000; // IST has no daylight saving.
-const EOD_REFRESH_MS = 18 * 3_600_000; // 18:00 IST
+const HOUR_MS = 60 * 60_000;
+const DAY_MS = 24 * HOUR_MS;
+const IST_OFFSET_MS = 5.5 * HOUR_MS; // IST has no daylight saving.
+const EOD_REFRESH_HOUR = 18;
 
 export function expiryFor(freshness: Freshness, now: number): number {
-  return freshness === 'DELAYED' ? now + LIVE_TTL_MS : nextEodRefresh(now);
+  return freshness === 'EOD' ? nextEodRefresh(now) : now + LIVE_TTL_MS;
 }
 
 /**
@@ -75,7 +76,7 @@ export function expiryFor(freshness: Freshness, now: number): number {
  */
 export function nextEodRefresh(now: number): number {
   const ist = now + IST_OFFSET_MS; // Shifted so UTC arithmetic reads as IST.
-  let refresh = Math.floor(ist / DAY_MS) * DAY_MS + EOD_REFRESH_MS;
+  let refresh = Math.floor(ist / DAY_MS) * DAY_MS + EOD_REFRESH_HOUR * HOUR_MS;
   while (refresh <= ist || isWeekend(refresh)) refresh += DAY_MS;
   return refresh - IST_OFFSET_MS;
 }

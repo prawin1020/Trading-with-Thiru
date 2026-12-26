@@ -32,6 +32,11 @@ export class RateLimiter {
   }
 }
 
+/** NSE's firewall refused the request. Calling again soon would only prolong the block. */
+export class AccessDeniedError extends Error {
+  override readonly name = 'AccessDeniedError';
+}
+
 export interface PoliteFetchOptions {
   limiter: RateLimiter;
   clock?: Clock;
@@ -41,6 +46,8 @@ export interface PoliteFetchOptions {
   attemptTimeoutMs?: number;
   baseDelayMs?: number;
   maxDelayMs?: number;
+  /** How long to make no calls at all after a 403. */
+  cooldownMs?: number;
   random?: () => number;
 }
 
@@ -60,8 +67,8 @@ const TRANSIENT_CODES = new Set([
 
 /**
  * A fetch that rate-limits every attempt and retries transient failures with
- * exponential backoff and jitter. Safe to retry blindly because every NSE tool
- * is a read.
+ * exponential backoff and jitter. Retrying is safe because only tools marked
+ * read-only by the server can be called (see ToolName).
  */
 export function createPoliteFetch(options: PoliteFetchOptions): typeof fetch {
   const {
@@ -72,15 +79,27 @@ export function createPoliteFetch(options: PoliteFetchOptions): typeof fetch {
     attemptTimeoutMs = 30_000,
     baseDelayMs = 1_000,
     maxDelayMs = 60_000,
+    cooldownMs = 15 * 60_000,
     random = Math.random,
   } = options;
 
   const backoff = (attempt: number) =>
     Math.min(maxDelayMs, baseDelayMs * 2 ** (attempt - 1)) * (0.5 + random() / 2);
 
+  let deniedUntil = 0;
+  const stopIfDenied = () => {
+    if (clock.now() >= deniedUntil) return;
+    const minutes = Math.ceil((deniedUntil - clock.now()) / 60_000);
+    throw new AccessDeniedError(
+      `NSE refused access (HTTP 403), usually a temporary block after too many calls. Not calling it again for ${minutes} minutes.`,
+    );
+  };
+
   return async (input, init) => {
     for (let attempt = 1; ; attempt++) {
+      stopIfDenied();
       await limiter.acquire();
+      stopIfDenied(); // Another caller may have been refused while this one was queued.
       const isLast = attempt >= maxAttempts;
 
       // Cleared once headers arrive, so a long streamed body is not cut off.
@@ -102,6 +121,11 @@ export function createPoliteFetch(options: PoliteFetchOptions): typeof fetch {
         clearTimeout(timer);
       }
 
+      if (response.status === 403) {
+        await response.body?.cancel();
+        deniedUntil = clock.now() + cooldownMs;
+        stopIfDenied();
+      }
       if (isLast || !RETRYABLE_STATUS.has(response.status)) return response;
       await response.body?.cancel();
       const asked = parseRetryAfter(response.headers.get('retry-after'), clock.now());

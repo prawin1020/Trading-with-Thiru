@@ -9,11 +9,13 @@
   },
   "scripts": {
     "discover": "tsx src/cli/discover.ts",
+    "nse": "tsx src/cli/nse.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@modelcontextprotocol/client": "^2.6.0"
+    "@modelcontextprotocol/client": "^2.6.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

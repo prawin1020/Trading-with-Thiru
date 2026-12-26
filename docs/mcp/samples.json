@@ -1,0 +1,2915 @@
+[
+  {
+    "server": "nse-bhavcopy",
+    "tool": "get_top_by_volume",
+    "args": {
+      "date": "2026-12-24",
+      "n": 5,
+      "sortBy": "value"
+    },
+    "capturedAt": "2026-12-26T19:01:34.820Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "date": "2026-12-24",
+        "requested_date": "2026-12-24",
+        "sort_by": "traded_value",
+        "count": 5,
+        "stocks": [
+          {
+            "traded_value": 37522948933.15,
+            "close": 503.8,
+            "series": "EQ",
+            "pct_change": 18.54,
+            "volume": 73231917,
+            "symbol": "CARLINDIA"
+          },
+          {
+            "traded_value": 22167263307.2,
+            "close": 662.4,
+            "series": "EQ",
+            "pct_change": 14.89,
+            "volume": 33410196,
+            "symbol": "JUBLINGREA"
+          },
+          "... 3 more"
+        ]
+      }
+    }
+  },
+  {
+    "server": "nse-bhavcopy",
+    "tool": "get_top_movers",
+    "args": {
+      "date": "2026-12-24",
+      "n": 5,
+      "direction": "loss"
+    },
+    "capturedAt": "2026-12-26T19:01:35.865Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "date": "2026-12-24",
+        "requested_date": "2026-12-24",
+        "direction": "losers",
+        "count": 5,
+        "stocks": [
+          {
+            "low": 381.4,
+            "pct_change": -66.93,
+            "high": 404.5,
+            "symbol": "SBCL",
+            "close": 385.4,
+            "volume": 493262,
+            "prev_close": 1165.4
+          },
+          {
+            "low": 3414,
+            "pct_change": -30.85,
+            "high": 3414,
+            "symbol": "DMART",
+            "close": 3414,
+            "volume": 91382,
+            "prev_close": 4937
+          },
+          "... 3 more"
+        ]
+      }
+    }
+  },
+  {
+    "server": "nse-bhavcopy",
+    "tool": "nse_lookup_symbol",
+    "args": {
+      "query": "HDFC"
+    },
+    "capturedAt": "2026-12-26T19:01:36.795Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "query": "HDFC",
+        "count": 27,
+        "symbols": [
+          "HDFC",
+          "HDFCAMC",
+          "... 25 more"
+        ]
+      }
+    }
+  },
+  {
+    "server": "nse-bhavcopy",
+    "tool": "get_market_mood",
+    "args": {
+      "date": "today"
+    },
+    "capturedAt": "2026-12-26T19:01:37.813Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "date": "2026-12-24",
+        "requested_date": "2026-12-27",
+        "benchmarks": {
+          "Nifty 50": {
+            "close": 25280.4,
+            "change_pct": -0.96
+          },
+          "Nifty Next 50": {
+            "close": 71616.1,
+            "change_pct": -0.88
+          },
+          "Nifty 500": {
+            "close": 23664.05,
+            "change_pct": -0.9
+          },
+          "NIFTY Midcap 100": {
+            "close": 60868.7,
+            "change_pct": -0.94
+          },
+          "NIFTY Smallcap 100": {
+            "close": 19742.8,
+            "change_pct": -0.45
+          }
+        },
+        "index_breadth": {
+          "up": 5,
+          "down": 141,
+          "unchanged": 0,
+          "up_pct": 3.4,
+          "reading": "broad decline",
+          "equity_indices": 146
+        },
+        "stock_breadth": {
+          "up": 1108,
+          "down": 1856,
+          "unchanged": 49,
+          "up_pct": 36.8,
+          "reading": "broad decline",
+          "stocks": 3013
+        },
+        "india_vix": {
+          "level": 12.66,
+          "change_1d_pct": -3.19,
+          "vs_1w_ago": {
+            "change_pct": -10.59,
+            "base_level": 14.16,
+            "base_date": "2026-12-17",
+            "direction": "falling"
+          },
+          "vs_1m_ago": {
+            "change_pct": -28.47,
+            "base_level": 17.7,
+            "base_date": "2026-11-23",
+            "direction": "falling"
+          },
+          "range": {
+            "min": 9.15,
+            "max": 27.89,
+            "mean": 14.9,
+            "percentile": 28.9,
+            "window_from": "2025-12-24",
+            "window_to": "2026-12-24",
+            "trading_days": 246
+          }
+        },
+        "method": "index_breadth counts NSE equity indices by sign of NSE's published daily change. stock_breadth counts mainboard stocks (series EQ, BE, BZ) by close vs previous close. breadth reading: 'broad advance' when 60% or more rose, 'broad decline' when 40% or fewer rose, otherwise 'mixed'. india_vix changes compare the closing level with the last trading day on or before 1 week / 1 month earlier; percentile is the share of days in the window shown on which VIX closed lower. These are descriptive statistics, not a forecast."
+      }
+    }
+  },
+  {
+    "server": "nse-bhavcopy",
+    "tool": "get_index_valuation",
+    "args": {
+      "indexName": "Nifty 50",
+      "months": 24,
+      "date": "today"
+    },
+    "capturedAt": "2026-12-26T19:01:38.821Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "index": "Nifty 50",
+        "date": "2026-12-24",
+        "requested_date": "2026-12-27",
+        "close": 25280.4,
+        "pe": {
+          "current": 20.59,
+          "min": 18.99,
+          "min_date": "2026-10-28",
+          "max": 23.04,
+          "max_date": "2025-06-27",
+          "median": 21.32,
+          "mean": 21.33,
+          "percentile": 26,
+          "observations": 492
+        },
+        "pb": {
+          "current": 3.1,
+          "min": 2.73,
+          "min_date": "2026-10-08",
+          "max": 3.73,
+          "max_date": "2025-06-27",
+          "median": 3.36,
+          "mean": 3.32,
+          "percentile": 17.7,
+          "observations": 492
+        },
+        "div_yield_pct": {
+          "current": 1.35,
+          "min": 1.09,
+          "min_date": "2025-05-26",
+          "max": 1.53,
+          "max_date": "2026-10-12",
+          "median": 1.3,
+          "mean": 1.3,
+          "percentile": 71.1,
+          "observations": 492
+        },
+        "window_from": "2024-12-27",
+        "window_to": "2026-12-24",
+        "trading_days": 492,
+        "method": "Ratios are as published by NSE in the daily indices file. percentile = share of trading days in the window on which the ratio was lower than the current value. The window is limited to the dates shown; it is not a long-term valuation history."
+      }
+    }
+  },
+  {
+    "server": "nse-bhavcopy",
+    "tool": "get_market_breadth",
+    "args": {
+      "date": "2026-12-24"
+    },
+    "capturedAt": "2026-12-26T19:01:39.825Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "date": "2026-12-24",
+        "total_stocks": 3747,
+        "advances": 1418,
+        "declines": 2209,
+        "unchanged": 120,
+        "ad_ratio": 0.64,
+        "total_volume": 5341876683
+      }
+    }
+  },
+  {
+    "server": "nse-bhavcopy",
+    "tool": "get_corporate_actions",
+    "args": {
+      "symbol": "RELIANCE",
+      "fromDate": "2021-12-27",
+      "toDate": "2026-12-24"
+    },
+    "capturedAt": "2026-12-26T19:01:40.797Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "symbol": "RELIANCE",
+        "from": "2021-12-27",
+        "to": "2026-12-24",
+        "count": 7,
+        "actions": [
+          {
+            "exDate": "2022-08-18",
+            "actionType": "DIVIDEND",
+            "purpose": "Dividend - Rs 8 Per Share",
+            "adjustmentFactor": 1
+          },
+          {
+            "exDate": "2023-07-20",
+            "actionType": "OTHER",
+            "purpose": "Demerger",
+            "adjustmentFactor": 1
+          },
+          "... 5 more"
+        ]
+      }
+    }
+  },
+  {
+    "server": "nse-bhavcopy",
+    "tool": "get_index_movers",
+    "args": {
+      "date": "today",
+      "period": "3M",
+      "n": 5,
+      "scope": "equity"
+    },
+    "capturedAt": "2026-12-26T19:01:41.795Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "date": "2026-12-24",
+        "requested_date": "2026-12-27",
+        "period": "3M",
+        "base_date": "2026-09-24",
+        "basis": "close-to-close price change from base_date to date",
+        "scope": "equity indices",
+        "indices_ranked": 143,
+        "indices_excluded": 3,
+        "gainers": [
+          {
+            "index": "Nifty Private Bank",
+            "close": 31260.45,
+            "return_pct": 16.8,
+            "base_close": 26763.95
+          },
+          {
+            "index": "Nifty Pharma",
+            "close": 31476.7,
+            "return_pct": 16.46,
+            "base_close": 27028.7
+          },
+          "... 3 more"
+        ],
+        "losers": [
+          {
+            "index": "Nifty Small Finance Banks & Microfinance Institutions",
+            "close": 1070.13,
+            "return_pct": -20.08,
+            "base_close": 1339.04
+          },
+          {
+            "index": "Nifty Metal",
+            "close": 11410.95,
+            "return_pct": -12.51,
+            "base_close": 13041.95
+          },
+          "... 3 more"
+        ]
+      }
+    }
+  },
+  {
+    "server": "nse-bhavcopy",
+    "tool": "compare_indices",
+    "args": {
+      "indexNames": [
+        "Nifty 50",
+        "Nifty Midcap 100",
+        "NIFTY Smallcap 100"
+      ],
+      "months": 6,
+      "date": "today"
+    },
+    "capturedAt": "2026-12-26T19:01:42.807Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "date": "2026-12-24",
+        "requested_date": "2026-12-27",
+        "base_date": "2026-06-24",
+        "months": 6,
+        "indices": [
+          {
+            "index": "Nifty 50",
+            "base_close": 24021.65,
+            "close": 25280.4,
+            "return_pct": 5.24,
+            "volatility_annualised_pct": 13,
+            "max_drawdown_pct": 10.26,
+            "daily_observations": 125,
+            "pe": 20.59,
+            "pb": 3.1,
+            "div_yield_pct": 1.35
+          },
+          {
+            "index": "NIFTY Smallcap 100",
+            "base_close": 18879.3,
+            "close": 19742.8,
+            "return_pct": 4.57,
+            "volatility_annualised_pct": 15.41,
+            "max_drawdown_pct": 11.89,
+            "daily_observations": 125,
+            "pe": 35.19,
+            "pb": 3.85,
+            "div_yield_pct": 0.61
+          },
+          "... 1 more"
+        ],
+        "best_performer": "Nifty 50",
+        "worst_performer": "NIFTY Midcap 100",
+        "method": "return_pct: close-to-close price change from base_date to date, same two dates for every index, dividends excluded. volatility_annualised_pct: sample standard deviation of NSE daily changes in the window x sqrt(252). max_drawdown_pct: largest peak-to-trough fall in closing value within the window. pe / pb / div_yield_pct: as published by NSE on date."
+      }
+    }
+  },
+  {
+    "server": "nse-bhavcopy",
+    "tool": "get_ltp_by_date",
+    "args": {
+      "symbol": "RELIANCE",
+      "date": "2026-12-24"
+    },
+    "capturedAt": "2026-12-26T19:01:43.825Z",
+    "outcome": {
+      "ok": true,
+      "data": 1228.8
+    }
+  },
+  {
+    "server": "nse-bhavcopy",
+    "tool": "get_bulk_quote",
+    "args": {
+      "symbols": [
+        "RELIANCE",
+        "TCS",
+        "INFY"
+      ]
+    },
+    "capturedAt": "2026-12-26T19:01:44.806Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "quotes": [
+          {
+            "symbol": "RELIANCE",
+            "close": 1228.8,
+            "open": 1235,
+            "high": 1235.6,
+            "low": 1223,
+            "prev_close": 1235,
+            "pct_change": -0.5,
+            "volume": 8846107,
+            "date": "2026-12-24"
+          },
+          {
+            "symbol": "TCS",
+            "close": 2474.9,
+            "open": 2506,
+            "high": 2509.6,
+            "low": 2456.9,
+            "prev_close": 2500,
+            "pct_change": -1,
+            "volume": 2006973,
+            "date": "2026-12-24"
+          },
+          "... 1 more"
+        ],
+        "count": 3
+      }
+    }
+  },
+  {
+    "server": "nse-bhavcopy",
+    "tool": "get_volume_analysis",
+    "args": {
+      "symbol": "RELIANCE",
+      "days": 30
+    },
+    "capturedAt": "2026-12-26T19:01:45.818Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "symbol": "RELIANCE",
+        "days_analysed": 30,
+        "avg_volume": 15238201,
+        "max_volume": 25838580,
+        "min_volume": 6463204,
+        "last_volume": 8846107,
+        "last_vs_avg_pct": -41.95,
+        "volume_spike_days": 0,
+        "recent_5_days": [
+          {
+            "date": "2026-12-18",
+            "volume": 14151721,
+            "vs_avg_pct": -7.13,
+            "close": 1246,
+            "pct_change": 0.16
+          },
+          {
+            "date": "2026-12-21",
+            "volume": 11049162,
+            "vs_avg_pct": -27.49,
+            "close": 1235.5,
+            "pct_change": -0.84
+          },
+          "... 3 more"
+        ]
+      }
+    }
+  },
+  {
+    "server": "nse-bhavcopy",
+    "tool": "get_stock_history",
+    "args": {
+      "symbol": "RELIANCE",
+      "months": 3,
+      "endDate": "today"
+    },
+    "capturedAt": "2026-12-26T19:01:46.808Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "symbol": "RELIANCE",
+        "from_date": "2026-09-28",
+        "to_date": "2026-12-24",
+        "trading_days": 60,
+        "source": "in-memory-cache",
+        "query_ms": 0,
+        "summary": {
+          "period_low": 1152.2,
+          "return_pct": 2.61,
+          "first_close": 1197.6,
+          "last_close": 1228.8,
+          "avg_daily_vol": 17380255,
+          "period_high": 1401.7
+        },
+        "data": [
+          {
+            "symbol": "RELIANCE",
+            "series": "EQ",
+            "ltp": 1197.6,
+            "open": 1218,
+            "high": 1219.7,
+            "low": 1197,
+            "close": 1197.6,
+            "prevClose": 1226,
+            "volume": 13602349,
+            "totalTradedValue": 16402561905.4,
+            "ch52WeekHigh": 0,
+            "ch52WeekLow": 0,
+            "mktType": "N",
+            "deliveryQty": 0,
+            "date": "2026-09-28"
+          },
+          {
+            "symbol": "RELIANCE",
+            "series": "EQ",
+            "ltp": 1182,
+            "open": 1193.8,
+            "high": 1198.3,
+            "low": 1181.8,
+            "close": 1182,
+            "prevClose": 1197.6,
+            "volume": 24191416,
+            "totalTradedValue": 28722913322.7,
+            "ch52WeekHigh": 0,
+            "ch52WeekLow": 0,
+            "mktType": "N",
+            "deliveryQty": 0,
+            "date": "2026-09-29"
+          },
+          "... 58 more"
+        ],
+        "chunk_months": 3,
+        "next_end_date": "2026-09-26"
+      }
+    }
+  },
+  {
+    "server": "nse-bhavcopy",
+    "tool": "get_index_snapshot",
+    "args": {
+      "date": "today",
+      "filter": ""
+    },
+    "capturedAt": "2026-12-26T19:01:47.823Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "date": "2026-12-24",
+        "requested_date": "2026-12-27",
+        "total_indices": 153,
+        "count": 153,
+        "indices": [
+          {
+            "indexName": "Nifty 50",
+            "open": 25490.45,
+            "high": 25496.25,
+            "low": 25253,
+            "close": 25280.4,
+            "pointsChange": -245.6,
+            "pctChange": -0.96,
+            "volume": 201792784,
+            "turnoverCr": 19347.86,
+            "pe": 20.59,
+            "pb": 3.1,
+            "divYield": 1.35,
+            "date": "2026-12-24"
+          },
+          {
+            "indexName": "Nifty Next 50",
+            "open": 72138.2,
+            "high": 72332.65,
+            "low": 71558.7,
+            "close": 71616.1,
+            "pointsChange": -636.85,
+            "pctChange": -0.88,
+            "volume": 421979428,
+            "turnoverCr": 9732.36,
+            "pe": 17.35,
+            "pb": 3.44,
+            "divYield": 1.36,
+            "date": "2026-12-24"
+          },
+          "... 151 more"
+        ]
+      }
+    }
+  },
+  {
+    "server": "nse-bhavcopy",
+    "tool": "get_volatility",
+    "args": {
+      "symbol": "RELIANCE",
+      "days": 30
+    },
+    "capturedAt": "2026-12-26T19:01:48.884Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "symbol": "RELIANCE",
+        "days_analysed": 29,
+        "daily_volatility_pct": 1.14,
+        "annualized_volatility_pct": 18.08,
+        "interpretation": "Low volatility"
+      }
+    }
+  },
+  {
+    "server": "nse-bhavcopy",
+    "tool": "get_price_performance",
+    "args": {
+      "symbol": "RELIANCE"
+    },
+    "capturedAt": "2026-12-26T19:01:49.845Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "symbol": "RELIANCE",
+        "last_close": 1228.8,
+        "last_date": "2026-12-24",
+        "performance": {
+          "1W": {
+            "start_price": 1235.5,
+            "return_pct": -0.54,
+            "start_date": "2026-12-21"
+          },
+          "1M": {
+            "start_price": 1382.6,
+            "return_pct": -11.12,
+            "start_date": "2026-11-27"
+          },
+          "3M": {
+            "start_price": 1197.6,
+            "return_pct": 2.61,
+            "start_date": "2026-09-28"
+          },
+          "6M": {
+            "start_price": 1293.9,
+            "return_pct": -5.03,
+            "start_date": "2026-06-30"
+          },
+          "1Y": {
+            "start_price": 1545.6,
+            "return_pct": -20.5,
+            "start_date": "2025-12-29"
+          }
+        }
+      }
+    }
+  },
+  {
+    "server": "nse-bhavcopy",
+    "tool": "search_symbols",
+    "args": {
+      "query": "TATA"
+    },
+    "capturedAt": "2026-12-26T19:01:50.819Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "query": "TATA",
+        "count": 17,
+        "results": [
+          {
+            "symbol": "TATACAP",
+            "last_close": 337,
+            "pct_change": 0.51,
+            "last_date": "2026-12-24"
+          },
+          {
+            "symbol": "TATACAPHSG",
+            "last_close": 1044,
+            "pct_change": 2.83,
+            "last_date": "2024-05-03"
+          },
+          "... 15 more"
+        ]
+      }
+    }
+  },
+  {
+    "server": "nse-bhavcopy",
+    "tool": "get_stock_vs_index",
+    "args": {
+      "symbol": "RELIANCE",
+      "indexName": "Nifty 50",
+      "months": 24,
+      "date": "today"
+    },
+    "capturedAt": "2026-12-26T19:01:52.463Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "date": "2026-12-24",
+        "requested_date": "2026-12-27",
+        "base_date": "2024-12-24",
+        "months": 24,
+        "stock": {
+          "symbol": "RELIANCE",
+          "base_close": 1222.75,
+          "close": 1228.8,
+          "return_pct": 0.49
+        },
+        "index": {
+          "index": "Nifty 50",
+          "base_close": 23727.65,
+          "close": 25280.4,
+          "return_pct": 6.54
+        },
+        "outperformance_pct_points": -6.05,
+        "beta": 1.037,
+        "correlation": 0.621,
+        "daily_observations": 493,
+        "method": "Both returns are close-to-close price changes between the same base_date and date; dividends are excluded from both. The stock's return is adjusted for splits and bonus issues using NSE corporate-action data. beta = covariance(stock, index) / variance(index) and correlation = Pearson, on daily changes for days both traded in the window. Not annualised."
+      }
+    }
+  },
+  {
+    "server": "nse-bhavcopy",
+    "tool": "compare_stocks",
+    "args": {
+      "symbols": [
+        "TCS",
+        "INFY",
+        "WIPRO"
+      ],
+      "months": 6
+    },
+    "capturedAt": "2026-12-26T19:01:52.961Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "from_date": "2026-06-27",
+        "to_date": "2026-12-27",
+        "months": 6,
+        "stocks": [
+          {
+            "symbol": "TCS",
+            "start_price": 2097.9,
+            "end_price": 2474.9,
+            "return_pct": 17.97,
+            "max_drawdown": 17.84,
+            "trading_days": 124
+          },
+          {
+            "symbol": "INFY",
+            "start_price": 1036.7,
+            "end_price": 1083.5,
+            "return_pct": 4.51,
+            "max_drawdown": 16.69,
+            "trading_days": 124
+          },
+          "... 1 more"
+        ],
+        "best_performer": "TCS",
+        "worst_performer": "WIPRO"
+      }
+    }
+  },
+  {
+    "server": "nse-bhavcopy",
+    "tool": "get_index_history",
+    "args": {
+      "indexName": "Nifty 50",
+      "months": 3,
+      "endDate": "today"
+    },
+    "capturedAt": "2026-12-26T19:01:53.798Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "index": "Nifty 50",
+        "from_date": "2026-09-28",
+        "to_date": "2026-12-24",
+        "trading_days": 60,
+        "summary": {
+          "first_close": 22780.25,
+          "last_close": 25280.4,
+          "return_pct": 10.98,
+          "period_high": 26150.55,
+          "period_low": 22179.9
+        },
+        "data": [
+          {
+            "indexName": "Nifty 50",
+            "open": 23064.9,
+            "high": 23080.25,
+            "low": 22762.2,
+            "close": 22780.25,
+            "pointsChange": -360.25,
+            "pctChange": -1.56,
+            "volume": 261457054,
+            "turnoverCr": 20620.36,
+            "pe": 19.26,
+            "pb": 2.75,
+            "divYield": 1.24,
+            "date": "2026-09-28"
+          },
+          {
+            "indexName": "Nifty 50",
+            "open": 22732.45,
+            "high": 22753.25,
+            "low": 22569.65,
+            "close": 22716.2,
+            "pointsChange": -64.05,
+            "pctChange": -0.28,
+            "volume": 603190549,
+            "turnoverCr": 39264.31,
+            "pe": 19.2,
+            "pb": 2.75,
+            "divYield": 1.25,
+            "date": "2026-09-29"
+          },
+          "... 58 more"
+        ],
+        "chunk_months": 3,
+        "next_end_date": "2026-09-26"
+      }
+    }
+  },
+  {
+    "server": "nse-bhavcopy",
+    "tool": "get_cache_status",
+    "args": {},
+    "capturedAt": "2026-12-26T19:01:54.800Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "total_records": 3458185,
+        "total_evicted": 0,
+        "total_symbols": 7210,
+        "total_dates": 1233,
+        "cache_from": "2021-12-27",
+        "cache_to": "2026-12-24",
+        "retention_years": 5,
+        "cache_hits": 704872,
+        "cache_misses": 11672,
+        "hit_rate_pct": 98.37,
+        "load_time_ms": 21929,
+        "est_data_mb": 395.8,
+        "jvm_heap_used_mb": 1355,
+        "jvm_heap_max_mb": 4096,
+        "jvm_heap_free_mb": 1078
+      }
+    }
+  },
+  {
+    "server": "nse-bhavcopy",
+    "tool": "moving_average",
+    "args": {
+      "symbol": "RELIANCE",
+      "days": 50
+    },
+    "capturedAt": "2026-12-26T19:01:55.846Z",
+    "outcome": {
+      "ok": true,
+      "data": 1284.336
+    }
+  },
+  {
+    "server": "nse-bhavcopy",
+    "tool": "get_52_week_high_low",
+    "args": {
+      "symbol": "RELIANCE"
+    },
+    "capturedAt": "2026-12-26T19:01:56.809Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "symbol": "RELIANCE",
+        "last_close": 1228.8,
+        "52w_high": 1611.8,
+        "52w_high_date": "2026-01-05",
+        "52w_low": 1152.2,
+        "52w_low_date": "2026-10-13",
+        "position_in_range_pct": 16.67,
+        "from_52w_high_pct": -23.76,
+        "from_52w_low_pct": 6.65,
+        "trading_days": 244
+      }
+    }
+  },
+  {
+    "server": "nse-bhavcopy",
+    "tool": "get_index_performance",
+    "args": {
+      "indexName": "Nifty IT",
+      "date": "today"
+    },
+    "capturedAt": "2026-12-26T19:01:57.795Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "index": "Nifty IT",
+        "date": "2026-12-24",
+        "requested_date": "2026-12-27",
+        "close": 31582.5,
+        "returns": {
+          "1D": {
+            "return_pct": -2.38,
+            "points_change": -770.6,
+            "basis": "NSE published"
+          },
+          "1W": {
+            "return_pct": -2.09,
+            "base_date": "2026-12-17",
+            "base_close": 32258.3
+          },
+          "1M": {
+            "return_pct": -0.84,
+            "base_date": "2026-11-23",
+            "base_close": 31850.8
+          },
+          "3M": {
+            "return_pct": 11.96,
+            "base_date": "2026-09-24",
+            "base_close": 28208.85
+          },
+          "6M": {
+            "return_pct": 14.57,
+            "base_date": "2026-06-24",
+            "base_close": 27566.7
+          },
+          "1Y": {
+            "return_pct": -18.97,
+            "base_date": "2025-12-24",
+            "base_close": 38974.8
+          },
+          "2Y": {
+            "return_pct": -27.68,
+            "base_date": "2024-12-24",
+            "base_close": 43668.9
+          }
+        },
+        "high_low_52w": {
+          "high": 40301.4,
+          "high_date": "2026-02-03",
+          "low": 25699.1,
+          "low_date": "2026-07-01",
+          "pct_below_high": -21.63,
+          "pct_above_low": 22.89,
+          "basis": "intraday high/low",
+          "window_from": "2025-12-24",
+          "window_to": "2026-12-24",
+          "trading_days": 246,
+          "complete_52_weeks": true
+        },
+        "method": "Period returns are close-to-close price change vs the last trading day on or before the period start (base_date). Not annualised. Dividends not included."
+      }
+    }
+  },
+  {
+    "server": "cm-market",
+    "tool": "cm_get_live_market_data",
+    "args": {
+      "index": "gainers"
+    },
+    "capturedAt": "2026-12-26T19:01:58.815Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "index": "gainers",
+        "updatedAt": "2026-12-26T18:58:22.411367373Z",
+        "data": {
+          "legends": [
+            [
+              "NIFTY",
+              "NIFTY 50"
+            ],
+            [
+              "BANKNIFTY",
+              "BANK NIFTY"
+            ],
+            "... 5 more"
+          ],
+          "NIFTY": {
+            "data": [
+              {
+                "symbol": "ADANIENT",
+                "series": "EQ",
+                "open_price": 2264,
+                "high_price": 2322.5,
+                "low_price": 2249,
+                "ltp": 2286.8,
+                "nearWKH": 29.528505392912173,
+                "nearWKL": -30.45065601825442,
+                "prev_price": 2260,
+                "net_price": 1.19,
+                "trade_quantity": "28.06 L",
+                "turnover": "643.19 Cr",
+                "market_type": "N",
+                "ca_ex_dt": "12-Jun-2026",
+                "ca_purpose": "Dividend - Rs 1.30 Per Share",
+                "perChange": 1.19
+              },
+              {
+                "symbol": "GRASIM",
+                "series": "EQ",
+                "open_price": 3097.8,
+                "high_price": 3130.1,
+                "low_price": 3081.3,
+                "ltp": 3123.4,
+                "nearWKH": 8.434229427457419,
+                "nearWKL": -24.81118881118881,
+                "prev_price": 3103,
+                "net_price": 0.66,
+                "trade_quantity": "7.52 L",
+                "turnover": "234.38 Cr",
+                "market_type": "N",
+                "ca_ex_dt": "07-Aug-2026",
+                "ca_purpose": "Dividend - Rs 10 Per Share",
+                "perChange": 0.66
+              },
+              "... 6 more"
+            ],
+            "timestamp": "24-Dec-2026 16:00:00"
+          },
+          "BANKNIFTY": {
+            "data": [
+              {
+                "symbol": "YESBANK",
+                "series": "EQ",
+                "open_price": 18.43,
+                "high_price": 20.24,
+                "low_price": 18.39,
+                "ltp": 19.69,
+                "nearWKH": 23.622963537626067,
+                "nearWKL": -30.397350993377483,
+                "prev_price": 18.47,
+                "net_price": 6.61,
+                "trade_quantity": "4,904.37 L",
+                "turnover": "962.24 Cr",
+                "market_type": "N",
+                "ca_ex_dt": "03-Jun-2019",
+                "ca_purpose": "Annual General Meeting/ Dividend - Rs 2 Per Share",
+                "perChange": 6.61
+              },
+              {
+                "symbol": "INDUSINDBK",
+                "series": "EQ",
+                "open_price": 997,
+                "high_price": 1029.65,
+                "low_price": 995.3,
+                "ltp": 1015.2,
+                "nearWKH": 5.812497100709746,
+                "nearWKL": -35.269820119920055,
+                "prev_price": 993.35,
+                "net_price": 2.2,
+                "trade_quantity": "46.24 L",
+                "turnover": "470.31 Cr",
+                "market_type": "N",
+                "ca_ex_dt": "25-Jun-2026",
+                "ca_purpose": "Dividend - Rs 1.50 Per Share",
+                "perChange": 2.2
+              },
+              "... 1 more"
+            ],
+            "timestamp": "24-Dec-2026 16:00:00"
+          },
+          "NIFTYNEXT50": {
+            "data": [
+              {
+                "symbol": "ADANIENSOL",
+                "series": "EQ",
+                "open_price": 1226,
+                "high_price": 1295,
+                "low_price": 1216.2,
+                "ltp": 1258,
+                "nearWKH": 29.681386249301287,
+                "nearWKL": -56.64300834267215,
+                "prev_price": 1230.4,
+                "net_price": 2.24,
+                "trade_quantity": "45.77 L",
+                "turnover": "577.71 Cr",
+                "market_type": "N",
+                "ca_ex_dt": "14-Jun-2024",
+                "ca_purpose": "Annual General Meeting",
+                "perChange": 2.24
+              },
+              {
+                "symbol": "ADANIGREEN",
+                "series": "EQ",
+                "open_price": 1065.4,
+                "high_price": 1099,
+                "low_price": 1040.9,
+                "ltp": 1072.2,
+                "nearWKH": 34.28133619368679,
+                "nearWKL": -40.15686274509804,
+                "prev_price": 1054.5,
+                "net_price": 1.68,
+                "trade_quantity": "48.33 L",
+                "turnover": "516.94 Cr",
+                "market_type": "N",
+                "ca_ex_dt": "14-Jun-2024",
+                "ca_purpose": "Annual General Meeting",
+                "perChange": 1.68
+              },
+              "... 8 more"
+            ],
+            "timestamp": "24-Dec-2026 16:00:00"
+          },
+          "SecGtr20": {
+            "data": [
+              {
+                "symbol": "SUPREME",
+                "series": "EQ",
+                "open_price": 27.43,
+                "high_price": 32.91,
+                "low_price": 26.81,
+                "ltp": 32.91,
+                "nearWKH": 58.29954384186518,
+                "nearWKL": -31.115537848605577,
+                "prev_price": 27.43,
+                "net_price": 19.98,
+                "trade_quantity": "2.25 L",
+                "turnover": "72.76 L",
+                "market_type": "N",
+                "ca_ex_dt": "-",
+                "ca_purpose": "-",
+                "perChange": 19.98
+              },
+              {
+                "symbol": "TRUALT",
+                "series": "EQ",
+                "open_price": 305,
+                "high_price": 347.4,
+                "low_price": 281.35,
+                "ltp": 345.9,
+                "nearWKH": 36.18081180811808,
+                "nearWKL": -58.85189437428243,
+                "prev_price": 293.55,
+                "net_price": 17.83,
+                "trade_quantity": "48.88 L",
+                "turnover": "154.27 Cr",
+                "market_type": "N",
+                "ca_ex_dt": "-",
+                "ca_purpose": "-",
+                "perChange": 17.83
+              },
+              "... 18 more"
+            ],
+            "timestamp": "24-Dec-2026 16:00:00"
+          },
+          "SecLwr20": {
+            "data": [
+              {
+                "symbol": "PRISMOYO",
+                "series": "EQ",
+                "open_price": 15.4,
+                "high_price": 17.85,
+                "low_price": 14.93,
+                "ltp": 17.5,
+                "nearWKH": 1.9607843137254901,
+                "nearWKL": -29.62962962962963,
+                "prev_price": 15.07,
+                "net_price": 16.12,
+                "trade_quantity": "10,734.18 L",
+                "turnover": "1,795.83 Cr",
+                "market_type": "N",
+                "ca_ex_dt": "-",
+                "ca_purpose": "-",
+                "perChange": 16.12
+              },
+              {
+                "symbol": "BOHRAIND",
+                "series": "EQ",
+                "open_price": 9.04,
+                "high_price": 10.95,
+                "low_price": 9.04,
+                "ltp": 10.94,
+                "nearWKH": 50.13673655423883,
+                "nearWKL": -21.01769911504425,
+                "prev_price": 10.01,
+                "net_price": 9.29,
+                "trade_quantity": "25.61 K",
+                "turnover": "2.60 L",
+                "market_type": "N",
+                "ca_ex_dt": "-",
+                "ca_purpose": "-",
+                "perChange": 9.29
+              },
+              "... 18 more"
+            ],
+            "timestamp": "24-Dec-2026 16:00:00"
+          },
+          "FOSec": {
+            "data": [
+              {
+                "symbol": "YESBANK",
+                "series": "EQ",
+                "open_price": 18.43,
+                "high_price": 20.24,
+                "low_price": 18.39,
+                "ltp": 19.69,
+                "nearWKH": 23.622963537626067,
+                "nearWKL": -30.397350993377483,
+                "prev_price": 18.47,
+                "net_price": 6.61,
+                "trade_quantity": "4,904.37 L",
+                "turnover": "962.24 Cr",
+                "market_type": "N",
+                "ca_ex_dt": "03-Jun-2019",
+                "ca_purpose": "Annual General Meeting/ Dividend - Rs 2 Per Share",
+                "perChange": 6.61
+              },
+              {
+                "symbol": "LICHSGFIN",
+                "series": "EQ",
+                "open_price": 543,
+                "high_price": 572.95,
+                "low_price": 540,
+                "ltp": 572,
+                "nearWKH": 8.596995845317993,
+                "nearWKL": -24.64589235127479,
+                "prev_price": 540.5,
+                "net_price": 5.83,
+                "trade_quantity": "55.03 L",
+                "turnover": "309.42 Cr",
+                "market_type": "N",
+                "ca_ex_dt": "21-Aug-2026",
+                "ca_purpose": "Dividend - Rs 10 Per Share",
+                "perChange": 5.83
+              },
+              "... 18 more"
+            ],
+            "timestamp": "24-Dec-2026 16:00:00"
+          },
+          "allSec": {
+            "data": [
+              {
+                "symbol": "SUPREME",
+                "series": "EQ",
+                "open_price": 27.43,
+                "high_price": 32.91,
+                "low_price": 26.81,
+                "ltp": 32.91,
+                "nearWKH": 58.29954384186518,
+                "nearWKL": -31.115537848605577,
+                "prev_price": 27.43,
+                "net_price": 19.98,
+                "trade_quantity": "2.25 L",
+                "turnover": "72.76 L",
+                "market_type": "N",
+                "ca_ex_dt": "-",
+                "ca_purpose": "-",
+                "perChange": 19.98
+              },
+              {
+                "symbol": "TRUALT",
+                "series": "EQ",
+                "open_price": 305,
+                "high_price": 347.4,
+                "low_price": 281.35,
+                "ltp": 345.9,
+                "nearWKH": 36.18081180811808,
+                "nearWKL": -58.85189437428243,
+                "prev_price": 293.55,
+                "net_price": 17.83,
+                "trade_quantity": "48.88 L",
+                "turnover": "154.27 Cr",
+                "market_type": "N",
+                "ca_ex_dt": "-",
+                "ca_purpose": "-",
+                "perChange": 17.83
+              },
+              "... 18 more"
+            ],
+            "timestamp": "24-Dec-2026 16:00:00"
+          }
+        },
+        "totalStocks": 7
+      }
+    }
+  },
+  {
+    "server": "cm-market",
+    "tool": "cm_get_equity_stocks",
+    "args": {
+      "limit": 5,
+      "symbolFilter": "RELI"
+    },
+    "capturedAt": "2026-12-26T19:01:59.894Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "segment": "EQUITY",
+        "updatedAt": "2026-12-26T19:01:27.430250647Z",
+        "returned": 4,
+        "stocks": [
+          {
+            "type": "CM",
+            "symbol": "RELIGARE",
+            "series": "EQ",
+            "openPrice": 231,
+            "highPrice": 234.69,
+            "lowPrice": 228.62,
+            "preClosePrice": 230.89,
+            "lastTradedPrice": 230.5,
+            "indicativeClosePrice": 0,
+            "change": -0.39,
+            "perChange": -0.17,
+            "volume": 1910367,
+            "value": 44.490537063,
+            "fiftyTwoWeekHigh": 280,
+            "fiftyTwoWeekLow": 196.51,
+            "perChange30d": 0.93,
+            "latestTimestamp": "2026-12-24 16:00:28"
+          },
+          {
+            "type": "CM",
+            "symbol": "RELINFRA",
+            "series": "BE",
+            "openPrice": 54.72,
+            "highPrice": 54.72,
+            "lowPrice": 53.63,
+            "preClosePrice": 54.72,
+            "lastTradedPrice": 53.63,
+            "indicativeClosePrice": 0,
+            "change": -1.09,
+            "perChange": -1.99,
+            "volume": 170957,
+            "value": 0.918551961,
+            "fiftyTwoWeekHigh": 164.54,
+            "fiftyTwoWeekLow": 42.56,
+            "perChange30d": -1.42,
+            "latestTimestamp": "2026-12-24 16:00:28"
+          },
+          "... 2 more"
+        ]
+      }
+    }
+  },
+  {
+    "server": "cm-market",
+    "tool": "nse_get_losers",
+    "args": {
+      "limit": 5
+    },
+    "capturedAt": "2026-12-26T19:02:00.807Z",
+    "outcome": {
+      "ok": false,
+      "error": "nse_get_losers: Failed to parse cached data: class java.util.ArrayList cannot be cast to class java.util.Map (java.util.ArrayList and java.util.Map are in module java.base of loader 'bootstrap')"
+    }
+  },
+  {
+    "server": "cm-market",
+    "tool": "cm_get_call_auction_stocks",
+    "args": {
+      "limit": 5,
+      "symbolFilter": ""
+    },
+    "capturedAt": "2026-12-26T19:02:01.863Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "segment": "CALL_AUCTION",
+        "updatedAt": "2026-12-26T19:01:27.430250647Z",
+        "returned": 5,
+        "stocks": [
+          {
+            "type": "CM",
+            "symbol": "SIGMAADV",
+            "series": "BE",
+            "openPrice": 970.1,
+            "highPrice": 980,
+            "lowPrice": 937,
+            "preClosePrice": 976.05,
+            "lastTradedPrice": 949.9,
+            "indicativeClosePrice": 0,
+            "change": -26.15,
+            "perChange": -2.68,
+            "volume": 111079,
+            "value": 10.568833613,
+            "fiftyTwoWeekHigh": 1165,
+            "fiftyTwoWeekLow": 140.1,
+            "perChange30d": 4.05,
+            "latestTimestamp": "2026-12-24 16:00:28"
+          },
+          {
+            "type": "CM",
+            "symbol": "TBZ",
+            "series": "BE",
+            "openPrice": 537,
+            "highPrice": 547,
+            "lowPrice": 526.05,
+            "preClosePrice": 537.4,
+            "lastTradedPrice": 527,
+            "indicativeClosePrice": 0,
+            "change": -10.4,
+            "perChange": -1.94,
+            "volume": 155502,
+            "value": 8.319979008,
+            "fiftyTwoWeekHigh": 789,
+            "fiftyTwoWeekLow": 110.5,
+            "perChange30d": 2.59,
+            "latestTimestamp": "2026-12-24 16:00:28"
+          },
+          "... 3 more"
+        ]
+      }
+    }
+  },
+  {
+    "server": "cm-market",
+    "tool": "cm_get_bond_stocks",
+    "args": {
+      "limit": 5,
+      "symbolFilter": ""
+    },
+    "capturedAt": "2026-12-26T19:02:02.904Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "segment": "BONDS",
+        "updatedAt": "2026-12-26T19:01:32.409779473Z",
+        "returned": 5,
+        "stocks": [
+          {
+            "type": "CM",
+            "symbol": "POLYCAB",
+            "series": "T0",
+            "openPrice": 0,
+            "highPrice": 0,
+            "lowPrice": 0,
+            "preClosePrice": 7145,
+            "lastTradedPrice": 0,
+            "indicativeClosePrice": 0,
+            "change": 0,
+            "perChange": 0,
+            "volume": 0,
+            "value": 0,
+            "fiftyTwoWeekHigh": null,
+            "fiftyTwoWeekLow": null,
+            "perChange30d": -100,
+            "latestTimestamp": "2026-12-24 16:00:28"
+          },
+          {
+            "type": "CM",
+            "symbol": "LAKPRE",
+            "series": "BZ",
+            "openPrice": 4,
+            "highPrice": 4,
+            "lowPrice": 4,
+            "preClosePrice": 4,
+            "lastTradedPrice": 4,
+            "indicativeClosePrice": 0,
+            "change": 0,
+            "perChange": 0,
+            "volume": 46,
+            "value": 0.0000184,
+            "fiftyTwoWeekHigh": 6.67,
+            "fiftyTwoWeekLow": 3.8,
+            "perChange30d": 0,
+            "latestTimestamp": "2026-12-24 16:00:28"
+          },
+          "... 3 more"
+        ]
+      }
+    }
+  },
+  {
+    "server": "cm-market",
+    "tool": "cm_get_live_gainers",
+    "args": {},
+    "capturedAt": "2026-12-26T19:02:03.838Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "index": "gainers",
+        "updatedAt": "2026-12-26T18:58:22.411367373Z",
+        "data": {
+          "legends": [
+            [
+              "NIFTY",
+              "NIFTY 50"
+            ],
+            [
+              "BANKNIFTY",
+              "BANK NIFTY"
+            ],
+            "... 5 more"
+          ],
+          "NIFTY": {
+            "data": [
+              {
+                "symbol": "ADANIENT",
+                "series": "EQ",
+                "open_price": 2264,
+                "high_price": 2322.5,
+                "low_price": 2249,
+                "ltp": 2286.8,
+                "nearWKH": 29.528505392912173,
+                "nearWKL": -30.45065601825442,
+                "prev_price": 2260,
+                "net_price": 1.19,
+                "trade_quantity": "28.06 L",
+                "turnover": "643.19 Cr",
+                "market_type": "N",
+                "ca_ex_dt": "12-Jun-2026",
+                "ca_purpose": "Dividend - Rs 1.30 Per Share",
+                "perChange": 1.19
+              },
+              {
+                "symbol": "GRASIM",
+                "series": "EQ",
+                "open_price": 3097.8,
+                "high_price": 3130.1,
+                "low_price": 3081.3,
+                "ltp": 3123.4,
+                "nearWKH": 8.434229427457419,
+                "nearWKL": -24.81118881118881,
+                "prev_price": 3103,
+                "net_price": 0.66,
+                "trade_quantity": "7.52 L",
+                "turnover": "234.38 Cr",
+                "market_type": "N",
+                "ca_ex_dt": "07-Aug-2026",
+                "ca_purpose": "Dividend - Rs 10 Per Share",
+                "perChange": 0.66
+              },
+              "... 6 more"
+            ],
+            "timestamp": "24-Dec-2026 16:00:00"
+          },
+          "BANKNIFTY": {
+            "data": [
+              {
+                "symbol": "YESBANK",
+                "series": "EQ",
+                "open_price": 18.43,
+                "high_price": 20.24,
+                "low_price": 18.39,
+                "ltp": 19.69,
+                "nearWKH": 23.622963537626067,
+                "nearWKL": -30.397350993377483,
+                "prev_price": 18.47,
+                "net_price": 6.61,
+                "trade_quantity": "4,904.37 L",
+                "turnover": "962.24 Cr",
+                "market_type": "N",
+                "ca_ex_dt": "03-Jun-2019",
+                "ca_purpose": "Annual General Meeting/ Dividend - Rs 2 Per Share",
+                "perChange": 6.61
+              },
+              {
+                "symbol": "INDUSINDBK",
+                "series": "EQ",
+                "open_price": 997,
+                "high_price": 1029.65,
+                "low_price": 995.3,
+                "ltp": 1015.2,
+                "nearWKH": 5.812497100709746,
+                "nearWKL": -35.269820119920055,
+                "prev_price": 993.35,
+                "net_price": 2.2,
+                "trade_quantity": "46.24 L",
+                "turnover": "470.31 Cr",
+                "market_type": "N",
+                "ca_ex_dt": "25-Jun-2026",
+                "ca_purpose": "Dividend - Rs 1.50 Per Share",
+                "perChange": 2.2
+              },
+              "... 1 more"
+            ],
+            "timestamp": "24-Dec-2026 16:00:00"
+          },
+          "NIFTYNEXT50": {
+            "data": [
+              {
+                "symbol": "ADANIENSOL",
+                "series": "EQ",
+                "open_price": 1226,
+                "high_price": 1295,
+                "low_price": 1216.2,
+                "ltp": 1258,
+                "nearWKH": 29.681386249301287,
+                "nearWKL": -56.64300834267215,
+                "prev_price": 1230.4,
+                "net_price": 2.24,
+                "trade_quantity": "45.77 L",
+                "turnover": "577.71 Cr",
+                "market_type": "N",
+                "ca_ex_dt": "14-Jun-2024",
+                "ca_purpose": "Annual General Meeting",
+                "perChange": 2.24
+              },
+              {
+                "symbol": "ADANIGREEN",
+                "series": "EQ",
+                "open_price": 1065.4,
+                "high_price": 1099,
+                "low_price": 1040.9,
+                "ltp": 1072.2,
+                "nearWKH": 34.28133619368679,
+                "nearWKL": -40.15686274509804,
+                "prev_price": 1054.5,
+                "net_price": 1.68,
+                "trade_quantity": "48.33 L",
+                "turnover": "516.94 Cr",
+                "market_type": "N",
+                "ca_ex_dt": "14-Jun-2024",
+                "ca_purpose": "Annual General Meeting",
+                "perChange": 1.68
+              },
+              "... 8 more"
+            ],
+            "timestamp": "24-Dec-2026 16:00:00"
+          },
+          "SecGtr20": {
+            "data": [
+              {
+                "symbol": "SUPREME",
+                "series": "EQ",
+                "open_price": 27.43,
+                "high_price": 32.91,
+                "low_price": 26.81,
+                "ltp": 32.91,
+                "nearWKH": 58.29954384186518,
+                "nearWKL": -31.115537848605577,
+                "prev_price": 27.43,
+                "net_price": 19.98,
+                "trade_quantity": "2.25 L",
+                "turnover": "72.76 L",
+                "market_type": "N",
+                "ca_ex_dt": "-",
+                "ca_purpose": "-",
+                "perChange": 19.98
+              },
+              {
+                "symbol": "TRUALT",
+                "series": "EQ",
+                "open_price": 305,
+                "high_price": 347.4,
+                "low_price": 281.35,
+                "ltp": 345.9,
+                "nearWKH": 36.18081180811808,
+                "nearWKL": -58.85189437428243,
+                "prev_price": 293.55,
+                "net_price": 17.83,
+                "trade_quantity": "48.88 L",
+                "turnover": "154.27 Cr",
+                "market_type": "N",
+                "ca_ex_dt": "-",
+                "ca_purpose": "-",
+                "perChange": 17.83
+              },
+              "... 18 more"
+            ],
+            "timestamp": "24-Dec-2026 16:00:00"
+          },
+          "SecLwr20": {
+            "data": [
+              {
+                "symbol": "PRISMOYO",
+                "series": "EQ",
+                "open_price": 15.4,
+                "high_price": 17.85,
+                "low_price": 14.93,
+                "ltp": 17.5,
+                "nearWKH": 1.9607843137254901,
+                "nearWKL": -29.62962962962963,
+                "prev_price": 15.07,
+                "net_price": 16.12,
+                "trade_quantity": "10,734.18 L",
+                "turnover": "1,795.83 Cr",
+                "market_type": "N",
+                "ca_ex_dt": "-",
+                "ca_purpose": "-",
+                "perChange": 16.12
+              },
+              {
+                "symbol": "BOHRAIND",
+                "series": "EQ",
+                "open_price": 9.04,
+                "high_price": 10.95,
+                "low_price": 9.04,
+                "ltp": 10.94,
+                "nearWKH": 50.13673655423883,
+                "nearWKL": -21.01769911504425,
+                "prev_price": 10.01,
+                "net_price": 9.29,
+                "trade_quantity": "25.61 K",
+                "turnover": "2.60 L",
+                "market_type": "N",
+                "ca_ex_dt": "-",
+                "ca_purpose": "-",
+                "perChange": 9.29
+              },
+              "... 18 more"
+            ],
+            "timestamp": "24-Dec-2026 16:00:00"
+          },
+          "FOSec": {
+            "data": [
+              {
+                "symbol": "YESBANK",
+                "series": "EQ",
+                "open_price": 18.43,
+                "high_price": 20.24,
+                "low_price": 18.39,
+                "ltp": 19.69,
+                "nearWKH": 23.622963537626067,
+                "nearWKL": -30.397350993377483,
+                "prev_price": 18.47,
+                "net_price": 6.61,
+                "trade_quantity": "4,904.37 L",
+                "turnover": "962.24 Cr",
+                "market_type": "N",
+                "ca_ex_dt": "03-Jun-2019",
+                "ca_purpose": "Annual General Meeting/ Dividend - Rs 2 Per Share",
+                "perChange": 6.61
+              },
+              {
+                "symbol": "LICHSGFIN",
+                "series": "EQ",
+                "open_price": 543,
+                "high_price": 572.95,
+                "low_price": 540,
+                "ltp": 572,
+                "nearWKH": 8.596995845317993,
+                "nearWKL": -24.64589235127479,
+                "prev_price": 540.5,
+                "net_price": 5.83,
+                "trade_quantity": "55.03 L",
+                "turnover": "309.42 Cr",
+                "market_type": "N",
+                "ca_ex_dt": "21-Aug-2026",
+                "ca_purpose": "Dividend - Rs 10 Per Share",
+                "perChange": 5.83
+              },
+              "... 18 more"
+            ],
+            "timestamp": "24-Dec-2026 16:00:00"
+          },
+          "allSec": {
+            "data": [
+              {
+                "symbol": "SUPREME",
+                "series": "EQ",
+                "open_price": 27.43,
+                "high_price": 32.91,
+                "low_price": 26.81,
+                "ltp": 32.91,
+                "nearWKH": 58.29954384186518,
+                "nearWKL": -31.115537848605577,
+                "prev_price": 27.43,
+                "net_price": 19.98,
+                "trade_quantity": "2.25 L",
+                "turnover": "72.76 L",
+                "market_type": "N",
+                "ca_ex_dt": "-",
+                "ca_purpose": "-",
+                "perChange": 19.98
+              },
+              {
+                "symbol": "TRUALT",
+                "series": "EQ",
+                "open_price": 305,
+                "high_price": 347.4,
+                "low_price": 281.35,
+                "ltp": 345.9,
+                "nearWKH": 36.18081180811808,
+                "nearWKL": -58.85189437428243,
+                "prev_price": 293.55,
+                "net_price": 17.83,
+                "trade_quantity": "48.88 L",
+                "turnover": "154.27 Cr",
+                "market_type": "N",
+                "ca_ex_dt": "-",
+                "ca_purpose": "-",
+                "perChange": 17.83
+              },
+              "... 18 more"
+            ],
+            "timestamp": "24-Dec-2026 16:00:00"
+          }
+        },
+        "totalStocks": 7
+      }
+    }
+  },
+  {
+    "server": "cm-market",
+    "tool": "nse_get_gainers",
+    "args": {
+      "limit": 5
+    },
+    "capturedAt": "2026-12-26T19:02:04.817Z",
+    "outcome": {
+      "ok": false,
+      "error": "nse_get_gainers: Failed to parse cached data: class java.util.ArrayList cannot be cast to class java.util.Map (java.util.ArrayList and java.util.Map are in module java.base of loader 'bootstrap')"
+    }
+  },
+  {
+    "server": "cm-market",
+    "tool": "cm_get_data_status",
+    "args": {},
+    "capturedAt": "2026-12-26T19:02:05.863Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "indices": {
+          "gainers": {
+            "available": true,
+            "lastCrawled": "2026-12-26T18:58:22.411367373Z"
+          },
+          "loosers": {
+            "available": true,
+            "lastCrawled": "2026-12-26T18:58:22.926418712Z"
+          }
+        },
+        "crawlIntervalMinutes": 5,
+        "redisTtlMinutes": 15
+      }
+    }
+  },
+  {
+    "server": "cm-market",
+    "tool": "cm_get_stock_quote",
+    "args": {
+      "symbol": "RELIANCE"
+    },
+    "capturedAt": "2026-12-26T19:02:06.864Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "updatedAt": "2026-12-26T19:01:32.409779473Z",
+        "stock": {
+          "type": "CM",
+          "symbol": "RELIANCE",
+          "series": "EQ",
+          "openPrice": 1235,
+          "highPrice": 1235.6,
+          "lowPrice": 1223,
+          "preClosePrice": 1235,
+          "lastTradedPrice": 1228.8,
+          "indicativeClosePrice": 0,
+          "change": -6.2,
+          "perChange": -0.5,
+          "volume": 8846107,
+          "value": 1086.160401888,
+          "fiftyTwoWeekHigh": 1611.8,
+          "fiftyTwoWeekLow": 1152.2,
+          "perChange30d": -10.56,
+          "latestTimestamp": "2026-12-24 16:00:28"
+        }
+      }
+    }
+  },
+  {
+    "server": "cm-market",
+    "tool": "cm_get_closing_bell",
+    "args": {},
+    "capturedAt": "2026-12-26T19:02:07.873Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "nseTimestamp": "24-Dec-2026 15:40:00",
+        "updatedAt": "2026-12-26T19:01:37.049544605Z",
+        "final": true,
+        "date": "Thursday, 24 December 2026",
+        "time": "15:40",
+        "spokenTime": "3:40 pm",
+        "hook": {
+          "name": "Nifty 50",
+          "last": 25280.4,
+          "change": -245.6,
+          "percChange": -0.96,
+          "previousClose": 25526,
+          "open": 25490.45,
+          "high": 25496.25,
+          "low": 25253,
+          "highVsPreviousClose": -29.75,
+          "lowVsPreviousClose": -273,
+          "closeBelowHigh": 215.85,
+          "closeAboveLow": 27.4,
+          "dayRange": 243.25
+        },
+        "scoreboard": [
+          {
+            "name": "Nifty Bank",
+            "last": 62977.1,
+            "change": -13.4,
+            "percChange": -0.02
+          },
+          {
+            "name": "Nifty Midcap 150",
+            "last": 22295.55,
+            "change": -206.65,
+            "percChange": -0.92
+          },
+          "... 1 more"
+        ],
+        "sectors": {
+          "count": 23,
+          "rose": 0,
+          "fell": 23,
+          "unchanged": 0,
+          "villain": {
+            "name": "Nifty MidSmall IT and Telecom",
+            "last": 9944.9,
+            "change": -278.2,
+            "percChange": -2.72
+          }
+        },
+        "breadth": {
+          "count": 2653,
+          "advanced": 1035,
+          "declined": 1579,
+          "unchanged": 39
+        },
+        "niftyMovers": {
+          "index": "Nifty 50",
+          "gainers": [
+            {
+              "name": "Adani Enterprises",
+              "symbol": "ADANIENT",
+              "lastPrice": 2286.8,
+              "percChange": 1.19
+            },
+            {
+              "name": "Grasim Industries",
+              "symbol": "GRASIM",
+              "lastPrice": 3123.4,
+              "percChange": 0.66
+            },
+            "... 1 more"
+          ],
+          "losers": [
+            {
+              "name": "Tech Mahindra",
+              "symbol": "TECHM",
+              "lastPrice": 890.7,
+              "percChange": -3.61
+            },
+            {
+              "name": "Hindustan Unilever",
+              "symbol": "HINDUNILVR",
+              "lastPrice": 2125,
+              "percChange": -2.92
+            },
+            "... 1 more"
+          ]
+        },
+        "mostActive": {
+          "byValue": [
+            {
+              "name": "Jubilant Ingrevia",
+              "symbol": "JUBLINGREA",
+              "lastPrice": 660.1,
+              "percChange": 14.49,
+              "valueCrore": 2216.7
+            },
+            {
+              "name": "Gujarat Mineral Development Corporation",
+              "symbol": "GMDCLTD",
+              "lastPrice": 452.5,
+              "percChange": 5.28,
+              "valueCrore": 2047.32
+            }
+          ],
+          "byVolume": [
+            {
+              "name": "Oravel Stays",
+              "symbol": "PRISMOYO",
+              "lastPrice": 17.5,
+              "percChange": 16.12,
+              "volume": 107.34,
+              "volumeUnit": "crore shares"
+            },
+            {
+              "name": "Yes Bank",
+              "symbol": "YESBANK",
+              "lastPrice": 19.69,
+              "percChange": 6.61,
+              "volume": 49.04,
+              "volumeUnit": "crore shares"
+            }
+          ]
+        },
+        "fiftyTwoWeek": {
+          "period": "52-week",
+          "newHighs": 35,
+          "newLows": 138,
+          "highs": [
+            {
+              "name": "Oravel Stays",
+              "symbol": "PRISMOYO",
+              "lastPrice": 17.5,
+              "percChange": 16.12,
+              "belowHighPct": 1.96
+            },
+            {
+              "name": "Data Patterns (India)",
+              "symbol": "DATAPATTNS",
+              "lastPrice": 5225.6,
+              "percChange": 0.15,
+              "belowHighPct": 3.05
+            }
+          ],
+          "lows": [
+            {
+              "name": "Clean Science and Technology",
+              "symbol": "CLEAN",
+              "lastPrice": 629,
+              "percChange": 3.49,
+              "aboveLowPct": 4.12
+            },
+            {
+              "name": "Astral",
+              "symbol": "ASTRAL",
+              "lastPrice": 1132,
+              "percChange": -3.06,
+              "aboveLowPct": 1.05
+            }
+          ]
+        },
+        "vix": {
+          "name": "India VIX",
+          "last": 12.66,
+          "change": -0.41,
+          "percChange": -3.19
+        },
+        "marketCap": {
+          "lakhCrore": 502,
+          "trillionUsd": 5.41,
+          "asOf": "24 December 2026",
+          "current": true
+        },
+        "turnover": {
+          "equityCashCrore": 91105,
+          "equityFuturesCrore": 321580,
+          "equityOptionsPremiumCrore": 40152
+        },
+        "investors": {
+          "crore": 28.08,
+          "asOf": "25 December 2026"
+        },
+        "notAvailable": [
+          "ipo"
+        ]
+      }
+    }
+  },
+  {
+    "server": "cm-market",
+    "tool": "cm_get_index_quote",
+    "args": {
+      "indexName": "NIFTY IT"
+    },
+    "capturedAt": "2026-12-26T19:02:08.836Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "nseTimestamp": "24-Dec-2026 15:40:00",
+        "updatedAt": "2026-12-26T19:01:37.049544605Z",
+        "group": "sectoral",
+        "index": {
+          "indexName": "NIFTY IT",
+          "last": 31582.5,
+          "previousClose": 32353.1,
+          "change": -770.6,
+          "percChange": -2.38,
+          "open": 32340.9,
+          "high": 32408.4,
+          "low": 31504.15,
+          "indicativeClose": 31541.7,
+          "yearHigh": 40301.4,
+          "yearLow": 25699.1,
+          "timeVal": "24-Dec-2026 15:50",
+          "comparisons": {
+            "oneWeekAgo": {
+              "baseDate": "18-Dec-2026",
+              "baseValue": 32692.7,
+              "changePct": -3.4
+            },
+            "oneMonthAgo": {
+              "baseDate": "25-Nov-2026",
+              "baseValue": 32207.55,
+              "changePct": -1.94
+            },
+            "oneYearAgo": {
+              "baseDate": "24-Dec-2025",
+              "baseValue": 38974.8,
+              "changePct": -18.97
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "server": "cm-market",
+    "tool": "cm_get_open_bell",
+    "args": {},
+    "capturedAt": "2026-12-26T19:02:09.871Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "nseTimestamp": "24-Dec-2026 15:40:00",
+        "updatedAt": "2026-12-26T19:01:37.049544605Z",
+        "live": false,
+        "date": "Thursday, 24 December 2026",
+        "spokenTime": "3:40 pm",
+        "benchmark": {
+          "name": "Nifty 50",
+          "last": 25280.4,
+          "change": -245.6,
+          "percChange": -0.96,
+          "open": 25490.45,
+          "previousClose": 25526,
+          "openingGap": {
+            "direction": "below",
+            "points": 35.55
+          }
+        },
+        "indices": [
+          {
+            "name": "Nifty Bank",
+            "last": 62977.1,
+            "change": -13.4,
+            "percChange": -0.02,
+            "aheadOfNifty50": true
+          },
+          {
+            "name": "Nifty Next 50",
+            "last": 71616.1,
+            "change": -636.85,
+            "percChange": -0.88,
+            "aheadOfNifty50": true
+          }
+        ],
+        "breadth": {
+          "count": 2653,
+          "advanced": 1035,
+          "declined": 1579,
+          "unchanged": 39
+        },
+        "niftyMovers": {
+          "index": "Nifty 50",
+          "gainers": [
+            {
+              "name": "Adani Enterprises",
+              "symbol": "ADANIENT",
+              "lastPrice": 2286.8,
+              "percChange": 1.19
+            },
+            {
+              "name": "Grasim Industries",
+              "symbol": "GRASIM",
+              "lastPrice": 3123.4,
+              "percChange": 0.66
+            },
+            "... 1 more"
+          ],
+          "losers": [
+            {
+              "name": "Tech Mahindra",
+              "symbol": "TECHM",
+              "lastPrice": 890.7,
+              "percChange": -3.61
+            },
+            {
+              "name": "Hindustan Unilever",
+              "symbol": "HINDUNILVR",
+              "lastPrice": 2125,
+              "percChange": -2.92
+            },
+            "... 1 more"
+          ]
+        },
+        "usdInrFutures": {
+          "last": 92.99,
+          "expiry": "29 December 2026"
+        },
+        "notAvailable": []
+      }
+    }
+  },
+  {
+    "server": "cm-market",
+    "tool": "cm_get_sme_stocks",
+    "args": {
+      "limit": 5,
+      "symbolFilter": ""
+    },
+    "capturedAt": "2026-12-26T19:02:10.889Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "segment": "SME",
+        "updatedAt": "2026-12-26T19:01:32.409779473Z",
+        "returned": 5,
+        "stocks": [
+          {
+            "type": "SME",
+            "symbol": "CHAVDA",
+            "series": "ST",
+            "openPrice": 49,
+            "highPrice": 49.25,
+            "lowPrice": 47.5,
+            "preClosePrice": 47,
+            "lastTradedPrice": 47.5,
+            "indicativeClosePrice": 0,
+            "change": 0.5,
+            "perChange": 1.06,
+            "volume": 22000,
+            "value": 0.106634,
+            "fiftyTwoWeekHigh": 84,
+            "fiftyTwoWeekLow": 40.3,
+            "perChange30d": 2.15,
+            "latestTimestamp": "2026-12-24 15:58:16"
+          },
+          {
+            "type": "SME",
+            "symbol": "HOLMARC",
+            "series": "SM",
+            "openPrice": 123.95,
+            "highPrice": 123.95,
+            "lowPrice": 111,
+            "preClosePrice": 131.95,
+            "lastTradedPrice": 111,
+            "indicativeClosePrice": 0,
+            "change": -20.95,
+            "perChange": -15.88,
+            "volume": 1500,
+            "value": 0.0176205,
+            "fiftyTwoWeekHigh": 154,
+            "fiftyTwoWeekLow": 60.05,
+            "perChange30d": -17.99,
+            "latestTimestamp": "2026-12-24 15:58:16"
+          },
+          "... 3 more"
+        ]
+      }
+    }
+  },
+  {
+    "server": "cm-market",
+    "tool": "cm_get_market_wrap",
+    "args": {},
+    "capturedAt": "2026-12-26T19:02:11.869Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "nseTimestamp": "24-Dec-2026 15:40:00",
+        "updatedAt": "2026-12-26T19:01:37.049544605Z",
+        "final": true,
+        "date": "Thursday, 24 December 2026",
+        "time": "15:40",
+        "spokenTime": "3:40 pm",
+        "benchmark": {
+          "name": "Nifty 50",
+          "last": 25280.4,
+          "change": -245.6,
+          "percChange": -0.96
+        },
+        "keyBenchmarks": [
+          {
+            "name": "Nifty Bank",
+            "last": 62977.1,
+            "change": -13.4,
+            "percChange": -0.02
+          },
+          {
+            "name": "Nifty Midcap 150",
+            "last": 22295.55,
+            "change": -206.65,
+            "percChange": -0.92
+          },
+          "... 1 more"
+        ],
+        "sectoral": {
+          "count": 21,
+          "gainers": [],
+          "losers": [
+            {
+              "name": "Nifty MidSmall IT and Telecom",
+              "last": 9944.9,
+              "change": -278.2,
+              "percChange": -2.72
+            },
+            {
+              "name": "Nifty IT",
+              "last": 31582.5,
+              "change": -770.6,
+              "percChange": -2.38
+            }
+          ]
+        },
+        "equityIndices": {
+          "count": 123,
+          "rose": 1,
+          "fell": 121,
+          "unchanged": 1,
+          "topGainer": {
+            "name": "Nifty Waves",
+            "last": 1709,
+            "change": 0.7,
+            "percChange": 0.04
+          },
+          "topLoser": {
+            "name": "Nifty MidSmall IT and Telecom",
+            "last": 9944.9,
+            "change": -278.2,
+            "percChange": -2.72
+          },
+          "leftOut": [
+            "INDIA VIX",
+            "NIFTY50 TR 2X LEV",
+            "... 3 more"
+          ]
+        },
+        "stocks": {
+          "segment": "mainboard",
+          "series": [
+            "EQ"
+          ],
+          "count": 2653,
+          "advanced": 1035,
+          "declined": 1579,
+          "unchanged": 39,
+          "updatedAt": "2026-12-26T19:01:27.430250647Z"
+        },
+        "niftyMovers": {
+          "index": "Nifty 50",
+          "gainers": [
+            {
+              "name": "Adani Enterprises",
+              "symbol": "ADANIENT",
+              "lastPrice": 2286.8,
+              "percChange": 1.19
+            },
+            {
+              "name": "Grasim Industries",
+              "symbol": "GRASIM",
+              "lastPrice": 3123.4,
+              "percChange": 0.66
+            },
+            "... 1 more"
+          ],
+          "losers": [
+            {
+              "name": "Tech Mahindra",
+              "symbol": "TECHM",
+              "lastPrice": 890.7,
+              "percChange": -3.61
+            },
+            {
+              "name": "Hindustan Unilever",
+              "symbol": "HINDUNILVR",
+              "lastPrice": 2125,
+              "percChange": -2.92
+            },
+            "... 1 more"
+          ]
+        },
+        "mostActive": {
+          "byValue": [
+            {
+              "name": "Jubilant Ingrevia",
+              "symbol": "JUBLINGREA",
+              "lastPrice": 660.1,
+              "percChange": 14.49,
+              "valueCrore": 2216.7
+            },
+            {
+              "name": "Gujarat Mineral Development Corporation",
+              "symbol": "GMDCLTD",
+              "lastPrice": 452.5,
+              "percChange": 5.28,
+              "valueCrore": 2047.32
+            }
+          ],
+          "byVolume": [
+            {
+              "name": "Oravel Stays",
+              "symbol": "PRISMOYO",
+              "lastPrice": 17.5,
+              "percChange": 16.12,
+              "volume": 107.34,
+              "volumeUnit": "crore shares"
+            },
+            {
+              "name": "Yes Bank",
+              "symbol": "YESBANK",
+              "lastPrice": 19.69,
+              "percChange": 6.61,
+              "volume": 49.04,
+              "volumeUnit": "crore shares"
+            }
+          ]
+        },
+        "fiftyTwoWeek": {
+          "period": "52-week",
+          "newHighs": 35,
+          "newLows": 138,
+          "highs": [
+            {
+              "name": "Oravel Stays",
+              "symbol": "PRISMOYO",
+              "lastPrice": 17.5,
+              "percChange": 16.12,
+              "yearHigh": 17.85,
+              "belowHighPct": 1.96
+            },
+            {
+              "name": "Data Patterns (India)",
+              "symbol": "DATAPATTNS",
+              "lastPrice": 5225.6,
+              "percChange": 0.15,
+              "yearHigh": 5390,
+              "belowHighPct": 3.05
+            }
+          ],
+          "lows": [
+            {
+              "name": "Clean Science and Technology",
+              "symbol": "CLEAN",
+              "lastPrice": 629,
+              "percChange": 3.49,
+              "yearLow": 604.1,
+              "aboveLowPct": 4.12
+            },
+            {
+              "name": "Astral",
+              "symbol": "ASTRAL",
+              "lastPrice": 1132,
+              "percChange": -3.06,
+              "yearLow": 1120.2,
+              "aboveLowPct": 1.05
+            }
+          ]
+        },
+        "vix": {
+          "name": "India VIX",
+          "last": 12.66,
+          "change": -0.41,
+          "percChange": -3.19
+        },
+        "notAvailable": []
+      }
+    }
+  },
+  {
+    "server": "cm-market",
+    "tool": "cm_get_live_losers",
+    "args": {},
+    "capturedAt": "2026-12-26T19:02:12.841Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "index": "loosers",
+        "updatedAt": "2026-12-26T18:58:17.523827530Z",
+        "data": {
+          "legends": [
+            [
+              "NIFTY",
+              "NIFTY 50"
+            ],
+            [
+              "BANKNIFTY",
+              "BANK NIFTY"
+            ],
+            "... 5 more"
+          ],
+          "NIFTY": {
+            "data": [
+              {
+                "symbol": "TECHM",
+                "series": "EQ",
+                "open_price": 920,
+                "high_price": 924,
+                "low_price": 886.85,
+                "ltp": 890.7,
+                "nearWKH": 9.010113392583513,
+                "nearWKL": -36.59995399125834,
+                "prev_price": 924.1,
+                "net_price": -3.61,
+                "trade_quantity": "43.70 L",
+                "turnover": "392.14 Cr",
+                "market_type": "N",
+                "ca_ex_dt": "30-Nov-2026",
+                "ca_purpose": "Bonus 1:1",
+                "perChange": -3.61
+              },
+              {
+                "symbol": "HINDUNILVR",
+                "series": "EQ",
+                "open_price": 2180,
+                "high_price": 2180,
+                "low_price": 2115.6,
+                "ltp": 2125,
+                "nearWKH": 14.300693660267784,
+                "nearWKL": -20.86224547833011,
+                "prev_price": 2189,
+                "net_price": -2.92,
+                "trade_quantity": "10.73 L",
+                "turnover": "228.98 Cr",
+                "market_type": "N",
+                "ca_ex_dt": "12-Nov-2026",
+                "ca_purpose": "Interim Dividend - Rs 19 Per Share",
+                "perChange": -2.92
+              },
+              "... 18 more"
+            ],
+            "timestamp": "24-Dec-2026 16:00:00"
+          },
+          "BANKNIFTY": {
+            "data": [
+              {
+                "symbol": "BANKBARODA",
+                "series": "EQ",
+                "open_price": 294,
+                "high_price": 296.15,
+                "low_price": 291.9,
+                "ltp": 294.5,
+                "nearWKH": 9.523809523809524,
+                "nearWKL": -31.57894736842105,
+                "prev_price": 294.7,
+                "net_price": -0.07,
+                "trade_quantity": "33.47 L",
+                "turnover": "98.31 Cr",
+                "market_type": "N",
+                "ca_ex_dt": "05-Jun-2026",
+                "ca_purpose": "Dividend - Rs 8.50 Per Share",
+                "perChange": -0.07
+              },
+              {
+                "symbol": "PNB",
+                "series": "EQ",
+                "open_price": 142.6,
+                "high_price": 144.65,
+                "low_price": 141.51,
+                "ltp": 142.49,
+                "nearWKH": 8.946258546872004,
+                "nearWKL": -44.65989847715736,
+                "prev_price": 142.62,
+                "net_price": -0.09,
+                "trade_quantity": "159.81 L",
+                "turnover": "228.67 Cr",
+                "market_type": "N",
+                "ca_ex_dt": "12-Jun-2026",
+                "ca_purpose": "Dividend - Rs 3 Per Share",
+                "perChange": -0.09
+              },
+              "... 9 more"
+            ],
+            "timestamp": "24-Dec-2026 16:00:00"
+          },
+          "NIFTYNEXT50": {
+            "data": [
+              {
+                "symbol": "BOSCHLTD",
+                "series": "EQ",
+                "open_price": 3075,
+                "high_price": 3135,
+                "low_price": 2890,
+                "ltp": 2900,
+                "nearWKH": 11.450381679389313,
+                "nearWKL": -102.72631946871724,
+                "prev_price": 3270,
+                "net_price": -11.31,
+                "trade_quantity": "61.64 L",
+                "turnover": "1,837.90 Cr",
+                "market_type": "N",
+                "ca_ex_dt": "23-Dec-2026",
+                "ca_purpose": "Face Value Split (Sub-Division) - From Rs 10/- Per Share To Rs 2/- Per Share",
+                "perChange": -11.31
+              },
+              {
+                "symbol": "GODREJCP",
+                "series": "EQ",
+                "open_price": 870,
+                "high_price": 874.1,
+                "low_price": 845.1,
+                "ltp": 847,
+                "nearWKH": 33.51126462045686,
+                "nearWKL": -8.980957282552753,
+                "prev_price": 870,
+                "net_price": -2.64,
+                "trade_quantity": "7.47 L",
+                "turnover": "63.72 Cr",
+                "market_type": "N",
+                "ca_ex_dt": "04-Nov-2026",
+                "ca_purpose": "Interim Dividend - Rs 5 Per Share",
+                "perChange": -2.64
+              },
+              "... 18 more"
+            ],
+            "timestamp": "24-Dec-2026 16:00:00"
+          },
+          "SecGtr20": {
+            "data": [
+              {
+                "symbol": "SHALPAINTS",
+                "series": "EQ",
+                "open_price": 132.49,
+                "high_price": 132.49,
+                "low_price": 104.02,
+                "ltp": 104.99,
+                "nearWKH": 33.87706260234287,
+                "nearWKL": -198.1823345640443,
+                "prev_price": 129.61,
+                "net_price": -19,
+                "trade_quantity": "416.30 L",
+                "turnover": "445.60 Cr",
+                "market_type": "N",
+                "ca_ex_dt": "20-Sep-2024",
+                "ca_purpose": "Annual General Meeting",
+                "perChange": -19
+              },
+              {
+                "symbol": "MASKINVEST",
+                "series": "EQ",
+                "open_price": 116.02,
+                "high_price": 116.07,
+                "low_price": 116.02,
+                "ltp": 116.03,
+                "nearWKH": 40.079529022929144,
+                "nearWKL": -0.9483208630589873,
+                "prev_price": 140.73,
+                "net_price": -17.55,
+                "trade_quantity": "20",
+                "turnover": "2.32 K",
+                "market_type": "N",
+                "ca_ex_dt": "20-Sep-2024",
+                "ca_purpose": "Annual General Meeting",
+                "perChange": -17.55
+              },
+              "... 18 more"
+            ],
+            "timestamp": "24-Dec-2026 16:00:00"
+          },
+          "SecLwr20": {
+            "data": [
+              {
+                "symbol": "SAMBHAAV",
+                "series": "EQ",
+                "open_price": 5.6,
+                "high_price": 5.9,
+                "low_price": 5.01,
+                "ltp": 5.1,
+                "nearWKH": 46.76409185803758,
+                "nearWKL": -10.629067245119305,
+                "prev_price": 5.74,
+                "net_price": -11.15,
+                "trade_quantity": "97.98 K",
+                "turnover": "5.09 L",
+                "market_type": "N",
+                "ca_ex_dt": "25-Jul-2024",
+                "ca_purpose": "Annual General Meeting",
+                "perChange": -11.15
+              },
+              {
+                "symbol": "NARMADA",
+                "series": "EQ",
+                "open_price": 7.48,
+                "high_price": 7.65,
+                "low_price": 7.06,
+                "ltp": 7.06,
+                "nearWKH": 68.74723328906596,
+                "nearWKL": 0,
+                "prev_price": 7.84,
+                "net_price": -9.95,
+                "trade_quantity": "9.18 L",
+                "turnover": "65.39 L",
+                "market_type": "N",
+                "ca_ex_dt": "31-Jul-2026",
+                "ca_purpose": "Face Value Split (Sub-Division) - From Rs 10/- Per Share To Rs 5/- Per Share",
+                "perChange": -9.95
+              },
+              "... 18 more"
+            ],
+            "timestamp": "24-Dec-2026 16:00:00"
+          },
+          "FOSec": {
+            "data": [
+              {
+                "symbol": "BOSCHLTD",
+                "series": "EQ",
+                "open_price": 3075,
+                "high_price": 3135,
+                "low_price": 2890,
+                "ltp": 2900,
+                "nearWKH": 11.450381679389313,
+                "nearWKL": -102.72631946871724,
+                "prev_price": 3270,
+                "net_price": -11.31,
+                "trade_quantity": "61.64 L",
+                "turnover": "1,837.90 Cr",
+                "market_type": "N",
+                "ca_ex_dt": "23-Dec-2026",
+                "ca_purpose": "Face Value Split (Sub-Division) - From Rs 10/- Per Share To Rs 2/- Per Share",
+                "perChange": -11.31
+              },
+              {
+                "symbol": "LODHA",
+                "series": "EQ",
+                "open_price": 1251,
+                "high_price": 1255.7,
+                "low_price": 1185,
+                "ltp": 1187,
+                "nearWKH": 11.74393100115246,
+                "nearWKL": -82.39090350338046,
+                "prev_price": 1248,
+                "net_price": -4.89,
+                "trade_quantity": "10.75 L",
+                "turnover": "129.83 Cr",
+                "market_type": "N",
+                "ca_ex_dt": "07-Aug-2026",
+                "ca_purpose": "Dividend - Rs 4.25 Per Share",
+                "perChange": -4.89
+              },
+              "... 18 more"
+            ],
+            "timestamp": "24-Dec-2026 16:00:00"
+          },
+          "allSec": {
+            "data": [
+              {
+                "symbol": "SHALPAINTS",
+                "series": "EQ",
+                "open_price": 132.49,
+                "high_price": 132.49,
+                "low_price": 104.02,
+                "ltp": 104.99,
+                "nearWKH": 33.87706260234287,
+                "nearWKL": -198.1823345640443,
+                "prev_price": 129.61,
+                "net_price": -19,
+                "trade_quantity": "416.30 L",
+                "turnover": "445.60 Cr",
+                "market_type": "N",
+                "ca_ex_dt": "20-Sep-2024",
+                "ca_purpose": "Annual General Meeting",
+                "perChange": -19
+              },
+              {
+                "symbol": "MASKINVEST",
+                "series": "EQ",
+                "open_price": 116.02,
+                "high_price": 116.07,
+                "low_price": 116.02,
+                "ltp": 116.03,
+                "nearWKH": 40.079529022929144,
+                "nearWKL": -0.9483208630589873,
+                "prev_price": 140.73,
+                "net_price": -17.55,
+                "trade_quantity": "20",
+                "turnover": "2.32 K",
+                "market_type": "N",
+                "ca_ex_dt": "20-Sep-2024",
+                "ca_purpose": "Annual General Meeting",
+                "perChange": -17.55
+              },
+              "... 18 more"
+            ],
+            "timestamp": "24-Dec-2026 16:00:00"
+          }
+        },
+        "totalStocks": 7
+      }
+    }
+  },
+  {
+    "server": "cm-market",
+    "tool": "cm_get_live_indices",
+    "args": {
+      "group": "sectoral",
+      "nameFilter": ""
+    },
+    "capturedAt": "2026-12-26T19:02:13.798Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "nseTimestamp": "24-Dec-2026 15:40:00",
+        "updatedAt": "2026-12-26T19:01:37.049544605Z",
+        "returned": 21,
+        "indices": {
+          "sectoral": [
+            {
+              "indexName": "NIFTY AUTO",
+              "last": 27921.15,
+              "previousClose": 28382.9,
+              "change": -461.75,
+              "percChange": -1.63,
+              "open": 28265.3,
+              "high": 28338.4,
+              "low": 27904.45,
+              "timeVal": "24-Dec-2026 15:50"
+            },
+            {
+              "indexName": "NIFTY FINSRV25 50",
+              "last": 30065.6,
+              "previousClose": 30154.6,
+              "change": -89,
+              "percChange": -0.3,
+              "open": 30108.55,
+              "high": 30159.95,
+              "low": 30010.05,
+              "timeVal": "24-Dec-2026 15:50"
+            },
+            "... 19 more"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "server": "cm-market",
+    "tool": "nse_get_market_movers",
+    "args": {
+      "indexName": "",
+      "limit": 5
+    },
+    "capturedAt": "2026-12-26T19:02:14.812Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "segment": "allSec",
+        "gainersUpdatedAt": "2026-12-26T18:58:17.011381749Z",
+        "losersUpdatedAt": "2026-12-26T18:58:17.523827530Z",
+        "gainers": [
+          {
+            "symbol": "SUPREME",
+            "series": "EQ",
+            "ltp": 32.91,
+            "prev_price": 27.43,
+            "net_price": 19.98,
+            "perChange": 19.98,
+            "trade_quantity": "2.25 L",
+            "turnover": "72.76 L"
+          },
+          {
+            "symbol": "TRUALT",
+            "series": "EQ",
+            "ltp": 345.9,
+            "prev_price": 293.55,
+            "net_price": 17.83,
+            "perChange": 17.83,
+            "trade_quantity": "48.88 L",
+            "turnover": "154.27 Cr"
+          },
+          "... 3 more"
+        ],
+        "losers": [
+          {
+            "symbol": "SHALPAINTS",
+            "series": "EQ",
+            "ltp": 104.99,
+            "prev_price": 129.61,
+            "net_price": -19,
+            "perChange": -19,
+            "trade_quantity": "416.30 L",
+            "turnover": "445.60 Cr"
+          },
+          {
+            "symbol": "MASKINVEST",
+            "series": "EQ",
+            "ltp": 116.03,
+            "prev_price": 140.73,
+            "net_price": -17.55,
+            "perChange": -17.55,
+            "trade_quantity": "20",
+            "turnover": "2.32 K"
+          },
+          "... 3 more"
+        ]
+      }
+    }
+  },
+  {
+    "server": "cm-market",
+    "tool": "cm_get_allstocks_status",
+    "args": {},
+    "capturedAt": "2026-12-26T19:02:15.884Z",
+    "outcome": {
+      "ok": true,
+      "data": {
+        "available": true,
+        "lastCrawled": "2026-12-26T19:01:27.430250647Z",
+        "crawlIntervalMinutes": 1,
+        "segmentCounts": {
+          "EQUITY": 3189,
+          "SME": 598,
+          "CALL_AUCTION": 761,
+          "BONDS": 6618,
+          "TOTAL": 10405
+        }
+      }
+    }
+  }
+]

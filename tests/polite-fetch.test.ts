@@ -24,7 +24,7 @@ function setup(steps: Step[], options: { minIntervalMs?: number } = {}) {
       return new Response(null, { status: step.status, headers: { 'retry-after': step.retryAfter } });
     },
   });
-  return { politeFetch, startedAt };
+  return { politeFetch, startedAt, clock };
 }
 
 const networkError = (code: string) => new TypeError('fetch failed', { cause: Object.assign(new Error(code), { code }) });
@@ -95,6 +95,34 @@ describe('retries', () => {
     const { politeFetch, startedAt } = setup([networkError('ECONNRESET'), 200]);
     await expect(politeFetch('http://x', { signal: controller.signal })).rejects.toThrow();
     expect(startedAt).toHaveLength(1);
+  });
+});
+
+describe('when NSE refuses access', () => {
+  it('stops calling completely, including requests already queued', async () => {
+    let calls = 0;
+    const politeFetch = createPoliteFetch({
+      limiter: new RateLimiter(20), // Real time, so two requests are still waiting when the refusal arrives.
+      fetch: async () => {
+        calls++;
+        return new Response(null, { status: 403 });
+      },
+    });
+    const results = await Promise.allSettled([1, 2, 3].map(() => politeFetch('http://x')));
+    expect(calls).toBe(1);
+    for (const result of results) {
+      expect(result).toMatchObject({ status: 'rejected', reason: { name: 'AccessDeniedError' } });
+    }
+  });
+
+  it('tries again once the cool-down is over', async () => {
+    const { politeFetch, startedAt, clock } = setup([403, 200]);
+    await expect(politeFetch('http://x')).rejects.toThrow('Not calling it again for 15 minutes');
+    await clock.sleep(14 * 60_000);
+    await expect(politeFetch('http://x')).rejects.toThrow('for 1 minutes');
+    await clock.sleep(60_000);
+    expect((await politeFetch('http://x')).status).toBe(200);
+    expect(startedAt).toHaveLength(2);
   });
 });
 

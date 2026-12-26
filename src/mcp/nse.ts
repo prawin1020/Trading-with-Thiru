@@ -14,8 +14,11 @@ export interface Sourced<T = unknown> {
   source: { server: ServerId; tool: string; freshness: Freshness; fetchedAt: Date; cached: boolean };
 }
 
-/** NSE publishes no rate limit, so stay well below anything that could look like abuse. */
-const MIN_REQUEST_INTERVAL_MS = 1_000;
+/**
+ * At most 20 calls a minute. NSE publishes no limit, but its firewall blocked us
+ * in December 2026 after about 180 calls in under four minutes.
+ */
+const MIN_REQUEST_INTERVAL_MS = 3_000;
 
 /** Both servers share a host, so they share one limiter. */
 export function connectToNse(): Record<ServerId, McpConnection> {
@@ -37,13 +40,15 @@ export class NseClient {
     server: S,
     tool: ToolName<S>,
     args: Record<string, unknown> = {},
+    /** Overrides the server's normal cache lifetime. */
+    maxAgeMs?: number,
   ): Promise<Sourced> {
     const { freshness } = SERVERS[server];
     const key = cacheKey(server, tool, args);
 
     const hit = await this.cache.get(key);
     const cached = hit !== undefined && hit.expiresAt > this.now();
-    const entry = cached ? hit : await this.fetchAndStore(server, tool, args, key);
+    const entry = cached ? hit : await this.fetchAndStore(server, tool, args, key, maxAgeMs);
     return {
       data: entry.data,
       source: { server, tool, freshness, fetchedAt: new Date(entry.fetchedAt), cached },
@@ -54,10 +59,17 @@ export class NseClient {
     await Promise.all(SERVER_IDS.map((id) => this.connections[id].close()));
   }
 
-  private async fetchAndStore(server: ServerId, tool: string, args: Record<string, unknown>, key: string) {
+  private async fetchAndStore(
+    server: ServerId,
+    tool: string,
+    args: Record<string, unknown>,
+    key: string,
+    maxAgeMs?: number,
+  ) {
     const data = await this.connections[server].callTool(tool, args);
     const fetchedAt = this.now();
-    const entry = { fetchedAt, expiresAt: expiryFor(SERVERS[server].freshness, fetchedAt), data };
+    const expiresAt = maxAgeMs === undefined ? expiryFor(SERVERS[server].freshness, fetchedAt) : fetchedAt + maxAgeMs;
+    const entry = { fetchedAt, expiresAt, data };
     await this.cache.set(key, entry);
     return entry;
   }

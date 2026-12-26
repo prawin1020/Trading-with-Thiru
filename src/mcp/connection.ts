@@ -57,7 +57,10 @@ export class McpConnection {
       client.callTool({ name, arguments: args }, { timeout: REQUEST_TIMEOUT_MS }),
     );
     if (result.isError) throw new ToolError(`${name}: ${textOf(result) || 'no error message'}`);
-    return payloadOf(result);
+    const payload = payloadOf(result);
+    const reported = reportedError(payload);
+    if (reported !== undefined) throw new ToolError(`${name}: ${reported}`);
+    return payload;
   }
 
   async close(): Promise<void> {
@@ -97,6 +100,12 @@ export class McpConnection {
 
 function textOf(result: CallToolResult): string {
   return result.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n');
+}
+
+/** NSE reports most failures inside a successful reply, as {"error": "..."}. */
+function reportedError(payload: unknown): string | undefined {
+  if (payload === null || typeof payload !== 'object' || !('error' in payload)) return undefined;
+  return String(payload.error);
 }
 
 /** Prefers structured output, then JSON carried in a text block, then the plain text. */
