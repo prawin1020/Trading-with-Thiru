@@ -23,13 +23,15 @@ async function missingDays(db: Db): Promise<Issue[]> {
     ) WHERE abs(prev_close - stored) > 0.001 ORDER BY date DESC, symbol`;
   const barsPerDay = await db.$queryRaw<{ date: IsoDate; bars: number }[]>`SELECT date, count(*) AS bars FROM daily_bars GROUP BY date`;
   const total = new Map(barsPerDay.map((row) => [row.date, Number(row.bars)]));
+  const replaced = Map.groupBy(await db.dataIssue.findMany({ where: { kind: 'side market row' } }), (issue) => issue.subject);
+  const isExplained = ({ symbol, since, date }: (typeof gaps)[number]) => replaced.get(symbol)?.some((issue) => issue.date > since && issue.date < date);
 
   return [...Map.groupBy(gaps, (gap) => gap.date)].flatMap(([date, all]): Issue[] => {
     if (all.length >= total.get(date)! / 2) {
       const since = all[0]!.since;
       return [{ kind: 'missing session', subject: 'market', date, detail: `${all.length} of ${total.get(date)} stocks name a previous close other than their last one on record, ${since}. NSE's history lacks a session between the two days` }];
     }
-    return all.map((gap): Issue => ({ kind: 'missing day', subject: gap.symbol, date, detail: `The previous close should be ${gap.expected}, but the last one on record (${gap.since}) is ${gap.stored}` }));
+    return all.filter((gap) => !isExplained(gap)).map((gap): Issue => ({ kind: 'missing day', subject: gap.symbol, date, detail: `The previous close should be ${gap.expected}, but the last one on record (${gap.since}) is ${gap.stored}` }));
   });
 }
 
@@ -40,7 +42,15 @@ async function shortHistories(db: Db): Promise<Issue[]> {
   return rows.map(({ symbol, historyFrom }) => ({ kind: 'short history', subject: symbol, date: historyFrom, detail: 'First day with a price: a new listing, or an older company under a new symbol' }));
 }
 
-const KINDS: { kind: Issue['kind']; title: string; handling: string }[] = [
+interface Section {
+  kind: Issue['kind'];
+  title: string;
+  handling: string;
+  /** For what happens to the same stock again and again. */
+  oneLinePerSubject?: boolean;
+}
+
+const SECTIONS: Section[] = [
   {
     kind: 'missing session',
     title: "Trading sessions missing from NSE's history",
@@ -64,12 +74,14 @@ const KINDS: { kind: Issue['kind']; title: string; handling: string }[] = [
   {
     kind: 'side market row',
     title: "Another market's price in place of the share's own",
-    handling: 'The row is dropped, so the stock has no price for that day.',
+    handling:
+      "The row is dropped, so the stock has no price for that day, and a 52-week high or low set on it would be missed. If it is the newest day, screens leave the stock out until the next one. One-day changes stay right, because they use NSE's own previous close.",
+    oneLinePerSubject: true,
   },
   {
     kind: 'missing day',
     title: 'Days missing for single stocks',
-    handling: 'Nothing is filled in. One-day changes stay right, for the same reason as above.',
+    handling: 'NSE gives no reason for these. Nothing is filled in, and one-day changes stay right here too.',
   },
   {
     kind: 'revised by source',
@@ -91,10 +103,14 @@ const KINDS: { kind: Issue['kind']; title: string; handling: string }[] = [
 /** The text of docs/DATA_ISSUES.md. */
 export async function renderIssues(db: Db): Promise<string> {
   const issues = await db.dataIssue.findMany({ orderBy: [{ date: 'desc' }, { subject: 'asc' }] });
-  const sections = KINDS.map(({ kind, title, handling }) => {
+  const sections = SECTIONS.map(({ kind, title, handling, oneLinePerSubject }) => {
     const own = issues.filter((issue) => issue.kind === kind);
-    const rows = own.map((issue) => `| ${issue.date} | ${issue.subject} | ${issue.detail.replaceAll('|', '/')} |`);
-    return [`## ${title}`, '', handling, '', ...(own.length > 0 ? ['| Date | Subject | Detail |', '|---|---|---|', ...rows] : ['None found.']), ''].join('\n');
+    const lines = [...Map.groupBy(own, (issue) => (oneLinePerSubject ? issue.subject : issue)).values()];
+    const rows = lines.map(([newest, ...older]) => {
+      const alsoOn = older.length > 0 ? `. Also on ${older.map((issue) => issue.date).join(', ')}` : '';
+      return `| ${newest!.date} | ${newest!.subject} | ${newest!.detail.replaceAll('|', '/')}${alsoOn} |`;
+    });
+    return [`## ${title}`, '', handling, '', ...(rows.length > 0 ? ['| Date | Subject | Detail |', '|---|---|---|', ...rows] : ['None found.']), ''].join('\n');
   });
   return [
     '# Data issues',

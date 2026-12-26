@@ -79,6 +79,24 @@ describe('the list of data issues', () => {
     expect(text).toContain('| 2026-02-04 | C | The previous close should be 95, but the last one on record (2026-02-03) is 100 |');
     expect(text).toContain('Newest prices: 2026-02-06');
   });
+
+  it('gives a stock whose price NSE replaced one line, however often that happened', async () => {
+    const db = await testDatabase();
+    await setMembers(db, { 'Nifty 50': ['A', 'B', 'IDEA'] });
+    await saveIndexBars(db, indexBars('Nifty 50', days, () => 100), 'x', { from: days[0]!, to: days.at(-1)! });
+    await store(db, 'A');
+    await store(db, 'B');
+    const replaced = ['2026-01-28', '2026-02-04'];
+    const rising = stockBars(days, (_, i) => 100 + i)
+      .filter((bar) => !replaced.includes(bar.date))
+      .map((bar) => (bar.date === '2026-02-06' ? { ...bar, prevClose: 1 } : bar));
+    const problems = replaced.map((date) => ({ date, detail: 'A row of series T0' }));
+    await saveStockBars(db, 'IDEA', { bars: rising, problems }, 'x', { from: days[0]!, to: days.at(-1)! });
+    await findIssues(db);
+    // The day after a replaced price names a close that is not on record, which is no news. On 6 February it is.
+    expect(await db.dataIssue.findMany({ where: { kind: 'missing day' }, select: { date: true } })).toEqual([{ date: '2026-02-06' }]);
+    expect(await renderIssues(db)).toContain('| 2026-02-04 | IDEA | A row of series T0. Also on 2026-01-28 |');
+  });
 });
 
 describe("the comparison with NSE's live feed", () => {

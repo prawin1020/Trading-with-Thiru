@@ -46,7 +46,7 @@ export class NseMcpProvider implements PriceProvider {
         .sort((a, b) => (a.date < b.date ? -1 : 1)),
       problems: data.sideMarketRows.map((row) => ({
         date: row.date,
-        detail: `NSE sent a row of series ${row.series} (${row.volume.toLocaleString('en-IN')} shares) in place of the day's price`,
+        detail: `NSE sent a row of series ${row.series} (${row.volume.toLocaleString('en-IN')} ${row.volume === 1 ? 'share' : 'shares'}) in place of the day's price`,
       })),
     };
   }
