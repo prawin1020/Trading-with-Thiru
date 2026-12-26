@@ -8,7 +8,7 @@ import { addMonths } from '../src/market/dates.ts';
 import { runBackfill } from '../src/sync/backfill.ts';
 import { indicesWithHistory } from '../src/sync/config.ts';
 import { planBackfill, type WorkItem } from '../src/sync/plan.ts';
-import { saveIndexBars } from '../src/sync/store.ts';
+import { extendCoverage, saveIndexBars } from '../src/sync/store.ts';
 import { fakeProvider, indexBars, stockBars, weekdays } from './fake-provider.ts';
 import { setMembers } from './test-database.ts';
 
@@ -26,14 +26,16 @@ beforeAll(async () => {
   await old.$disconnect();
 
   const db = await openDatabase(`file:${filled}`);
-  await setMembers(db, { 'Nifty 500': ['CIPLA', 'SBIN', 'VEDL'], 'Nifty 50': ['SBIN'], 'Nifty Healthcare Index': ['CIPLA', 'TINY'] });
+  await setMembers(db, { 'Nifty Media': ['LEFT', 'TINY'] }, '2026-12-01');
+  await setMembers(db, { 'Nifty 500': ['CIPLA', 'SBIN', 'VEDL'], 'Nifty 50': ['SBIN'], 'Nifty Healthcare Index': ['CIPLA', 'TINY'], 'Nifty Media': ['TINY'] });
+  await extendCoverage(db, 'stock', 'LEFT', { from: '2026-12-23', to: '2026-12-23' }); // It was loaded before it left.
   // Up 1.10 and down 0.90 in turn: an uptrend with an RSI of 55.
   const rising = stockBars(DAYS, (_, i) => 100 + i * 0.1 + (i % 2));
   const { provider } = fakeProvider({
     today: TODAY,
-    stocks: { CIPLA: rising, SBIN: stockBars(DAYS, (_, i) => 500 - i), TINY: rising.slice(-30), VEDL: rising },
+    stocks: { CIPLA: rising, LEFT: rising, SBIN: stockBars(DAYS, (_, i) => 500 - i), TINY: rising.slice(-30), VEDL: rising },
     // Healthcare closes at its high, the others below theirs.
-    indices: Object.fromEntries(indicesWithHistory.map((index, n) => [index, indexBars(index, DAYS, (day) => (index === 'Nifty Healthcare Index' || day < TODAY ? 1_000 : 900 - n))])),
+    indices: Object.fromEntries(indicesWithHistory.map((index, n) => [index, indexBars(index, index === 'Nifty Media' ? DAYS.slice(0, -1) : DAYS, (day) => (index === 'Nifty Healthcare Index' || day < TODAY ? 1_000 : 900 - n))])),
     actions: { VEDL: [{ exDate: '2026-04-30', actionType: 'OTHER', purpose: 'Demerger', adjustmentFactor: 1 }] },
   });
   // The indices come in at 18:30, every stock an hour after the one before.
@@ -60,11 +62,12 @@ function command(name: string, args: string[], file = filled): Promise<{ code: n
 describe.concurrent('npm run screen', () => {
   it('leaders: the best sectors, then the stocks of the first', async ({ expect }) => {
     const { code, output } = await command('screen', ['leaders']);
-    expect(output).toMatch(/Top 5 of 11 sectors.*\[EOD 24 Dec 2026\]/);
+    expect(output).toMatch(/Top 5 of 10 sectors.*\[EOD 24 Dec 2026\]/);
+    expect(output).toContain('Not ranked (newest value is from 2026-12-23): Media');
     expect(output).toMatch(/1 {2}Healthcare +Nifty Healthcare Index +0\.00/);
     expect(output).toMatch(/Top 10 of 2 stocks in Nifty Healthcare Index/);
     expect(output).toMatch(/1 {2}(CIPLA|TINY) /);
-    expect(output).toContain('Source: fake, end-of-day prices of 24 Dec 2026, fetched 24 Dec 2026 18:30 IST to 24 Dec 2026 22:30 IST.');
+    expect(output).toContain('Source: fake, end-of-day prices of 24 Dec 2026, fetched 24 Dec 2026 18:30 IST to 24 Dec 2026 23:30 IST.');
     expect(output).toContain('with no call to NSE');
     expect(output).toContain('Not investment advice');
     expect(output).toContain('non-commercial use only');
@@ -76,6 +79,12 @@ describe.concurrent('npm run screen', () => {
     expect(output).toMatch(/CIPLA[^]*TINY|TINY[^]*CIPLA/);
     expect(output).toContain('TINY: first price on 13 Nov 2026, so its 52-week range covers less than a year.');
     expect(output).not.toContain('CIPLA: first price');
+  });
+
+  it('sector: says why an index has no rank', async ({ expect }) => {
+    const { output } = await command('screen', ['sector', 'media']);
+    expect(output).toContain('Not ranked (newest value is from 2026-12-23): Media');
+    expect(output).toMatch(/Its 1 stocks[^]*TINY/);
   });
 
   it('breadth: says where there is no member list', async ({ expect }) => {
@@ -101,6 +110,11 @@ describe.concurrent('npm run screen', () => {
     expect(output).toContain('fetched 24 Dec 2026 18:30 IST to 24 Dec 2026 21:30 IST.'); // Its own price came in at 21:30.
   });
 
+  it('stock: still shows one that has left its index', async ({ expect }) => {
+    const { output } = await command('screen', ['stock', 'LEFT']);
+    expect(output).toMatch(/^LEFT .*\[EOD 24 Dec 2026\]\nIn: none of the index lists any more\n/);
+  });
+
   it('refuses nonsense', async ({ expect }) => {
     expect(await command('screen', ['stock', 'GOLD'])).toEqual({ code: 1, output: expect.stringContaining('GOLD is in none of the index lists') });
     expect(await command('screen', ['sector', 'gold'])).toEqual({ code: 1, output: expect.stringContaining('Unknown sector "gold"') });
@@ -119,7 +133,7 @@ describe.concurrent('npm run sync', () => {
 
   it('backfill: does not ask again for what is loaded, only for newer days', async ({ expect }) => {
     const { output } = await command('sync', ['backfill']);
-    expect(output).toMatch(/\nDays after 24 Dec 2026, if there was trading +4 +\d+ +\d+ min\nTotal /);
+    expect(output).toMatch(/\nDays after 24 Dec 2026, if there was trading +5 +\d+ +\d+ min\nTotal /);
   });
 
   it('status and budget', async ({ expect }) => {

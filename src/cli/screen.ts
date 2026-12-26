@@ -77,11 +77,12 @@ async function printSector(db: Db, today: IsoDate): Promise<void> {
   const total = members.ranked.length + members.unranked.length;
   if (total === 0) throw new Error(`The member list of ${index} is not loaded. See: npm run constituents -- status`);
   const own = LEADER_SECTORS.find((leader) => leader.index === index);
-  const { ranked } = await rankSectors(db, today, own ? 'leaders' : 'research');
+  const { ranked, unranked } = await rankSectors(db, today, own ? 'leaders' : 'research');
   const position = ranked.findIndex((row) => row.index === index);
   console.log(`${index}   [EOD ${day(today)}]\n`);
-  if (position >= 0) console.log(`${sectorTable([ranked[position]!], position + 1)}\n`);
-  console.log(`Its ${total} stocks, nearest to the 52-week high first\n`);
+  if (position >= 0) console.log(sectorTable([ranked[position]!], position + 1));
+  else noteLeftOut('Not ranked', unranked.filter(({ name }) => name === (own?.sector ?? index)));
+  console.log(`\nIts ${total} stocks, nearest to the 52-week high first\n`);
   printMembers(members, total, today);
 }
 
@@ -125,7 +126,7 @@ async function printStock(db: Db, today: IsoDate): Promise<OneStock> {
 
   console.log(`${symbol}   ${stock.name ?? ''}   ${stock.industry ?? ''}   [EOD ${day(figures.date)}]`);
   if (figures.date < today) console.log(`No newer price than ${day(figures.date)}, while the market's newest day is ${day(today)}.`);
-  console.log(`In: ${stock.memberships.map((row) => row.index.name).sort().join(', ')}\n`);
+  console.log(`In: ${stock.memberships.map((row) => row.index.name).sort().join(', ') || 'none of the index lists any more'}\n`);
   const cross = (value: number | null) => (value === null ? 'n/a' : value > 0 ? 'crossed above today' : value < 0 ? 'crossed below today' : 'no cross today');
   const lastCross = (date: IsoDate | null) => (date ? day(date) : figures.dma50Over200Cross === null ? 'n/a' : 'none on record');
   const rows: [string, string][] = [
