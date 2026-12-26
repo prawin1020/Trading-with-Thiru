@@ -1,0 +1,24 @@
+{
+  "name": "india-screener-ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Indian market screener built on NSE's official MCP servers. Educational, not investment advice.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "discover": "tsx src/cli/discover.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/client": "^2.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "tsx": "^4.23.16",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}
