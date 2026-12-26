@@ -99,7 +99,7 @@ Advances and declines for 24 December 2026, three ways:
 ## Staying within NSE's limits
 
 NSE publishes no call limit. On 27 December 2026 its firewall refused us (HTTP 403) after about 300 calls in 14 minutes,
-some 180 of them in the last four. It let us in again within 17 minutes. The client now starts at most one call every 3
+some 180 of them in the last four. A single call 17 minutes later worked again. The client now starts at most one call every 3
 seconds, and if it is refused it stops and says to wait 15 minutes.
 
 At that pace, for Phase 2:
