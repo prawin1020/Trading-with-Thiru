@@ -103,7 +103,7 @@ describe('on a normal day', () => {
     const { db, market, provider, calls } = await setup({ symbols: names(30), today: '2026-12-21' });
     const { stocks } = market;
     market.stocks = Object.fromEntries(Object.entries(stocks).map(([name, bars]) => [name, bars.filter((bar) => bar.date <= FRIDAY)]));
-    expect(await runDaily(db, provider, evening('2026-12-21'))).toMatchObject({ incomplete: names(30), stopped: expect.stringContaining('for most stocks still an older price') });
+    await expect(runDaily(db, provider, evening('2026-12-21'))).rejects.toThrow('for most stocks still an older price');
     market.stocks = stocks;
     calls.length = 0;
     expect(await runDaily(db, provider, evening('2026-12-21'))).toMatchObject({ incomplete: [], stopped: undefined });

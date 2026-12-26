@@ -141,10 +141,11 @@ async function addLatestBars(db: Db, provider: PriceProvider, symbols: string[],
   for (let i = 0; i < lacking.length; i += provider.limits.quotesPerCall) {
     const batch = lacking.slice(i, i + provider.limits.quotesPerCall);
     const bars = await provider.latestBars(batch);
-    // One without a price for the day had no trading. If that goes for most of them, the source is not ready yet.
+    // One without a price for the day had no trading. If that goes for most of them, the source is not ready yet, and
+    // whoever carried on, the backfill included, would mark the day as done without its prices.
     const older = [...bars.values()].filter((bar) => bar.date < day);
     if (bars.size >= ENOUGH_TO_COMPARE && older.length > bars.size / 2) {
-      throw new SourceUnavailableError(`The source has the indices of ${day}, but for most stocks still an older price`);
+      throw new Error(`The source has the indices of ${day}, but for most stocks still an older price. Try again later.`);
     }
     const doubtful = fromSideMarkets(new Map([...bars].filter(([symbol]) => lacksOnlyToday(symbol))), known);
     for (const symbol of batch) {
