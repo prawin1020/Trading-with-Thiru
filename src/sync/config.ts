@@ -14,7 +14,7 @@ const schema = z.strictObject({
   tiers: z.array(z.string()).nonempty(),
   /** Indices whose history is loaded besides the sectors'. The nightly update stores all of NSE's indices anyway. */
   marketIndices: z.array(z.string()).nonempty(),
-  /** A stock that opens this far from its last close has its corporate actions checked the same night. */
+  /** A stock that opens this far from its last close, beyond the market's own move, has its corporate actions checked the same night. */
   suspiciousGapPct: z.number().positive(),
   /** Corporate actions NSE added without a visible price gap are found by asking about this many stocks a night, in turn. */
   actionRefreshesPerDay: z.int().nonnegative(),

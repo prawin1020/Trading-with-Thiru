@@ -172,6 +172,12 @@ describe('on the day of a split', () => {
     expect(await figures(db, 'ZBONUS')).toMatchObject({ date: '2026-12-21', ret1d: 0, ret1m: 0, pctFrom52wHigh: 0, unadjustedFields: null });
   });
 
+  it('checks it even if the source gives no previous close', async () => {
+    const { db, provider, calls } = await setup({ symbols: [...names(26), 'ZBONUS'], bars: { ZBONUS: halved.map((bar) => ({ ...bar, prevClose: null })) }, today: '2026-12-21' });
+    await runDaily(db, provider, evening('2026-12-21'));
+    expect(calls.find((call) => call.startsWith('actions'))).toBe('actions ZBONUS');
+  });
+
   it('checks it before the days that other stocks lack, which may use up the budget', async () => {
     const { db, provider, calls } = await setup({ symbols: ['A', 'ZBONUS'], bars: { ZBONUS: halved }, today: '2026-12-21' });
     await db.syncState.updateMany({ where: { name: 'A' }, data: { coveredTo: '2026-12-17' } });
@@ -188,6 +194,29 @@ describe('on the day of a split', () => {
     expect(await figures(db, 'ABONUS')).toMatchObject({ date: '2026-12-22', ret1m: 0, unadjustedFields: null });
   });
 
+  describe('when the whole market opens 5% higher', () => {
+    const up = stockBars(DAYS, (day) => (day < '2026-12-21' ? 100 : 105));
+    const rally = async (setup: { db: Db; provider: PriceProvider }) => {
+      const { indexDay } = setup.provider;
+      setup.provider.indexDay = async (date) => (await indexDay(date)).map((bar) => (bar.date === '2026-12-21' && bar.index === BENCHMARK ? { ...bar, open: 21_000, close: 20_600, high: 21_000, pctChange: 3 } : bar));
+      return runDaily(setup.db, setup.provider, evening('2026-12-21'));
+    };
+
+    it('does not check every stock', async () => {
+      const symbols = names(30);
+      const market = await setup({ symbols, bars: Object.fromEntries(symbols.map((symbol) => [symbol, up])), today: '2026-12-21' });
+      expect(await rally(market)).toMatchObject({ actionsChecked: syncConfig.actionRefreshesPerDay, incomplete: [] });
+      expect(await market.db.indicator.count({ where: { date: '2026-12-21', unadjustedFields: null } })).toBe(30);
+    });
+
+    it('still finds a small bonus, though its price hardly moved', async () => {
+      const oneForTen = stockBars(DAYS, (day) => (day < '2026-12-21' ? 100 : 96));
+      const market = await setup({ symbols: [...names(26), 'ZBONUS'], bars: { ZBONUS: oneForTen }, today: '2026-12-21' });
+      await rally(market);
+      expect(market.calls.find((call) => call.startsWith('actions'))).toBe('actions ZBONUS');
+    });
+  });
+
   it('marks the stock while NSE has not listed the event yet, and corrects it later', async () => {
     const { db, market, provider } = await setup({ symbols: ['ZBONUS'], bars: { ZBONUS: halved }, today: '2026-12-21' });
     await runDaily(db, provider, evening('2026-12-21'));
@@ -196,6 +225,18 @@ describe('on the day of a split', () => {
     market.today = '2026-12-22';
     await runDaily(db, provider, evening('2026-12-22'));
     expect(await figures(db, 'ZBONUS')).toMatchObject({ ret1w: 0, pctFrom52wHigh: 0, unadjustedFields: null });
+  });
+
+  it('asks only once an evening when the answer cannot be used', async () => {
+    const { db, provider, calls, hooks } = await setup({ symbols: ['ZBONUS'], bars: { ZBONUS: halved }, today: '2026-12-21' });
+    hooks.before = (call) => {
+      if (call.startsWith('actions')) throw new Error('Unexpected response');
+    };
+    await runDaily(db, provider, evening('2026-12-21'));
+    const before = calls.length;
+    await runDaily(db, provider, evening('2026-12-21'));
+    expect(calls).toHaveLength(before);
+    expect((await figures(db, 'ZBONUS')).unadjustedReason).toContain('not yet checked');
   });
 
   it('still checks the stock on the next run if the budget ended in between', async () => {

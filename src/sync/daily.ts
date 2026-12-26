@@ -4,6 +4,7 @@ import { addDays, type IsoDate } from '../market/dates.ts';
 import { SourceUnavailableError, type IndexBar, type PriceProvider, type RawBar } from '../providers/price-provider.ts';
 import { indicesWithHistory, MAX_FAILURES_IN_A_ROW, syncConfig } from './config.ts';
 import { derive } from './derive.ts';
+import { suspiciousGaps } from './gaps.ts';
 import { loadActions, loadHistory, type Kind } from './load.ts';
 import { expectedDay, stockGroups } from './plan.ts';
 import { clearError, recordError, saveIndexBars, saveStockBars } from './store.ts';
@@ -69,7 +70,7 @@ async function update(db: Db, provider: PriceProvider, symbols: string[], now: n
   await renewActions(await stocksWithUncheckedGaps(db));
   await forEach(db, 'stock', await behind(db, 'stock', symbols, day), async (symbol) => {
     await catchUp(db, provider, 'stock', symbol, day);
-    if ((await stocksWithUncheckedGaps(db, symbol)).length > 0) {
+    if ((await stocksWithUncheckedGaps(db)).includes(symbol)) {
       await loadActions(db, provider, symbol, day);
       result.actionsChecked++;
     }
@@ -194,15 +195,10 @@ function fromSideMarkets(bars: Map<string, RawBar>, known: Map<string, RecentTra
   return new Set([...thin, ...(sessionMissing ? [] : disputed)].map(({ symbol }) => symbol));
 }
 
-/** Those that opened far from their last close since their corporate actions were fetched. It may have been a split. */
-async function stocksWithUncheckedGaps(db: Db, only: string | null = null): Promise<string[]> {
-  const rows = await db.$queryRaw<{ symbol: string }[]>`
-    SELECT DISTINCT b.symbol FROM daily_bars b
-    JOIN sync_state s ON s.kind = 'stock' AND s.name = b.symbol AND s.error IS NULL
-    WHERE (${only} IS NULL OR b.symbol = ${only}) AND b.date > s.actions_to AND b.prev_close > 0
-      AND abs((CASE WHEN b.open > 0 THEN b.open ELSE b.close END) / b.prev_close - 1) * 100 >= ${syncConfig.suspiciousGapPct}
-    ORDER BY b.symbol`;
-  return rows.map((row) => row.symbol);
+/** Those that may have been split since their corporate actions were fetched. */
+async function stocksWithUncheckedGaps(db: Db): Promise<string[]> {
+  const gaps = await suspiciousGaps(db, { unchecked: true });
+  return [...new Set(gaps.filter((gap) => !gap.failed).map((gap) => gap.symbol))];
 }
 
 /** A few stocks a night in turn, because some events leave no visible gap and NSE adds others late. */

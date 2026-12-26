@@ -3,6 +3,7 @@ import type { Db } from '../db/client.ts';
 import { addMonths, type IsoDate } from '../market/dates.ts';
 import type { PriceProvider } from '../providers/price-provider.ts';
 import { indicesWithHistory, syncConfig } from './config.ts';
+import { suspiciousGaps } from './gaps.ts';
 import { chunksNeeded, expectedDay, stockGroups } from './plan.ts';
 
 /** Opening an MCP session takes three requests before the first tool can be called. */
@@ -58,12 +59,11 @@ export interface GapChecks {
   mostOn: IsoDate;
 }
 
-/** How many stocks a day opened so far from their last close that their corporate actions have to be checked. */
+/** How many stocks a day opened so far from their last close that their corporate actions had to be checked. */
 export async function gapChecks(db: Db): Promise<GapChecks | undefined> {
-  const days = await db.$queryRaw<{ date: IsoDate; gaps: bigint }[]>`
-    SELECT date, sum(prev_close > 0 AND abs((CASE WHEN open > 0 THEN open ELSE close END) / prev_close - 1) * 100 >= ${syncConfig.suspiciousGapPct}) AS gaps
-    FROM daily_bars GROUP BY date ORDER BY gaps DESC`;
-  const [worst] = days;
+  const gaps = await suspiciousGaps(db);
+  const [worst] = [...Map.groupBy(gaps, (gap) => gap.date)].sort(([, a], [, b]) => b.length - a.length);
   if (!worst) return undefined;
-  return { average: days.reduce((sum, day) => sum + Number(day.gaps), 0) / days.length, most: Number(worst.gaps), mostOn: worst.date };
+  const days = await db.dailyBar.groupBy({ by: ['date'] });
+  return { average: gaps.length / days.length, most: worst[1].length, mostOn: worst[0] };
 }

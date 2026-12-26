@@ -228,7 +228,7 @@ async function printBudget(db: Db): Promise<void> {
   console.log(`\nCalls to NSE, at one every ${syncConfig.secondsBetweenCalls} seconds. * is more than the daily budget of ${syncConfig.dailyCallBudget}.`);
   const gaps = await gapChecks(db);
   if (gaps) {
-    console.log(`Each stock that opens ${syncConfig.suspiciousGapPct}% or more away from its last close costs one more: ${gaps.average.toFixed(1)} on an average day so far, ${gaps.most} on the worst (${day(gaps.mostOn)}).`);
+    console.log(`Each stock that opens ${syncConfig.suspiciousGapPct}% or more away from its last close, beyond the market's own move, costs one more: ${gaps.average.toFixed(1)} on an average day so far, ${gaps.most} on the worst (${day(gaps.mostOn)}).`);
   }
   const over = rows.find((row) => row.normalDay > syncConfig.dailyCallBudget);
   if (over) console.log(`The nightly update does not fit the budget from ${over.universe} on. Take that list out of "tiers" in config/sync.json, or raise the budget.`);

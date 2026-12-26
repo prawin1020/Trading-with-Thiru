@@ -47,6 +47,9 @@ describe('the budget table', () => {
     await saveStockBars(db, 'A', { bars: [rawBar('2026-12-23', 100), rawBar(TODAY, 105, { prevClose: 100 })] }, 'x', days);
     await saveStockBars(db, 'B', { bars: [rawBar('2026-12-23', 100), rawBar(TODAY, 90, { open: 0, prevClose: 100 })] }, 'x', days);
     expect(await gapChecks(db)).toEqual({ average: 1, most: 2, mostOn: TODAY });
+    // The market opened 5% higher as well, so only B stands out.
+    await saveIndexBars(db, [{ ...indexBars('Nifty 50', [TODAY], () => 102)[0]!, open: 105, pctChange: 2 }], 'x', { from: TODAY, to: TODAY });
+    expect(await gapChecks(db)).toEqual({ average: 0.5, most: 1, mostOn: TODAY });
   });
 });
 

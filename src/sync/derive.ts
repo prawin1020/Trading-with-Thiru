@@ -1,9 +1,9 @@
 import { BENCHMARK } from '../db/calendar.ts';
 import type { Db } from '../db/client.ts';
-import { adjustForSplits, findBreaks, openingGapPct, type Bar, type Break } from '../market/adjust.ts';
+import { adjustForSplits, findBreaks, type Bar, type Break } from '../market/adjust.ts';
 import type { IsoDate } from '../market/dates.ts';
 import { computeIndicators } from '../market/indicators.ts';
-import { syncConfig } from './config.ts';
+import { suspiciousGaps, type Gap } from './gaps.ts';
 import { recordIssues, type Issue } from './store.ts';
 
 /**
@@ -16,12 +16,13 @@ import { recordIssues, type Issue } from './store.ts';
  */
 export async function derive(db: Db, symbols: string[]): Promise<{ upToDate: number }> {
   const benchmark = await db.indexBar.findMany({ where: { index: { name: BENCHMARK } }, orderBy: { date: 'asc' }, select: { date: true, close: true } });
+  const unchecked = Map.groupBy(await suspiciousGaps(db, { unchecked: true }), (gap) => gap.symbol);
   let upToDate = 0;
-  for (const symbol of symbols) if (await deriveOne(db, symbol, benchmark)) upToDate++;
+  for (const symbol of symbols) if (await deriveOne(db, symbol, benchmark, unchecked.get(symbol) ?? [])) upToDate++;
   return { upToDate };
 }
 
-async function deriveOne(db: Db, symbol: string, benchmark: { date: IsoDate; close: number }[]): Promise<boolean> {
+async function deriveOne(db: Db, symbol: string, benchmark: { date: IsoDate; close: number }[], uncheckedGaps: Gap[]): Promise<boolean> {
   const state = await db.syncState.findUnique({ where: { kind_name: { kind: 'stock', name: symbol } } });
   if (!state?.actionsFrom || !state.actionsTo || !state.coveredTo) return false;
 
@@ -32,7 +33,9 @@ async function deriveOne(db: Db, symbol: string, benchmark: { date: IsoDate; clo
   const actions = await db.corporateAction.findMany({ where: { symbol }, orderBy: { exDate: 'asc' } });
   const events = actions.map(({ exDate, actionType, purpose, factor }) => ({ exDate, actionType, purpose, adjustmentFactor: factor }));
   const { bars, applied, ignored } = adjustForSplits(raw.map(toBar), events);
-  const breaks = merged(findBreaks(bars, events), uncheckedGaps(bars, state.actionsTo)).filter((b) => b.date > bars[0]!.date && b.date <= last.date);
+  // A split shows as a gap, so one stays suspect until the corporate actions have been fetched again.
+  const suspects = uncheckedGaps.map(({ date, gap }) => ({ date, reason: `${gap.toFixed(1)}% opening gap not yet checked against corporate actions` }));
+  const breaks = merged(findBreaks(bars, events), suspects).filter((b) => b.date > bars[0]!.date && b.date <= last.date);
 
   const adjustments = [
     ...withCumulativeFactors(applied).map((a) => ({ symbol, exDate: a.exDate, status: 'applied', factor: a.factor, cumulativeFactor: a.cumulativeFactor, reason: a.reason })),
@@ -59,16 +62,6 @@ async function deriveOne(db: Db, symbol: string, benchmark: { date: IsoDate; clo
 }
 
 const toBar = ({ date, open, high, low, close, volume }: Bar): Bar => ({ date, open, high, low, close, volume });
-
-/** A split shows as a gap, so a large one stays suspect until the corporate actions have been fetched again. */
-function uncheckedGaps(bars: Bar[], actionsCheckedTo: IsoDate): Break[] {
-  return bars.flatMap((bar, i) => {
-    if (i === 0 || bar.date <= actionsCheckedTo) return [];
-    const gap = openingGapPct(bar, bars[i - 1]!.close);
-    if (Math.abs(gap) < syncConfig.suspiciousGapPct) return [];
-    return [{ date: bar.date, reason: `${gap.toFixed(1)}% opening gap not yet checked against corporate actions` }];
-  });
-}
 
 function withCumulativeFactors<T extends { exDate: IsoDate; factor: number }>(applied: T[]): (T & { cumulativeFactor: number })[] {
   let cumulativeFactor = 1;
