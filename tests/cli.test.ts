@@ -8,7 +8,7 @@ import { addMonths } from '../src/market/dates.ts';
 import { runBackfill } from '../src/sync/backfill.ts';
 import { indicesWithHistory } from '../src/sync/config.ts';
 import { planBackfill, type WorkItem } from '../src/sync/plan.ts';
-import { extendCoverage, saveIndexBars } from '../src/sync/store.ts';
+import { extendCoverage, recordIssues, saveIndexBars } from '../src/sync/store.ts';
 import { fakeProvider, indexBars, stockBars, weekdays } from './fake-provider.ts';
 import { setMembers } from './test-database.ts';
 
@@ -49,6 +49,8 @@ beforeAll(async () => {
   };
   await runBackfill(db, provider, await planBackfill(db, provider.limits, TODAY, 13), { onDone, onFailed() {}, onWait() {}, sleep: async () => {} });
   vi.useRealTimers();
+  const live = ['Nifty Healthcare Index', 'CIPLA'].map((subject) => ({ kind: 'live feed disagrees' as const, subject, date: TODAY, detail: '52-week high: 1.00 from daily bars, 2.00 live' }));
+  await db.$transaction(recordIssues(db, live));
   await db.$disconnect();
 }, 30_000);
 
@@ -67,6 +69,7 @@ describe.concurrent('npm run screen', () => {
     expect(output).toContain('Not ranked (newest value is from 2026-12-23): Media');
     expect(output).toMatch(/1 {2}Healthcare +Nifty Healthcare Index +0\.00/);
     expect(output).toMatch(/Top 10 of 2 stocks in Nifty Healthcare Index/);
+    for (const name of ['Nifty Healthcare Index', 'CIPLA']) expect(output).toContain(`${name}: NSE's live feed disagreed on 24 Dec 2026. 52-week high: 1.00 from daily bars, 2.00 live`);
     expect(output).toMatch(/1 {2}(CIPLA|TINY) /);
     expect(output).toContain('Source: fake, end-of-day prices of 24 Dec 2026, fetched 24 Dec 2026 18:30 IST to 24 Dec 2026 23:30 IST.');
     expect(output).toContain('with no call to NSE');
@@ -78,6 +81,7 @@ describe.concurrent('npm run screen', () => {
   it('sector: every stock, found by the plain name', async ({ expect }) => {
     const { output } = await command('screen', ['sector', 'healthcare']);
     expect(output).toMatch(/CIPLA[^]*TINY|TINY[^]*CIPLA/);
+    expect(output.match(/live feed disagreed/g)).toHaveLength(2); // the index and CIPLA
     expect(output).toContain('TINY: first price on 13 Nov 2026, so its 52-week range covers less than a year.');
     expect(output).not.toContain('CIPLA: first price');
     expect(output).toContain("Days of the past year missing from NSE's history: CIPLA 1. A high or low on them would be unknown.");

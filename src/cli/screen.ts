@@ -65,6 +65,7 @@ async function printLeaders(db: Db, today: IsoDate): Promise<void> {
   if (!first || !top) throw new Error(`No sector can be ranked: ${unranked.map(({ name, reason }) => `${name}: ${reason}`).join('; ')}`);
   console.log(`Top 5 of ${ranked.length} sectors, nearest to the 52-week high first   [EOD ${day(today)}]\n`);
   console.log(sectorTable(ranked.slice(0, 5)));
+  await noteLiveFeed(db, ranked.slice(0, 5).flatMap(({ index, subSectors }) => [index, ...subSectors.map((sub) => sub.index)]));
   noteLeftOut('Not ranked', unranked);
   console.log(`\nTop 10 of ${top.ranked.length + top.unranked.length} stocks in ${first.index}, by the same measure   [EOD ${day(today)}]\n`);
   await printMembers(db, top, 10, today);
@@ -82,6 +83,7 @@ async function printSector(db: Db, today: IsoDate): Promise<void> {
   console.log(`${index}   [EOD ${day(today)}]\n`);
   if (position >= 0) console.log(sectorTable([ranked[position]!], position + 1));
   else noteLeftOut('Not ranked', unranked.filter(({ name }) => name === (own?.sector ?? index)));
+  await noteLiveFeed(db, [index]);
   console.log(`\nIts ${total} stocks, nearest to the 52-week high first\n`);
   await printMembers(db, members, total, today);
 }
@@ -204,6 +206,12 @@ function noteLeftOut(what: string, rows: LeftOut[]): void {
   }
 }
 
+/** Where NSE's live feed gave another 52-week range at the last crosscheck. The daily bars are used all the same. */
+async function noteLiveFeed(db: Db, names: string[]): Promise<void> {
+  const disagreements = await db.dataIssue.findMany({ where: { kind: 'live feed disagrees', subject: { in: names } }, orderBy: { subject: 'asc' } });
+  for (const { subject, date, detail } of disagreements) console.log(`${subject}: NSE's live feed disagreed on ${day(date)}. ${detail}`);
+}
+
 /** What a 52-week range cannot know: the time before a stock was listed, and days that NSE's history lacks. */
 async function noteGaps(db: Db, rows: { symbol: string; historyFrom: IsoDate }[], today: IsoDate): Promise<void> {
   for (const { symbol, historyFrom } of rows) {
@@ -212,6 +220,7 @@ async function noteGaps(db: Db, rows: { symbol: string; historyFrom: IsoDate }[]
   const missing = await daysWithoutPrice(db, today);
   const lacking = rows.flatMap(({ symbol }) => (missing.has(symbol) ? [`${symbol} ${missing.get(symbol)}`] : []));
   if (lacking.length > 0) console.log(`Days of the past year missing from NSE's history: ${lacking.join(', ')}. A high or low on them would be unknown.`);
+  await noteLiveFeed(db, rows.map(({ symbol }) => symbol));
 }
 
 function whole(n: number | null): string {
