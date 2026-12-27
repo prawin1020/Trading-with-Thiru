@@ -1,8 +1,7 @@
 import type { Break } from '../market/adjust.ts';
 import type { Source } from '../market/nse-api.ts';
 
-export const DISCLAIMER = `Educational use only. Not investment advice. Not for order execution.
-NSE provides this data for information and non-commercial use only. Do not redistribute it.`;
+export { DISCLAIMER } from '../labels.ts';
 
 type Column = { title: string; align?: 'left' | 'right' };
 

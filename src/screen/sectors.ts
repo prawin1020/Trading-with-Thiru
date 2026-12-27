@@ -1,4 +1,4 @@
-import type { Db } from '../db/client.ts';
+import type { Db, Queries } from '../db/client.ts';
 import { addMonths, type IsoDate } from '../market/dates.ts';
 import { LEADER_SECTORS, RESEARCH_SECTORS } from '../market/sectors.ts';
 import { returnSince, yearRange } from '../market/stats.ts';
@@ -30,7 +30,7 @@ export interface SectorRanking {
 /** `leaders` has one index per economic sector. `research` has all 21, which overlap. */
 export type SectorView = 'leaders' | 'research';
 
-export async function rankSectors(db: Db, day: IsoDate, view: SectorView = 'leaders'): Promise<SectorRanking> {
+export async function rankSectors(db: Queries, day: IsoDate, view: SectorView = 'leaders'): Promise<SectorRanking> {
   const sectors = view === 'leaders' ? LEADER_SECTORS : RESEARCH_SECTORS.map((index) => ({ sector: index, index, subSectors: [] }));
   const result: SectorRanking = { ranked: [], unranked: [] };
   for (const { sector, index, subSectors } of sectors) {
@@ -47,7 +47,7 @@ export async function rankSectors(db: Db, day: IsoDate, view: SectorView = 'lead
 }
 
 /** Or the reason why the index has none. */
-async function standing(db: Db, index: string, day: IsoDate): Promise<IndexStanding | string> {
+async function standing(db: Queries, index: string, day: IsoDate): Promise<IndexStanding | string> {
   const yearAgo = addMonths(day, -12);
   const bars = await db.indexBar.findMany({ where: { index: { name: index }, date: { lte: day } }, orderBy: { date: 'asc' } });
   const last = bars.at(-1);

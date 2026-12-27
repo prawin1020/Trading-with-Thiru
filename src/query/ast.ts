@@ -18,6 +18,13 @@ export type Value =
   | { type: 'negate'; value: Value }
   | { type: 'arithmetic'; operator: ArithmeticOperator; left: Value; right: Value };
 
+/** The names of the fields in a tree, each once. */
+export function fieldsIn(node: Condition | Value): string[] {
+  if (node.type === 'field') return [node.name];
+  const parts = Object.values(node).flatMap((part: unknown) => (typeof part === 'object' ? (part as Condition | Value | (Condition | Value)[]) : []));
+  return [...new Set(parts.flatMap(fieldsIn))];
+}
+
 export const COMPARATORS = ['>', '<', '>=', '<=', '=', '!='] as const;
 export type Comparator = (typeof COMPARATORS)[number];
 export type ArithmeticOperator = '+' | '-' | '*' | '/';

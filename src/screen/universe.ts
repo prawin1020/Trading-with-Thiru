@@ -1,4 +1,4 @@
-import type { Queries } from '../db/client.ts';
+import { NotReadyError, type Queries } from '../db/client.ts';
 import { Prisma } from '../db/generated/client.ts';
 import type { IsoDate } from '../market/dates.ts';
 import { findSector, LEADER_SECTORS, NARROWER_SECTORS } from '../market/sectors.ts';
@@ -37,8 +37,32 @@ export function findUniverse(id: string): Universe | undefined {
 export const isInUniverse = ({ index }: Universe): Prisma.Sql =>
   index === null ? Prisma.sql`EXISTS (SELECT 1 FROM constituent_membership m WHERE m.symbol = s.symbol AND m.valid_to IS NULL)` : isMember([index]);
 
-/** The first day for which the members of an index are known, or of all indices for `all`. Undefined if no list is loaded. */
-export async function membersKnownSince(db: Queries, { index }: Universe): Promise<IsoDate | undefined> {
+/** The first day for which the members of an index are known, or of every index. */
+export async function membersKnownSince(db: Queries, { index }: Pick<Universe, 'index'> = { index: null }): Promise<IsoDate> {
   const firsts = await db.constituentMembership.groupBy({ by: ['indexId'], _min: { validFrom: true }, ...(index === null ? {} : { where: { index: { name: index } } }) });
-  return firsts.map((row) => row._min.validFrom!).sort().at(-1);
+  const since = firsts.map((row) => row._min.validFrom!).sort().at(-1);
+  if (!since) throw new NotReadyError('No index list is loaded. Load them with: npm run constituents -- import');
+  return since;
+}
+
+export interface UniverseState extends Universe {
+  stocks: number;
+  /** Stocks whose figures are not from the market's newest day. */
+  stale: number;
+  /** The date of the member list, or of the oldest one for `all`. Null if it is not loaded. */
+  membersAsOf: IsoDate | null;
+}
+
+/** How complete each universe is on the market's newest day. */
+export async function describeUniverses(db: Queries, day: IsoDate): Promise<UniverseState[]> {
+  const members = await db.$queryRaw<{ list: string; symbol: string; asOf: IsoDate | null }[]>`
+    SELECT x.name AS list, m.symbol, (SELECT max(i.date) FROM indicators i WHERE i.symbol = m.symbol) AS asOf
+    FROM constituent_membership m JOIN indices x ON x.id = m.index_id
+    WHERE m.valid_to IS NULL`;
+  const lists = await db.marketIndex.findMany({ where: { constituentsAsOf: { not: null } }, orderBy: { constituentsAsOf: 'asc' } });
+  return UNIVERSES.map((universe) => {
+    const asOf = new Map(members.filter(({ list }) => universe.index === null || universe.index === list).map((member) => [member.symbol, member.asOf]));
+    const list = lists.find(({ name }) => universe.index === null || universe.index === name);
+    return { ...universe, stocks: asOf.size, stale: [...asOf.values()].filter((date) => date === null || date < day).length, membersAsOf: list?.constituentsAsOf ?? null };
+  });
 }

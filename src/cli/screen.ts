@@ -10,7 +10,7 @@
  *   npm run screen -- stock <symbol>        everything computed for one stock
  */
 import { parseArgs } from 'node:util';
-import { latestDay } from '../db/calendar.ts';
+import { newestDay } from '../db/calendar.ts';
 import { openDatabase, type Db } from '../db/client.ts';
 import { addMonths, type IsoDate } from '../market/dates.ts';
 import { findSector, LEADER_SECTORS } from '../market/sectors.ts';
@@ -19,6 +19,7 @@ import { DEFAULT_SORT, runScreen, type FieldValue } from '../screen/engine.ts';
 import { daysWithoutPrice, membersByDistanceFromHigh, whyNoFigures, type LeftOut, type Members } from '../screen/members.ts';
 import { readScreen, type Problem, type ScreenTexts } from '../screen/request.ts';
 import { breadth, rankSectors, sectorLeaders, type IndexStanding, type SectorView } from '../screen/sectors.ts';
+import { priceSources } from '../screen/sources.ts';
 import { loadVocabulary } from '../screen/vocabulary.ts';
 import { day, DISCLAIMER, moment, pct, price, table } from './format.ts';
 import { run, UsageError } from './run.ts';
@@ -60,8 +61,7 @@ await run(async () => {
 
   const db = await openDatabase();
   try {
-    const today = await latestDay(db);
-    if (!today) throw new Error('The database holds no prices yet. Load them with: npm run sync -- backfill');
+    const today = await newestDay(db);
     const { date, symbol } = (await print(db, today)) ?? { date: today };
     console.log(`\n${await sources(db, date, symbol)}\nRead from the local database, with no call to NSE.\n\n${DISCLAIMER}`);
   } finally {
@@ -75,14 +75,9 @@ interface OneStock {
   symbol: string;
 }
 
-/** Where the day's prices came from, and when the first and the last of them were fetched. */
-async function sources(db: Db, date: IsoDate, symbol: string | null = null): Promise<string> {
-  const rows = await db.$queryRaw<{ source: string; first: string; last: string }[]>`
-    SELECT source, min(fetched_at) AS first, max(fetched_at) AS last FROM (
-      SELECT source, fetched_at FROM daily_bars WHERE date = ${date} AND (${symbol} IS NULL OR symbol = ${symbol})
-      UNION ALL SELECT source, fetched_at FROM index_bars WHERE date = ${date}
-    ) GROUP BY source`;
-  return rows.map(({ source, first, last }) => `Source: ${source}, end-of-day prices of ${day(date)}, fetched ${[...new Set([moment(first), moment(last)])].join(' to ')}.`).join('\n');
+async function sources(db: Db, date: IsoDate, symbol?: string): Promise<string> {
+  const rows = await priceSources(db, date, symbol);
+  return rows.map(({ provider, firstFetched, lastFetched }) => `Source: ${provider}, end-of-day prices of ${day(date)}, fetched ${[...new Set([moment(firstFetched), moment(lastFetched)])].join(' to ')}.`).join('\n');
 }
 
 async function printLeaders(db: Db, today: IsoDate): Promise<void> {

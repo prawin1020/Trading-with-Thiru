@@ -9,8 +9,13 @@ export type Db = PrismaClient;
 /** All that a function needs which only runs queries, so that it also works inside a transaction. */
 export type Queries = Prisma.TransactionClient;
 
+/** Runs several queries on one state of the database, although a sync may be writing to it. */
+export const snapshot = <T>(db: Db, body: (queries: Queries) => Promise<T>): Promise<T> => db.$transaction(body, { maxWait: 30_000, timeout: 30_000 });
+
 /** Something has to be set up or loaded first. The message says with which command. */
-export class NotReadyError extends Error {}
+export class NotReadyError extends Error {
+  override readonly name = 'NotReadyError';
+}
 
 const MIGRATIONS = inProject('prisma', 'migrations');
 

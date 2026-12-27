@@ -1,5 +1,5 @@
-import { expectedDaysAfter, latestDay } from '../db/calendar.ts';
-import { NotReadyError, type Db, type Queries } from '../db/client.ts';
+import { expectedDaysAfter, newestDay } from '../db/calendar.ts';
+import { NotReadyError, snapshot, type Db, type Queries } from '../db/client.ts';
 import { Prisma } from '../db/generated/client.ts';
 import { addMonths, type IsoDate } from '../market/dates.ts';
 import { sectorOf } from '../market/sectors.ts';
@@ -79,16 +79,14 @@ export interface ScreenResult {
  * reason, so that nobody takes "not tested" for "does not match".
  */
 export async function runScreen(db: Db, request: ScreenRequest, now: number): Promise<ScreenResult> {
-  // In one transaction, so that a sync that is writing meanwhile cannot mix two days into one result.
-  return db.$transaction((queries) => run(queries, request, now), { maxWait: 30_000, timeout: 30_000 });
+  return snapshot(db, (queries) => screenStocks(queries, request, now)); // Or a sync could mix two days into one result.
 }
 
-async function run(db: Queries, { query, universe, columns, sort, limit, offset, includeStale }: ScreenRequest, now: number): Promise<ScreenResult> {
-  const day = await latestDay(db);
-  if (!day) throw new NotReadyError('The database holds no prices yet. Load them with: npm run sync -- backfill');
+/** The same within a snapshot that is already open. */
+export async function screenStocks(db: Queries, { query, universe, columns, sort, limit, offset, includeStale }: ScreenRequest, now: number): Promise<ScreenResult> {
+  const day = await newestDay(db);
   await requireLists(db, [...(universe.index === null ? [] : [universe.index]), ...indicesIn(query.ast)]);
   const knownSince = await membersKnownSince(db, universe);
-  if (!knownSince) throw new NotReadyError('No index list is loaded. Load them with: npm run constituents -- import');
 
   const needed = [...new Set(query.fields.map((use) => use.field.name))];
   const stocks = await readStocks(db, query, universe, [...new Set([...needed, ...columns, sort.field])], day);
@@ -241,7 +239,7 @@ async function findNotes(db: Queries, stocks: Stock[], fields: string[], why: (s
 }
 
 /** A holiday also looks like a day that is missing, since NSE's tools have no calendar. */
-function warnAboutAge(day: IsoDate, now: number): string[] {
+export function warnAboutAge(day: IsoDate, now: number): string[] {
   const days = expectedDaysAfter(day, now);
   return days === 0 ? [] : [`The newest prices are from ${day}. Unless NSE was closed since, ${count(days, 'newer day')} can be fetched: npm run sync -- daily`];
 }

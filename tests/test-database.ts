@@ -8,15 +8,14 @@ import type { RawBar } from '../src/providers/price-provider.ts';
 import { importLists } from '../src/universe/constituents.ts';
 
 /** An empty database of its own for the running test. */
-export async function testDatabase(): Promise<Db> {
-  const file = join(temporaryDirectory(), 'test.db');
+export async function testDatabase(file = join(temporaryDirectory(), 'test.db')): Promise<Db> {
   copyFileSync(inject('emptyDatabase'), file);
   const db = await openDatabase(`file:${file}`);
   onTestFinished(() => db.$disconnect());
   return db;
 }
 
-function temporaryDirectory(): string {
+export function temporaryDirectory(): string {
   const dir = mkdtempSync(join(tmpdir(), 'india-screener-test-'));
   onTestFinished(() => rmSync(dir, { recursive: true }));
   return dir;

@@ -1,5 +1,5 @@
 import { addDays, istDate, type IsoDate } from '../market/dates.ts';
-import type { Queries } from './client.ts';
+import { NotReadyError, type Queries } from './client.ts';
 
 /** Relative strength is measured against this index, and its history tells which days had trading. */
 export const BENCHMARK = 'Nifty 50';
@@ -18,6 +18,13 @@ export async function tradingDays(db: Queries, { before, limit }: { before?: Iso
 /** The newest day on record, or undefined before the first load. */
 export async function latestDay(db: Queries): Promise<IsoDate | undefined> {
   return (await tradingDays(db, { limit: 1 }))[0];
+}
+
+/** The same for everything that cannot do without prices. */
+export async function newestDay(db: Queries): Promise<IsoDate> {
+  const day = await latestDay(db);
+  if (!day) throw new NotReadyError('The database holds no prices yet. Load them with: npm run sync -- backfill');
+  return day;
 }
 
 const SETTLED_BY_HOUR = 18; // The hour from which NSE's end-of-day files are normally complete, as in the cache rules.

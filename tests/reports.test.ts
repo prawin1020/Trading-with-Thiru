@@ -233,13 +233,13 @@ describe('the lock', () => {
   });
 });
 
-it('never loads any NSE code for a screen', () => {
+it.each(['./src/cli/screen.ts', './src/api/index.ts'])('%s never loads any NSE code', (program) => {
   // Type-only imports are fine, because they are gone at run time.
   const loaded = spawnSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', `
     import { registerHooks } from 'node:module';
     registerHooks({ load(url, context, next) { if (url.includes('/src/')) console.log(url); return next(url, context); } });
     process.argv = ['node', 'screen'];
-    await import('./src/cli/screen.ts');`], { encoding: 'utf8', env: { ...process.env, DATABASE_URL: 'file:/nowhere/none.db' } }).stdout;
+    await import('${program}');`], { encoding: 'utf8', env: { ...process.env, DATABASE_URL: 'file:/nowhere/none.db' } }).stdout;
   expect(loaded).toContain('/src/screen/engine.ts');
   expect(loaded.split('\n').filter((url) => /\/src\/(mcp|providers|sync)\//.test(url))).toEqual([]);
 });

@@ -9,7 +9,7 @@ import { compile } from '../src/screen/compile.ts';
 import type { FieldValue } from '../src/screen/engine.ts';
 import { recordIssues } from '../src/sync/store.ts';
 import { compare, field, isIn, num, randomNumbers, randomQueries, text, vocabulary } from './query-fixture.ts';
-import { addStocks, addTradingDays, evaluate, parse, PROPERTIES, screen, symbols, TODAY, YESTERDAY, type Figures, type TestStock } from './screen-fixture.ts';
+import { addStocks, addTradingDays, evaluate, parse, PROPERTIES, screen, symbols, TODAY, trendOfPhase2, YESTERDAY, type Figures, type TestStock } from './screen-fixture.ts';
 import { setMembers, testDatabase } from './test-database.ts';
 
 const available = FIELDS.filter(({ availableNow }) => availableNow);
@@ -107,25 +107,6 @@ describe('the meaning of a query', () => {
     expect((await screen(db, `${'NOT '.repeat(LIMITS.depth)}Close > 5`)).matched).toBe(1);
   });
 });
-
-/**
- * The trend screen as Phase 2 had it, with its SQL written by hand:
- * Price > DMA 200 AND % from 52w High > -5 AND RSI between 50 and 70.
- */
-export async function trendOfPhase2(db: Db, index: string, day: string) {
-  const members = await db.$queryRaw<{ symbol: string; close: number; dma200: number | null; pctFrom52wHigh: number | null; rsi14: number | null; matches: bigint | null }[]>`
-    SELECT s.symbol, i.close, i.dma_200 AS dma200, i.pct_from_52w_high AS pctFrom52wHigh, i.rsi_14 AS rsi14,
-      i.close > i.dma_200 AND i.pct_from_52w_high > -5 AND i.rsi_14 BETWEEN 50 AND 70 AS matches
-    FROM constituent_membership m
-    JOIN indices x ON x.id = m.index_id AND x.name = ${index}
-    JOIN symbols s ON s.symbol = m.symbol
-    LEFT JOIN indicators i ON i.symbol = m.symbol AND i.date = ${day}
-    WHERE m.valid_to IS NULL
-    ORDER BY i.pct_from_52w_high DESC, s.symbol`;
-  const tested = members.filter((row) => row.dma200 !== null && row.pctFrom52wHigh !== null && row.rsi14 !== null);
-  const rows = tested.filter((row) => Number(row.matches) === 1).map((row) => [row.symbol, row.close, row.dma200, row.pctFrom52wHigh, row.rsi14]);
-  return { rows, tested: tested.length };
-}
 
 describe('the trend screen', () => {
   const QUERY = 'Close > DMA 200 AND % from 52w High > -5 AND RSI between 50 and 70';

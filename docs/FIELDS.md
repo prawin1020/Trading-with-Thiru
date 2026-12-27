@@ -31,7 +31,7 @@ language knows. `GET /api/fields` returns the same as JSON.
 |---|---|---|---|---|---|
 | Symbol | | text | DB | true | NSE's trading symbol, such as RELIANCE or M&M |
 | Company Name | Company, Name | text | DB | true | As in NSE's index lists. The "Ltd." at the end can be left out |
-| Sector | | text | DB | true | See [Sector, Industry and Index](#sector-industry-and-index) |
+| Sector | | text | DB | true | The industry under a shorter name, or one of a few narrower sectors such as Pharma |
 | Industry | | text | DB | true | NSE's own classification, word for word |
 | Index | Index membership | text | DB | true | An index that the stock is in now |
 
