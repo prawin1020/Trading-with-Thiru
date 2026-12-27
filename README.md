@@ -8,8 +8,9 @@ A stock screener for the Indian market, built on NSE's official MCP servers.
 any other use. Prices, index lists and the cache therefore stay on your computer, and git ignores them. Anything beyond
 private use needs a licensed source; see [Another price source](#another-price-source).
 
-**Status: phase 2 of 6.** A local database of prices, index members and indicators, kept up to date with few calls to
-NSE, and a command line to screen it. There is no query language or web page yet.
+**Status: phase 3 of 6.** A local database of prices, index members and indicators, kept up to date with few calls to
+NSE. Queries in the style of Screener.in run on it, from the command line or through an API. There are no web pages and
+no fundamentals yet.
 
 ## Setup
 
@@ -19,7 +20,7 @@ Needs Node 22.18 or newer.
 npm install
 npm test
 
-npm run db:setup                    # create the database
+npm run db:setup                    # create the database, with the pre-built screens
 npm run constituents -- download    # who is in which index, from NSE
 npm run constituents -- import
 npm run sync -- backfill            # what loading 13 months takes: about 3,200 calls and 2 h 40 min
@@ -32,23 +33,53 @@ Then once every evening, after 18:30 IST:
 npm run sync -- daily               # about 41 calls and 2 minutes
 ```
 
-Do not skip a trading day if you can help it: catching up takes far more calls. [docs/SYNC_BUDGET.md](docs/SYNC_BUDGET.md)
-has the numbers and a cron schedule.
+Do not skip a trading day if you can help it: catching up takes far more calls. For that one run the daily budget rises
+from 300 to 600 calls. Stocks that still miss the newest day are STALE, and screens leave them out unless you ask for them.
+[docs/SYNC_BUDGET.md](docs/SYNC_BUDGET.md) has the numbers and a cron schedule.
 
-## Screens
+After a `git pull`, run `npm install` and `npm run db:setup` again. Both keep your data.
 
-These read the local database and never call NSE.
+## Queries
+
+```sh
+npm run screen -- query "Close > DMA 200 AND % from 52w High > -5 AND RSI between 50 and 70"
+npm run screen -- query "Volume > 2 * Avg Volume 20D AND Return 1M > 10" --universe midcap150 --sort "Return 1M" --limit 10
+```
+
+- [docs/FIELDS.md](docs/FIELDS.md) lists every field with its other names, its unit and whether it has data yet.
+- [docs/API.md](docs/API.md#the-query-language) explains the language.
+- [docs/PREBUILT_SCREENS.md](docs/PREBUILT_SCREENS.md) has ten ready-made queries. Four of them wait for fundamentals.
+
+Queries and all other screens read the local database and never call NSE. Each result says how many stocks could not be
+tested, and why. The other screens are:
 
 ```sh
 npm run screen -- leaders             # the 5 sectors nearest their 52-week high, and the 10 nearest stocks in the first
 npm run screen -- sector healthcare   # every stock of a sector
 npm run screen -- breadth             # how many stocks take part in each sector's move
-npm run screen -- trend               # Price > DMA 200 AND % from 52w High > -5 AND RSI between 50 and 70
+npm run screen -- trend               # the first query above
 npm run screen -- stock KOTAKBANK     # everything computed for one stock
 ```
 
 `leaders` and `breadth` use one index per economic sector. Add `--research` for all 21 of NSE's, which overlap.
 [docs/SECTORS.md](docs/SECTORS.md) explains the choice.
+
+## The API
+
+```sh
+npm run build
+npm start                             # http://127.0.0.1:3000, for this computer only
+
+curl http://127.0.0.1:3000/api/screen -H 'Content-Type: application/json' -d '{"query": "RSI < 35 AND Price > DMA 200"}'
+```
+
+It runs and checks queries, lists fields and universes, ranks sectors with their leading stocks, and keeps saved screens.
+[docs/API.md](docs/API.md) describes all of it.
+
+It is built with the route handlers of Next.js rather than Fastify. The web pages of phase 4 need Next.js anyway, and this
+way there is one server to start, and one address for pages and data. Little depends on the choice: the handlers are plain
+functions from `Request` to `Response` in `src/api`, which is also how the tests call them. `src/app` only gives each one
+its address.
 
 ## Other commands
 
@@ -75,19 +106,25 @@ nse-bhavcopy (end of day)   cm-market (live, 1-3 min late)        NSE's index li
                   |                                                         |
               src/sync        backfill and daily update                     |
                   |                                                         |
-              SQLite          raw prices, adjustments, indicators, members with history, call log
+              SQLite          raw prices, adjustments, indicators, members with history, saved screens, call log
                   |
-              src/screen      ranking, breadth and screens; reads only the database
-                  |
-              src/cli         prints it, with source and date
+              src/screen      queries, ranking and breadth; reads only the database  <--  src/query, from text to tree
+               /      \
+         src/cli      src/api, src/app
+         prints       answers in JSON; both name the source and the date
 ```
 
 - **Raw prices never change.** Database triggers refuse every update and delete. Split and bonus adjustments are derived
   and can be worked out again at any time (view `adjusted_bars`).
 - **Demergers and unexplained jumps are not guessed at.** Figures that span one are blank and marked UNADJUSTED, and
   screens skip them.
+- **A query never becomes SQL text.** The parser turns it into a tree, and the tree into SQL whose values are passed as
+  parameters. Fields and sort orders come from a fixed list.
+- **A screen makes no network call.** The tests cut the network off, for the handlers and for the whole server, and fail
+  on any attempt to use it.
 - **Index members keep their history** from the first import on, and the database refuses to erase it. Stocks that leave
-  are still kept up to date. So a backtest will not mistake today's winners for yesterday's members.
+  are still kept up to date. For days before that import, only today's members are known, so any result for them is
+  survivorship-biased. Every API answer with market data says so, with the date.
 - **What is wrong with the data is written down** in [docs/DATA_ISSUES.md](docs/DATA_ISSUES.md) after every sync.
   End-of-day prices are the source of truth; where the live feed disagrees, it is only noted.
 
@@ -119,4 +156,5 @@ claude mcp add --transport http cm-market https://mcp.nseindia.in/cmmkt/mcp
 - Stock prices go back to 27 December 2021, index values only to 7 October 2024.
 - Sessions held on a weekend are missing from NSE's history: seven since December 2021, the last two on 1 February and
   8 November 2026. A 52-week high or low set on such a day is not known.
-- No fundamentals. Those will come from a CSV you export from Screener.in; the import is planned for phase 5.
+- No fundamentals. Those will come from a CSV you export from Screener.in; the import is planned for phase 5. Queries on
+  them are understood and can be saved, but running one gives the error FIELD_NOT_AVAILABLE.

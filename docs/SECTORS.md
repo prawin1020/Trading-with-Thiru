@@ -79,7 +79,11 @@ Nifty 500 and show NSE's industry for each stock.
 ## Changing it
 
 Edit `config/sectors.json`. Every leader and nested index must also be listed under `research`, or the app refuses to
-start. A new index needs its member list first:
+start. Three settings matter only for queries: a leader's `industry` is the NSE label whose stocks `Sector = ...` finds,
+its `aliases` are other names for it, and `narrower` lists further sectors, such as Pharma, that are made up of the members
+of an index. [FIELDS.md](FIELDS.md#sector-industry-and-index) explains the difference.
+
+A new index needs its member list first:
 
 ```sh
 npm run constituents -- add "<index>" <address of NSE's CSV file>

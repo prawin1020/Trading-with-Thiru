@@ -14,12 +14,12 @@ Checked against live replies on 27 December 2026 (prices of 24 December). NSE's 
 | Field | Status | Source or reason |
 |---|---|---|
 | Open, high, low, close, volume | Ready | Raw as published; adjusted for splits and bonuses in the view `adjusted_bars` |
-| Turnover | Ready | From the backfill and catch-up calls. The nightly bulk quote leaves it out, so newer days have none |
+| Turnover | **BLOCKED** for queries | The backfill stores it, but the nightly bulk quote leaves it out, and a call per stock would break the budget. So newer days have none |
 | 52-week high and low, distance from each | Ready | Adjusted |
 | Returns 1D, 1W, 1M, 3M, 6M, YTD, 1Y | Ready | Adjusted |
 | Returns 3Y, 5Y | Ready after `backfill --years 5` | NSE keeps a rolling five years, so a full 5Y return appears only once the database is older than that |
 | DMA 20/50/100/200, EMA 20/50, RSI 14, ATR 14, 30-day volatility | Ready | |
-| Golden cross, death cross, EMA and price crossovers | Ready | |
+| Golden cross, death cross, EMA and price crossovers | Ready | `screen -- stock` shows the day of a crossing. Queries test the state, such as `DMA 50 > DMA 200` |
 | Volume against its 20-day average | Ready | |
 | Relative strength against Nifty 50, 3M and 6M | Ready | |
 | MACD, Bollinger %B, ADX, beta, 90-day volatility, 20-day breakout, gap up or down | Possible | From the same daily prices |
@@ -65,15 +65,18 @@ volatility is 18.08 and the app's 18.05, because `get_volatility` takes 29 logar
 
 ### Fundamentals
 
-NSE's tools have none, and no market capitalisation per stock either. All of it waits for the CSV import in Phase 5.
+NSE's tools have none, and no market capitalisation per stock either. All of it waits for the CSV import in Phase 5. Until
+then, queries on fundamentals are understood but answered with the error FIELD_NOT_AVAILABLE.
 
 ### Pre-built screens
 
-| Screen | Can run |
+[PREBUILT_SCREENS.md](PREBUILT_SCREENS.md) has their queries.
+
+| Screen | Status |
 |---|---|
-| Sector Leaders | Now: `npm run screen -- leaders` |
-| Near 52W High Leaders, Golden Cross, Volume Breakout, Oversold Quality | With the query language in Phase 3; every figure they need is stored |
-| Momentum 6M | With the CSV import, because it filters on market cap |
+| Near 52W High Leaders, Golden Cross, Volume Breakout, Oversold Quality | Ready |
+| Sector Leaders | Ready: `npm run screen -- leaders`, `GET /api/sector-leaders`, and a saved screen for Healthcare |
+| Momentum 6M | Ready but for its condition on market cap, which waits for the CSV import |
 | Quality Compounders, Value, Low Debt Growth, Quality Momentum | With the CSV import |
 
 ## Traps in NSE's data
