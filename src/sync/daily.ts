@@ -1,13 +1,14 @@
 import { latestDay, tradingDays } from '../db/calendar.ts';
 import type { Db } from '../db/client.ts';
-import { addDays, type IsoDate } from '../market/dates.ts';
+import { addDays, istDate, type IsoDate } from '../market/dates.ts';
 import { SourceUnavailableError, type IndexBar, type PriceProvider, type RawBar } from '../providers/price-provider.ts';
+import { findCatchUp, type CatchUp } from './catch-up.ts';
 import { indicesWithHistory, MAX_FAILURES_IN_A_ROW, syncConfig } from './config.ts';
 import { derive } from './derive.ts';
 import { suspiciousGaps } from './gaps.ts';
 import { loadActions, loadHistory, type Kind } from './load.ts';
 import { expectedDay, stockGroups } from './plan.ts';
-import { clearError, recordError, saveIndexBars, saveStockBars } from './store.ts';
+import { clearError, recordError, recordIssues, saveIndexBars, saveStockBars } from './store.ts';
 
 export interface DailyResult {
   /** The newest day that is now in the database. */
@@ -21,6 +22,8 @@ export interface DailyResult {
   neverLoaded: string[];
   /** Why the update stopped early, if it did. */
   stopped: string | undefined;
+  /** Set if stocks had missed a trading day. */
+  catchUp?: CatchUp;
 }
 
 /**
@@ -30,15 +33,18 @@ export interface DailyResult {
  *
  * It can be run any number of times: it asks only for what is missing, and for
  * nothing at all when no new day can be out.
+ *
+ * `onCatchUp` hears of missed days before the calls for them begin. Granting the
+ * budget that they need is up to the caller, who owns the call log.
  */
-export async function runDaily(db: Db, provider: PriceProvider, now: number): Promise<DailyResult> {
+export async function runDaily(db: Db, provider: PriceProvider, now: number, onCatchUp: (catchUp: CatchUp) => void = () => {}): Promise<DailyResult> {
   const start = await latestDay(db);
   if (!start) throw new Error('There is no history to add to yet. Load it first: npm run sync -- backfill');
 
   const symbols = (await stockGroups(db)).flatMap((group) => group.symbols);
   const result: DailyResult = { day: start, newDays: [], actionsChecked: 0, incomplete: [], neverLoaded: [], stopped: undefined };
   try {
-    await update(db, provider, symbols, now, result);
+    await update(db, provider, symbols, now, result, onCatchUp);
   } catch (error) {
     if (!(error instanceof SourceUnavailableError)) throw error;
     result.stopped = error.message;
@@ -48,18 +54,35 @@ export async function runDaily(db: Db, provider: PriceProvider, now: number): Pr
   const states = await statesOf(db, 'stock');
   result.incomplete = symbols.filter((symbol) => (states.get(symbol)?.coveredTo ?? result.day) < result.day);
   result.neverLoaded = symbols.filter((symbol) => !states.get(symbol)?.coveredTo);
+  await logSlowdown(db, symbols, now, result.day);
   return result;
 }
 
-async function update(db: Db, provider: PriceProvider, symbols: string[], now: number, result: DailyResult): Promise<void> {
+/** Leaves a record on the day NSE pushed back, because the stocks left over are out of date until a later evening. */
+async function logSlowdown(db: Db, symbols: string[], now: number, day: IsoDate): Promise<void> {
+  const left = await findCatchUp(db, symbols, day);
+  if (left?.pushedBackOn !== istDate(now)) return;
+  const detail = `NSE refused calls while ${left.missed.join(', ')} was being caught up. ${left.stocks} stocks were left for the next evenings, with the usual ${left.budget} calls a day`;
+  await db.$transaction(recordIssues(db, [{ kind: 'catch-up slowed down', subject: 'market', date: left.pushedBackOn, detail }]));
+}
+
+async function update(db: Db, provider: PriceProvider, symbols: string[], now: number, result: DailyResult, onCatchUp: (catchUp: CatchUp) => void): Promise<void> {
+  const lookForMissedDays = async () => {
+    const found = await findCatchUp(db, symbols, result.day);
+    if (!found) return;
+    result.catchUp = found;
+    onCatchUp(found);
+  };
+  await lookForMissedDays(); // An earlier run may have left some.
   const nothingNew = result.day >= expectedDay(now);
   if (nothingNew && (await behind(db, 'stock', symbols, result.day)).length === 0 && (await stocksWithUncheckedGaps(db)).length === 0) return;
 
   result.newDays = await addIndexDays(db, provider, result.day);
   const day = result.newDays.at(-1) ?? result.day;
   result.day = day;
+  if (result.newDays.length > 0) await lookForMissedDays();
   // Now and then an index is missing from the list for a day, and a hole could hide a 52-week high.
-  await forEach(db, 'index', await behind(db, 'index', indicesWithHistory, day), (index) => catchUp(db, provider, 'index', index, day));
+  await forEach(db, 'index', await behind(db, 'index', indicesWithHistory, day), (index) => fillGap(db, provider, 'index', index, day));
 
   const renewActions = async (stocks: string[]) => {
     await forEach(db, 'stock', stocks, (symbol) => loadActions(db, provider, symbol, day));
@@ -69,11 +92,12 @@ async function update(db: Db, provider: PriceProvider, symbols: string[], now: n
   // Before anything else that costs calls: a split today makes today's figures wrong.
   await renewActions(await stocksWithUncheckedGaps(db));
   await forEach(db, 'stock', await behind(db, 'stock', symbols, day), async (symbol) => {
-    await catchUp(db, provider, 'stock', symbol, day);
+    await fillGap(db, provider, 'stock', symbol, day);
     if ((await stocksWithUncheckedGaps(db)).includes(symbol)) {
       await loadActions(db, provider, symbol, day);
       result.actionsChecked++;
     }
+    await derive(db, [symbol]); // Screens can use it now. The last stock may be half an hour away.
   });
   if (result.newDays.length > 0) await renewActions(await longestUnchecked(db, symbols, day));
 }
@@ -91,7 +115,7 @@ async function statesOf(db: Db, kind: Kind) {
   return new Map((await db.syncState.findMany({ where: { kind } })).map((state) => [state.name, state]));
 }
 
-async function catchUp(db: Db, provider: PriceProvider, kind: Kind, name: string, day: IsoDate): Promise<void> {
+async function fillGap(db: Db, provider: PriceProvider, kind: Kind, name: string, day: IsoDate): Promise<void> {
   const { coveredFrom } = await db.syncState.findUniqueOrThrow({ where: { kind_name: { kind, name } } });
   await loadHistory(db, provider, kind, name, { from: coveredFrom!, to: day });
 }

@@ -155,7 +155,7 @@ describe.concurrent('npm run sync', () => {
     expect(status.output).toMatch(/Nifty 50 +1 +1 +0 +0/);
     expect(status.output).toMatch(/daily bars of stocks and/);
     expect(budget.output).toMatch(/Nifty 500 +3 /);
-    expect(budget.output).toContain('daily budget of 300');
+    expect(budget.output).toContain('The daily budget is 300 calls, and 600 for a run after a missed day.');
   });
 
   it('daily: wants a backfill first', async ({ expect }) => {

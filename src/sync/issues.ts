@@ -123,6 +123,12 @@ const SECTIONS: Section[] = [
     handling: 'The last request for these failed, on the day given. Screens name a stock that lacks prices instead of ranking it. It is asked for again on the next new day, or by the next backfill if nothing is loaded yet.',
   },
   {
+    kind: 'catch-up slowed down',
+    title: 'Missed days that took more than one evening',
+    handling:
+      'NSE refused calls while the app was catching up, so it went back to its usual number of calls a day. Until a later run reached them, the stocks left over were STALE: screens leave such a stock out, or show it with the date of its price.',
+  },
+  {
     kind: 'short history',
     title: 'Stocks with less than a year of prices',
     handling: 'Figures over longer periods are blank. The 52-week range counts from the first day.',

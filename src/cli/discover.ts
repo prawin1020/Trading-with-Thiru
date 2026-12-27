@@ -9,15 +9,14 @@
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { AccessDeniedError } from '../mcp/polite-fetch.ts';
 import { SERVER_IDS, SERVERS, type ServerId } from '../mcp/servers.ts';
 import { abridge, isReadOnly, renderServer, type Discovery, type Sample } from '../mcp/tools-doc.ts';
+import { inProject } from '../paths.ts';
 import { openNse } from './connect.ts';
 import { SAMPLE_CALLS } from './sample-calls.ts';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const SAMPLES_FILE = join(ROOT, 'docs', 'mcp', 'samples.json');
+const SAMPLES_FILE = inProject('docs', 'mcp', 'samples.json');
 
 const offline = process.argv.includes('--offline');
 const withSamples = process.argv.includes('--samples') && !offline;
@@ -79,7 +78,7 @@ async function captureSamples(discoveries: Discovery[]): Promise<Sample[]> {
 }
 
 async function savedDiscovery(server: ServerId): Promise<Discovery> {
-  return JSON.parse(await readFile(join(ROOT, 'docs', 'mcp', `${server}.tools.json`), 'utf8')) as Discovery;
+  return JSON.parse(await readFile(inProject('docs', 'mcp', `${server}.tools.json`), 'utf8')) as Discovery;
 }
 
 async function savedSamples(): Promise<Sample[]> {
@@ -117,7 +116,7 @@ function toolsDoc(discoveries: Discovery[], samples: Sample[]): string {
 }
 
 async function write(path: string, content: string): Promise<void> {
-  await writeFile(join(ROOT, path), `${content.trimEnd()}\n`);
+  await writeFile(inProject(path), `${content.trimEnd()}\n`);
   console.log(`wrote ${path}`);
 }
 

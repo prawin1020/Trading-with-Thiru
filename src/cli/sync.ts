@@ -10,7 +10,6 @@
  */
 import { writeFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
-import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { latestDay } from '../db/calendar.ts';
 import { BACKFILL_JOB } from '../db/call-log.ts';
@@ -19,6 +18,7 @@ import { databaseUrl } from '../db/url.ts';
 import { NseApi } from '../market/nse-api.ts';
 import { noCache } from '../mcp/cache.ts';
 import { NseClient } from '../mcp/nse.ts';
+import { inProject } from '../paths.ts';
 import { NSE_LIMITS, NseMcpProvider } from '../providers/nse-mcp-provider.ts';
 import { runBackfill } from '../sync/backfill.ts';
 import { budgetTable, FIRST_CALLS, gapChecks, updateCalls } from '../sync/budget.ts';
@@ -33,7 +33,7 @@ import { openNse } from './connect.ts';
 import { clock, day, DISCLAIMER, table } from './format.ts';
 import { run, UsageError } from './run.ts';
 
-const ISSUES_FILE = fileURLToPath(new URL('../../docs/DATA_ISSUES.md', import.meta.url));
+const ISSUES_FILE = inProject('docs', 'DATA_ISSUES.md');
 
 const { values: options, positionals } = parseArgs({
   allowPositionals: true,
@@ -86,16 +86,21 @@ async function daily({ db, log, provider }: Nse): Promise<void> {
   if (newest && updateCalls(1, expectedDaysAfter(newest, Date.now()), NSE_LIMITS) > syncConfig.dailyCallBudget) {
     throw new Error(`The newest prices are from ${day(newest)}. So many days do not fit into the daily budget. Add them with: npm run sync -- backfill --start`);
   }
-  const result = await runDaily(db, provider, Date.now());
+  const result = await runDaily(db, provider, Date.now(), ({ missed, stocks, budget, pushedBackOn }) => {
+    log.budget = budget;
+    console.log(`Missed: ${missed.map(day).join(', ')}. ${stocks} stocks need a call of their own, which takes about ${duration(stocks)}.`);
+    if (pushedBackOn) console.log(`NSE refused calls on ${day(pushedBackOn)}, so this goes on within the usual ${budget} calls a day.`);
+    else console.log(`For this run the budget is ${budget} calls instead of ${syncConfig.dailyCallBudget}.`);
+  });
   console.log(result.newDays.length > 0 ? `Added ${result.newDays.map(day).join(', ')}.` : `Nothing newer than ${day(result.day)} is out yet.`);
   if (result.actionsChecked > 0) console.log(`Checked the corporate actions of ${result.actionsChecked} stocks.`);
   if (result.stopped) {
     console.log(`Stopped early: ${result.stopped}`);
     process.exitCode = 1;
   }
-  if (result.incomplete.length > 0) console.log(`${result.incomplete.length} stocks still lack days, so screens leave them out. The next run carries on with them.`);
+  if (result.incomplete.length > 0) console.log(`${result.incomplete.length} stocks still lack days. They are STALE, so screens leave them out. The next run carries on with them.`);
   if (result.neverLoaded.length > 0) console.log(`${result.neverLoaded.length} stocks have no history yet. Load it with: npm run sync -- backfill`);
-  console.log(`Calls to NSE today: ${await log.usedToday()} of ${syncConfig.dailyCallBudget}.`);
+  console.log(`Calls to NSE today: ${await log.usedToday()} of ${log.budget}.`);
 }
 
 async function backfill(): Promise<void> {
@@ -196,7 +201,7 @@ async function printStatus(db: Db): Promise<void> {
   console.log(`Newest day: ${day(newest)}\n`);
   console.log(
     table(
-      [{ title: 'Stocks', align: 'left' }, { title: 'All' }, { title: 'Up to date' }, { title: 'Lack days' }, { title: 'Not loaded' }, { title: 'History back to at least' }],
+      [{ title: 'Stocks', align: 'left' }, { title: 'All' }, { title: 'Up to date' }, { title: 'STALE' }, { title: 'Not loaded' }, { title: 'History back to at least' }],
       groups.map(({ name, symbols }) => {
         const loaded = symbols.flatMap((symbol) => states.get(symbol) ?? []).filter((state) => state.coveredTo);
         const current = loaded.filter((state) => state.coveredTo! >= newest);
@@ -217,19 +222,27 @@ async function printStatus(db: Db): Promise<void> {
 async function printBudget(db: Db): Promise<void> {
   const rows = await budgetTable(db, NSE_LIMITS);
   if (rows.length === 0) throw new Error('No index lists are loaded yet. Run: npm run constituents -- import');
-  const cell = (calls: number) => `${count(calls)}${calls > syncConfig.dailyCallBudget ? ' *' : '  '}`;
+  const { dailyCallBudget, catchUpCallBudget, tiers } = syncConfig;
+  const cell = (calls: number, budget: number) => `${count(calls)}${calls > budget ? ' *' : '  '}`;
   const load = (calls: number) => `${count(calls)} (${duration(calls)})`;
   console.log(
     table(
       [{ title: 'Universe', align: 'left' }, { title: 'Stocks' }, { title: 'Normal day' }, { title: 'After one missed day' }, { title: `First ${syncConfig.backfillMonths} months` }, { title: 'All 5 years' }],
-      rows.map((row, i) => [i === 0 || syncConfig.tiers.includes(row.universe) ? row.universe : `+ ${row.universe.toLowerCase()}`, count(row.stocks), cell(row.normalDay), cell(row.afterMissedDay), load(row.firstLoad), load(row.fiveYears)]),
+      rows.map((row) => [
+        row.adds ? `+ ${tiers.includes(row.universe) ? row.universe : row.universe.toLowerCase()}` : row.universe,
+        count(row.stocks),
+        cell(row.normalDay, dailyCallBudget),
+        cell(row.afterMissedDay, catchUpCallBudget),
+        load(row.firstLoad),
+        load(row.fiveYears),
+      ]),
     ),
   );
-  console.log(`\nCalls to NSE, at one every ${syncConfig.secondsBetweenCalls} seconds. * is more than the daily budget of ${syncConfig.dailyCallBudget}.`);
+  console.log(`\nCalls to NSE, at one every ${syncConfig.secondsBetweenCalls} seconds. The daily budget is ${dailyCallBudget} calls, and ${catchUpCallBudget} for a run after a missed day. * is more than that.`);
   const gaps = await gapChecks(db);
   if (gaps) {
     console.log(`Each stock that opens ${syncConfig.suspiciousGapPct}% or more away from its last close, beyond the market's own move, costs one more: ${gaps.average.toFixed(1)} on an average day so far, ${gaps.most} on the worst (${day(gaps.mostOn)}).`);
   }
-  const over = rows.find((row) => row.normalDay > syncConfig.dailyCallBudget);
+  const over = rows.find((row) => row.normalDay > dailyCallBudget);
   if (over) console.log(`The nightly update does not fit the budget from ${over.universe} on. Take that list out of "tiers" in config/sync.json, or raise the budget.`);
 }

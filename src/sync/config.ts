@@ -4,13 +4,15 @@ import { BENCHMARK } from '../db/calendar.ts';
 import { RESEARCH_SECTORS } from '../market/sectors.ts';
 
 const schema = z.strictObject({
-  /** Requests to NSE a day, everything but the backfill together. Never exceeded. */
+  /** Requests to NSE a day, everything but the backfill together. */
   dailyCallBudget: z.int().positive(),
+  /** The same for a run that finds a missed trading day, and only for that run. See catch-up.ts. */
+  catchUpCallBudget: z.int().positive(),
   /** NSE blocked us in December 2026 after about 180 calls in under four minutes, so this must not go below 3. */
   secondsBetweenCalls: z.number().min(3),
   /** How far back the first load goes. */
   backfillMonths: z.int().min(1).max(60),
-  /** Loaded in this order. Stocks that only a sector list has come last. */
+  /** Loaded in this order, each adding what the ones before it lack. Stocks that only a sector list has come last. */
   tiers: z.array(z.string()).nonempty(),
   /** Indices whose history is loaded besides the sectors'. The nightly update stores all of NSE's indices anyway. */
   marketIndices: z.array(z.string()).nonempty(),

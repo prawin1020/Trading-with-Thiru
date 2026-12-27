@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import * as z from 'zod';
 import { istDate, type IsoDate } from '../market/dates.ts';
+import { inProject } from '../paths.ts';
 import { parseList, type MemberList } from './constituents.ts';
 
 const schema = z.array(
@@ -23,7 +23,7 @@ export class Manifest {
   readonly entries: ManifestEntry[];
   private readonly file: string;
 
-  constructor(private readonly dir = fileURLToPath(new URL('../../data/constituents', import.meta.url))) {
+  constructor(private readonly dir = inProject('data', 'constituents')) {
     this.file = join(dir, 'manifest.json');
     this.entries = schema.parse(JSON.parse(readFileSync(this.file, 'utf8')));
   }

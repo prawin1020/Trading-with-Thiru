@@ -1,8 +1,9 @@
 {
   "dailyCallBudget": 300,
+  "catchUpCallBudget": 600,
   "secondsBetweenCalls": 3,
   "backfillMonths": 13,
-  "tiers": ["Nifty 50", "Nifty 100", "Nifty 200", "Nifty 500"],
+  "tiers": ["Nifty 50", "Nifty 100", "Nifty 200", "Nifty Midcap 150", "Nifty Smallcap 250", "Nifty 500"],
   "marketIndices": [
     "Nifty 50",
     "Nifty Next 50",

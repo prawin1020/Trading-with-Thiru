@@ -1,11 +1,12 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
+import { inProject } from '../paths.ts';
 import { PrismaClient } from './generated/client.ts';
 import { databaseUrl } from './url.ts';
 
 export type Db = PrismaClient;
 
-const MIGRATIONS = new URL('../../prisma/migrations/', import.meta.url);
+const MIGRATIONS = inProject('prisma', 'migrations');
 
 export async function openDatabase(url = databaseUrl()): Promise<Db> {
   // SQLite would quietly create an empty file, and every query would then fail with "no such table".

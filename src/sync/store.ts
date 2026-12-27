@@ -14,7 +14,8 @@ export interface Issue {
     | 'unadjusted'
     | 'request failed'
     | 'short history'
-    | 'prices stopped';
+    | 'prices stopped'
+    | 'catch-up slowed down';
   /** A symbol, an index, or "market". */
   subject: string;
   date: IsoDate;

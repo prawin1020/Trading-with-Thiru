@@ -22,6 +22,8 @@ export function updateCalls(stocks: number, days: number, limits: PriceProvider[
 
 export interface BudgetRow {
   universe: string;
+  /** The line has more stocks than this list alone: those of the lines above it as well. */
+  adds: boolean;
   /** Together with every universe above it. */
   stocks: number;
   normalDay: number;
@@ -39,11 +41,13 @@ export async function budgetTable(db: Db, limits: PriceProvider['limits']): Prom
     const perStock = chunksNeeded(undefined, goal, limits.stockHistoryMonths).calls + 1; // One for its corporate actions.
     return FIRST_CALLS + indicesWithHistory.length * perIndex + stocks * perStock;
   };
+  const sizes = new Map((await db.marketIndex.findMany({ select: { name: true, _count: { select: { memberships: { where: { validTo: null } } } } } })).map((row) => [row.name, row._count.memberships]));
   let stocks = 0;
   return (await stockGroups(db)).map(({ name, symbols }) => {
     stocks += symbols.length;
     return {
       universe: name,
+      adds: sizes.get(name) !== stocks,
       stocks,
       normalDay: updateCalls(stocks, 1, limits),
       afterMissedDay: updateCalls(stocks, 2, limits),

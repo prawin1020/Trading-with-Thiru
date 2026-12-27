@@ -22,6 +22,9 @@ export interface CallLogOptions {
   clock?: Clock;
 }
 
+/** How NSE says that we are too fast: "too many requests", and its firewall's block. */
+export const PUSHES_BACK = [429, 403];
+
 /** How long to make no calls after a refusal. Doubles while the refusals continue. */
 const FIRST_COOLDOWN_MS = 15 * 60_000;
 const LONGEST_COOLDOWN_MS = 4 * 60 * 60_000;
@@ -35,13 +38,20 @@ const LONGEST_COOLDOWN_MS = 4 * 60 * 60_000;
 export class CallLog implements RequestGate {
   private readonly clock: Clock;
   private notBefore = 0;
+  /**
+   * Calls allowed today. A run may set another budget for itself: it is not stored, so the next run starts with the
+   * usual one again, and so does this one as soon as NSE pushes back.
+   */
+  budget: number;
 
   constructor(
     private readonly db: Db,
     private readonly options: CallLogOptions,
   ) {
     this.clock = options.clock ?? systemClock;
+    this.budget = options.dailyBudget;
   }
+
 
   async admit(request: McpRequest): Promise<Admission> {
     for (;;) {
@@ -94,8 +104,8 @@ export class CallLog implements RequestGate {
   private async checkBudget(): Promise<void> {
     if (this.options.job === BACKFILL_JOB) return;
     const used = await this.usedToday();
-    if (used < this.options.dailyBudget) return;
-    throw new BudgetExhaustedError(`Today's budget of ${this.options.dailyBudget} calls to NSE is used up. It starts again at midnight, Indian time.`);
+    if (used < this.budget) return;
+    throw new BudgetExhaustedError(`Today's budget of ${this.budget} calls to NSE is used up. It starts again at midnight, Indian time.`);
   }
 
   private async lastSentAt(): Promise<number> {
@@ -105,14 +115,14 @@ export class CallLog implements RequestGate {
 
   /** One statement, so of two programs that wake up together only one gets the slot and the budget cannot be overrun. */
   private async record({ server, method, tool, args }: McpRequest): Promise<number | undefined> {
-    const { job, dailyBudget, minIntervalMs } = this.options;
+    const { job, minIntervalMs } = this.options;
     const now = this.clock.now();
     const day = istDate(now);
     const rows = await this.db.$queryRaw<{ id: number }[]>`
       INSERT INTO mcp_call_log (sent_at, day, job, server, method, tool, args)
       SELECT ${new Date(now)}, ${day}, ${job}, ${server}, ${method}, ${tool ?? null}, ${args ?? null}
       WHERE NOT EXISTS (SELECT 1 FROM mcp_call_log WHERE sent_at > ${new Date(now - minIntervalMs)})
-        AND (${job} = ${BACKFILL_JOB} OR (SELECT count(*) FROM mcp_call_log WHERE day = ${day} AND job <> ${BACKFILL_JOB}) < ${dailyBudget})
+        AND (${job} = ${BACKFILL_JOB} OR (SELECT count(*) FROM mcp_call_log WHERE day = ${day} AND job <> ${BACKFILL_JOB}) < ${this.budget})
       RETURNING id`;
     return rows[0]?.id;
   }
@@ -121,6 +131,7 @@ export class CallLog implements RequestGate {
     const sentAt = this.clock.now();
     return {
       settle: async (outcome) => {
+        if ('status' in outcome && PUSHES_BACK.includes(outcome.status)) this.budget = this.options.dailyBudget;
         await this.db.mcpCall.update({
           where: { id },
           data: {
