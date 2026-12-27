@@ -117,5 +117,6 @@ claude mcp add --transport http cm-market https://mcp.nseindia.in/cmmkt/mcp
 
 - No intraday, options or tick history.
 - Stock prices go back to 27 December 2021, index values only to 7 October 2024.
-- Two Sunday sessions, 1 February and 8 November 2026, are missing from NSE's history.
+- Sessions held on a weekend are missing from NSE's history: seven since December 2021, the last two on 1 February and
+  8 November 2026. A 52-week high or low set on such a day is not known.
 - No fundamentals. Those will come from a CSV you export from Screener.in; the import is planned for phase 5.
