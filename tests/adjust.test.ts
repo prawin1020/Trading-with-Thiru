@@ -114,6 +114,7 @@ it('judges every event in a line, whatever type NSE gives the whole', () => {
     ['DIVIDEND', 'Annual General Meeting/Dividend - Rs 5/- Per Share'],
     ['DIVIDEND', 'Dividend - Rs 5 Per Share & Special Dividend Rs 2 Per Share'],
     ['DIVIDEND', 'Dividend - Rs 0.06 Per Unit/Interest Amount - Rs 2.45 Per Unit/Repayment Of Spv Debt - Rs 2.56 Per Unit/Fd And Income Tax Refund- 0.03'], // BIRET
+    ['DIVIDEND', 'Dividend-Rs 4.61/Interest Amount-Rs 0.32'], // MINDSPACE
     ['OTHER', 'Distribution Rs 5 Per Unit Comprising Of Interest Amount - Rs 2.30 Per Unit/Repayment Of Spv Debt - Rs 2.66 Per Unit'],
     ['DIVIDEND', 'Dividend - Rs 5 Per Share/Demerger'],
     ['DIVIDEND', 'Dividend - Rs 5 Per Share/Sub-Division From Rs 10/- Per Share To Rs 2/- Per Share'],

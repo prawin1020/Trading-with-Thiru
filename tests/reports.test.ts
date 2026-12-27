@@ -11,7 +11,7 @@ import { indicesWithHistory } from '../src/sync/config.ts';
 import { crosscheck } from '../src/sync/crosscheck.ts';
 import { findIssues, renderIssues } from '../src/sync/issues.ts';
 import { acquireLock } from '../src/sync/lock.ts';
-import { recordError, saveIndexBars, saveStockBars } from '../src/sync/store.ts';
+import { recordError, saveActions, saveIndexBars, saveStockBars } from '../src/sync/store.ts';
 import { fakeNse, realResponse } from './fake-nse.ts';
 import { indexBars, stockBars, weekdays } from './fake-provider.ts';
 import { rawBar, setMembers, testDatabase } from './test-database.ts';
@@ -99,6 +99,30 @@ describe('the list of data issues', () => {
     // The day after a replaced price names a close that is not on record, which is no news. On 6 February it is.
     expect(await db.dataIssue.findMany({ where: { kind: 'missing day' }, select: { date: true } })).toEqual([{ date: '2026-02-06' }]);
     expect(await renderIssues(db)).toContain('| 2026-02-04 | IDEA | A row of series T0. Also on 2026-01-28 |');
+  });
+
+  it('names symbols whose prices start or stop, and tells a renamed company from a new one', async () => {
+    const db = await testDatabase();
+    const [first, last] = [days[0]!, days.at(-1)!];
+    await setMembers(db, { 'Nifty 50': ['NEWNAME', 'LISTED', 'STEADY', 'OLDNAME', 'DIVISLAB'] });
+    await saveIndexBars(db, indexBars('Nifty 50', days, () => 100), 'x', { from: first, to: last });
+    const figures = (symbol: string, historyFrom: string) => ({ symbol, date: last, close: 100, historyFrom });
+    await db.indicator.createMany({ data: [figures('NEWNAME', '2026-01-30'), figures('LISTED', '2026-01-30'), figures('STEADY', '2025-01-01')] });
+    const dividend = { exDate: '2022-06-30', actionType: 'DIVIDEND', purpose: 'Dividend - Rs 30 Per Share', adjustmentFactor: 1 };
+    for (const symbol of ['NEWNAME', 'STEADY']) {
+      await store(db, symbol);
+      await saveActions(db, symbol, [dividend], { from: '2021-12-27', to: last });
+    }
+    await store(db, 'OLDNAME', stockBars(['2026-01-28', '2026-01-29'], () => 100));
+    // Its price of the newest day is missing too, but for a reason that has a section of its own.
+    await saveStockBars(db, 'DIVISLAB', { bars: stockBars(days.slice(0, -1), () => 100), problems: [{ date: last, detail: 'A row of series BL' }] }, 'x', { from: first, to: last });
+    await findIssues(db);
+    const found = await db.dataIssue.findMany({ where: { kind: { in: ['short history', 'prices stopped'] } }, orderBy: { subject: 'asc' } });
+    expect(found.map(({ subject, date, detail }) => [subject, date, detail])).toEqual([
+      ['LISTED', '2026-01-30', 'First day with a price: a new listing, or an older company under a new symbol'],
+      ['NEWNAME', '2026-01-30', 'First day under this symbol. The company is older: its corporate actions go back to 2022-06-30'],
+      ['OLDNAME', '2026-01-29', 'Last day with a price: delisted, suspended, or now under another symbol'],
+    ]);
   });
 
   it('lists what could not be loaded once, until it works again', async () => {

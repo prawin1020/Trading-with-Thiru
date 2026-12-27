@@ -5,9 +5,9 @@ import { recordIssues, type Issue } from './store.ts';
 
 /** Looks through everything stored for what NSE left out. Replaces the findings of the last search. */
 export async function findIssues(db: Db): Promise<void> {
-  const found = [...(await missingDays(db)), ...(await shortHistories(db)), ...(await failedRequests(db))];
+  const found = [...(await missingDays(db)), ...(await shortHistories(db)), ...(await endedHistories(db)), ...(await failedRequests(db))];
   await db.$transaction([
-    db.dataIssue.deleteMany({ where: { kind: { in: ['missing session', 'missing day', 'short history', 'request failed'] } } }),
+    db.dataIssue.deleteMany({ where: { kind: { in: ['missing session', 'missing day', 'short history', 'prices stopped', 'request failed'] } } }),
     ...recordIssues(db, found),
   ]);
 }
@@ -38,8 +38,27 @@ async function missingDays(db: Db): Promise<Issue[]> {
 async function shortHistories(db: Db): Promise<Issue[]> {
   const day = await latestDay(db);
   if (!day) return [];
-  const rows = await db.indicator.findMany({ where: { date: day, historyFrom: { gt: addMonths(day, -12) } }, select: { symbol: true, historyFrom: true } });
-  return rows.map(({ symbol, historyFrom }) => ({ kind: 'short history', subject: symbol, date: historyFrom, detail: 'First day with a price: a new listing, or an older company under a new symbol' }));
+  const rows = await db.$queryRaw<{ symbol: string; first: IsoDate; oldAction: IsoDate | null }[]>`
+    SELECT i.symbol, i.history_from AS first, (SELECT min(ex_date) FROM corporate_actions a WHERE a.symbol = i.symbol AND a.ex_date < i.history_from) AS oldAction
+    FROM indicators i WHERE i.date = ${day} AND i.history_from > ${addMonths(day, -12)}`;
+  return rows.map(({ symbol, first, oldAction }) => ({
+    kind: 'short history',
+    subject: symbol,
+    date: first,
+    detail: oldAction ? `First day under this symbol. The company is older: its corporate actions go back to ${oldAction}` : 'First day with a price: a new listing, or an older company under a new symbol',
+  }));
+}
+
+/** Stocks that are up to date, although their last price is not from the newest day. */
+async function endedHistories(db: Db): Promise<Issue[]> {
+  const day = await latestDay(db);
+  if (!day) return [];
+  const rows = await db.$queryRaw<{ symbol: string; last: IsoDate }[]>`
+    SELECT b.symbol, max(b.date) AS last FROM daily_bars b
+    JOIN sync_state s ON s.kind = 'stock' AND s.name = b.symbol AND s.covered_to >= ${day}
+    WHERE NOT EXISTS (SELECT 1 FROM data_issues d WHERE d.kind = 'side market row' AND d.subject = b.symbol AND d.date = ${day})
+    GROUP BY b.symbol HAVING max(b.date) < ${day}`;
+  return rows.map(({ symbol, last }) => ({ kind: 'prices stopped', subject: symbol, date: last, detail: 'Last day with a price: delisted, suspended, or now under another symbol' }));
 }
 
 async function failedRequests(db: Db): Promise<Issue[]> {
@@ -107,6 +126,11 @@ const SECTIONS: Section[] = [
     kind: 'short history',
     title: 'Stocks with less than a year of prices',
     handling: 'Figures over longer periods are blank. The 52-week range counts from the first day.',
+  },
+  {
+    kind: 'prices stopped',
+    title: 'Stocks without a price for the newest day',
+    handling: 'Screens name them instead of ranking them. Their old prices stay, so that a backtest still finds them.',
   },
 ];
 

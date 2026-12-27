@@ -101,7 +101,7 @@ Each of these was seen in a live reply.
 | `get_top_movers` mixes in bonds, and lists splits as crashes | Does not use it |
 | `get_ltp_by_date` and `moving_average` return a bare number with no date | Does not use them |
 | Turnover comes in rupees, in Rs crore, or as text such as `"28.06 L"`, depending on the tool | Stores stocks in rupees and indices in Rs crore, and names the unit in the column |
-| A renamed company's history is split. ETERNAL's older prices are under ZOMATO, and no tool links the two | Shows the date the history starts |
+| A renamed company's history is split. ETERNAL's older prices are under ZOMATO, and no tool links the two | Shows the date the history starts, and lists symbols whose prices have stopped |
 | Marks every parameter as required, even those described as optional | Always sends them all |
 | Has no holiday calendar | Trusts the date in the reply, not the clock |
 

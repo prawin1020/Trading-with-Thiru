@@ -93,7 +93,7 @@ const UNEXPLAINED_GAP_PCT = 25;
 const HARMLESS = /general meeting|div(?!ision)|buy\s?-?back/i;
 
 /** Property and infrastructure trusts. The rest of the line says where the money came from: interest, repaid loans. */
-const TRUST_PAYOUT = /distribution|per unit/i;
+const TRUST_PAYOUT = /distribution|per unit|interest/i;
 
 /** What joins several events in one line. The slash in "Rs 10/-" does not. */
 const NEXT_EVENT = /\/(?!-)|&/;

@@ -75,17 +75,18 @@ describe('sector ranking', () => {
 
 it('ranks members and explains each one it cannot rank', async () => {
   const db = await testDatabase();
-  await setMembers(db, { 'Nifty Bank': ['NEAR', 'FAR', 'DEMERGED', 'BEHIND', 'FAILED', 'NEW', 'LOADING', 'HALTED', 'DIVISLAB'] });
+  await setMembers(db, { 'Nifty Bank': ['NEAR', 'FAR', 'DEMERGED', 'BEHIND', 'FAILED', 'NEW', 'LOADING', 'NOWHERE', 'RENAMED', 'DIVISLAB'] });
   await setFigures(db, 'FAR', { pctFrom52wHigh: -30 });
   await setFigures(db, 'NEAR', { pctFrom52wHigh: -0.5 });
   await setFigures(db, 'DEMERGED', { unadjustedReason: 'Demerger on 2026-04-30' });
   await setFigures(db, 'BEHIND', { pctFrom52wHigh: -1 }, '2026-12-22');
+  await setFigures(db, 'RENAMED', { pctFrom52wHigh: -1 }, '2026-10-22');
   await db.syncState.createMany({
     data: [
       { kind: 'stock', name: 'BEHIND', coveredFrom: '2025-11-24', coveredTo: '2026-12-22' },
       { kind: 'stock', name: 'FAILED', error: 'Symbol not found' },
       { kind: 'stock', name: 'LOADING', coveredFrom: '2025-11-24', coveredTo: TODAY },
-      ...['HALTED', 'DIVISLAB'].map((name) => ({ kind: 'stock', name, coveredFrom: '2025-11-24', coveredTo: TODAY, actionsFrom: '2021-12-24', actionsTo: TODAY })),
+      ...['NOWHERE', 'RENAMED', 'DIVISLAB'].map((name) => ({ kind: 'stock', name, coveredFrom: '2025-11-24', coveredTo: TODAY, actionsFrom: '2021-12-24', actionsTo: TODAY })),
     ],
   });
   await db.$transaction(recordIssues(db, [{ kind: 'side market row', subject: 'DIVISLAB', date: TODAY, detail: 'A row of series BL' }]));
@@ -98,7 +99,8 @@ it('ranks members and explains each one it cannot rank', async () => {
     FAILED: 'Symbol not found',
     NEW: 'no history loaded yet',
     LOADING: 'history not completely loaded yet',
-    HALTED: 'NSE has no price for this day',
+    NOWHERE: 'NSE has no prices for it',
+    RENAMED: 'no price since 2026-10-22',
     DIVISLAB: 'A row of series BL',
   });
 });

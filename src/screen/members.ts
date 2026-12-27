@@ -21,13 +21,14 @@ export interface Members {
 export async function whyNoFigures(db: Db, day: IsoDate): Promise<(symbol: string) => string> {
   const states = new Map((await db.syncState.findMany({ where: { kind: 'stock' } })).map((state) => [state.name, state]));
   const replaced = new Map((await db.dataIssue.findMany({ where: { kind: 'side market row', date: day } })).map((issue) => [issue.subject, issue.detail]));
+  const newest = new Map((await db.indicator.groupBy({ by: ['symbol'], _max: { date: true } })).map((row) => [row.symbol, row._max.date]));
   return (symbol) => {
     const state = states.get(symbol);
     if (state?.error) return state.error;
     if (!state?.coveredTo) return 'no history loaded yet';
     if (state.coveredTo < day) return `prices complete only up to ${state.coveredTo}`;
     if (!state.actionsFrom) return 'history not completely loaded yet';
-    return replaced.get(symbol) ?? 'NSE has no price for this day';
+    return replaced.get(symbol) ?? (newest.has(symbol) ? `no price since ${newest.get(symbol)}` : 'NSE has no prices for it');
   };
 }
 

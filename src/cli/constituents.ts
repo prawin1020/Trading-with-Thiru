@@ -111,7 +111,7 @@ async function printStatus(db: Db): Promise<void> {
       }),
     ),
   );
-  console.log(`\n${await db.stock.count()} different stocks in all.\n`);
+  console.log(`\n${await db.stock.count()} different symbols in all.\n`);
   for (const { claim, holds, exceptions } of await checkOverlaps(db)) {
     console.log(`${holds === undefined ? 'BLOCKED' : holds ? 'yes    ' : 'NO     '} ${claim}${exceptions.length > 0 ? `, except ${exceptions.join(', ')}` : ''}`);
   }

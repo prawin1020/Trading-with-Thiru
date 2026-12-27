@@ -13,7 +13,8 @@ export interface Issue {
     | 'factor not applied'
     | 'unadjusted'
     | 'request failed'
-    | 'short history';
+    | 'short history'
+    | 'prices stopped';
   /** A symbol, an index, or "market". */
   subject: string;
   date: IsoDate;
