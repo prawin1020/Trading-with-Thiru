@@ -11,11 +11,6 @@ One-day changes stay right, because they use NSE's own previous close. Moving av
 |---|---|---|
 | 2026-11-09 | market | 517 of 521 stocks name a previous close other than their last one on record, 2026-11-06. NSE's history lacks a session between the two days |
 | 2026-02-02 | market | 509 of 509 stocks name a previous close other than their last one on record, 2026-01-30. NSE's history lacks a session between the two days |
-| 2025-02-03 | market | 11 of 11 stocks name a previous close other than their last one on record, 2025-01-31. NSE's history lacks a session between the two days |
-| 2024-05-21 | market | 11 of 11 stocks name a previous close other than their last one on record, 2024-05-17. NSE's history lacks a session between the two days |
-| 2024-03-04 | market | 10 of 10 stocks name a previous close other than their last one on record, 2024-03-01. NSE's history lacks a session between the two days |
-| 2024-01-23 | market | 10 of 10 stocks name a previous close other than their last one on record, 2024-01-19. NSE's history lacks a session between the two days |
-| 2023-11-13 | market | 10 of 10 stocks name a previous close other than their last one on record, 2023-11-10. NSE's history lacks a session between the two days |
 
 ## Live feed against end-of-day data
 
@@ -104,9 +99,6 @@ The row is dropped, so the stock has no price for that day, and a 52-week high o
 | 2025-10-09 | HINDALCO | NSE sent a row of series BL (1,31,098 shares) in place of the day's price |
 | 2025-09-30 | NATIONALUM | NSE sent a row of series T0 (1 share) in place of the day's price |
 | 2025-09-29 | MANAPPURAM | NSE sent a row of series T0 (1,000 shares) in place of the day's price |
-| 2024-09-27 | BAJAJFINSV | NSE sent a row of series BL (2,51,000 shares) in place of the day's price. Also on 2024-08-27, 2023-06-13 |
-| 2023-03-02 | ADANIPORTS | NSE sent a row of series BL (8,86,00,000 shares) in place of the day's price |
-| 2022-11-03 | APOLLOHOSP | NSE sent a row of series BL (1,58,442 shares) in place of the day's price |
 
 ## Days missing for single stocks
 
