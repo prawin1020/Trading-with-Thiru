@@ -166,6 +166,7 @@ model Indicator {
   rsi14             Float?  @map("rsi_14")
   atr14             Float?  @map("atr_14")
   volatility30d     Float?  @map("volatility_30d")
+  avgVolume20d      Float?  @map("avg_volume_20d")
   volumeVs20d       Float?  @map("volume_vs_20d")
   high52w           Float?  @map("high_52w")
   high52wOn         String? @map("high_52w_on")
@@ -235,6 +236,30 @@ model McpCall {
   @@index([day, job])
   @@index([sentAt])
   @@map("mcp_call_log")
+}
+
+/// A query under a name, with everything needed to run it again.
+model SavedScreen {
+  id          Int      @id @default(autoincrement())
+  /// Set for the pre-built screens of config/screens.json, and never for the user's own.
+  slug        String?  @unique
+  name        String
+  description String?
+  /// As typed. The tree is what the parser made of it, with the version of its format inside.
+  query       String
+  ast         Json
+  universe    String
+  /// Field names, or null for the default columns.
+  columns     Json?
+  /// {"field": ..., "direction": "asc" or "desc"}, or null for the default order.
+  sort        Json?
+  limit       Int?
+  /// What a pre-built screen will only be able to test once more data is there.
+  pending     String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("saved_screens")
 }
 
 model McpCacheEntry {

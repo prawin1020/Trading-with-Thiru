@@ -23,16 +23,24 @@
     "Nifty500 Healthcare"
   ],
   "leaders": [
-    { "sector": "Automobiles", "index": "Nifty Auto" },
-    { "sector": "Chemicals", "index": "Nifty Chemicals" },
-    { "sector": "Consumer Durables", "index": "Nifty Consumer Durables" },
-    { "sector": "Financials", "index": "Nifty Financial Services", "subSectors": ["Nifty Bank", "Nifty Private Bank", "Nifty PSU Bank"] },
-    { "sector": "FMCG", "index": "Nifty FMCG" },
-    { "sector": "Healthcare", "index": "Nifty Healthcare Index" },
-    { "sector": "Information Technology", "index": "Nifty IT" },
-    { "sector": "Media", "index": "Nifty Media" },
-    { "sector": "Metals", "index": "Nifty Metal" },
-    { "sector": "Oil & Gas", "index": "Nifty Oil & Gas" },
-    { "sector": "Realty", "index": "Nifty Realty" }
+    { "sector": "Automobiles", "industry": "Automobile and Auto Components", "aliases": ["Auto"], "index": "Nifty Auto" },
+    { "sector": "Chemicals", "industry": "Chemicals", "index": "Nifty Chemicals" },
+    { "sector": "Consumer Durables", "industry": "Consumer Durables", "index": "Nifty Consumer Durables" },
+    { "sector": "Financials", "industry": "Financial Services", "index": "Nifty Financial Services", "subSectors": ["Nifty Bank", "Nifty Private Bank", "Nifty PSU Bank"] },
+    { "sector": "FMCG", "industry": "Fast Moving Consumer Goods", "index": "Nifty FMCG" },
+    { "sector": "Healthcare", "industry": "Healthcare", "index": "Nifty Healthcare Index" },
+    { "sector": "Information Technology", "industry": "Information Technology", "aliases": ["IT"], "index": "Nifty IT" },
+    { "sector": "Media", "industry": "Media Entertainment & Publication", "index": "Nifty Media" },
+    { "sector": "Metals", "industry": "Metals & Mining", "index": "Nifty Metal" },
+    { "sector": "Oil & Gas", "industry": "Oil Gas & Consumable Fuels", "index": "Nifty Oil & Gas" },
+    { "sector": "Realty", "industry": "Realty", "index": "Nifty Realty" }
+  ],
+  "narrower": [
+    { "sector": "Bank", "index": "Nifty Bank" },
+    { "sector": "Private Bank", "index": "Nifty Private Bank" },
+    { "sector": "PSU Bank", "index": "Nifty PSU Bank" },
+    { "sector": "Cement", "index": "Nifty Cement" },
+    { "sector": "Defence", "index": "Nifty India Defence" },
+    { "sector": "Pharma", "index": "Nifty Pharma" }
   ]
 }

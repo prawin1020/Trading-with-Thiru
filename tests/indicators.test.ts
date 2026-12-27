@@ -34,7 +34,7 @@ describe('FLAT: closes at 100 every day, between 99 and 101', () => {
       ret1d: 0, ret1w: 0, ret1m: 0, ret3m: 0, ret6m: 0, retYtd: 0, ret1y: 0, ret3y: null, ret5y: null,
       dma20: 100, dma50: 100, dma100: 100, dma200: 100, ema20: 100, ema50: 100,
       rsi14: null, // Neither gains nor losses to compare.
-      atr14: 2, volatility30d: 0, volumeVs20d: 1,
+      atr14: 2, volatility30d: 0, avgVolume20d: 1_000, volumeVs20d: 1,
       high52w: 101, high52wOn: TODAY, low52w: 99, low52wOn: TODAY,
       pctFrom52wHigh: near(-0.990099), // 100 / 101 - 1
       pctFrom52wLow: near(1.010101), // 100 / 99 - 1
@@ -65,7 +65,8 @@ describe('RAMP: starts at 100 and gains 1 rupee a day, so it closes at 421', () 
       rsi14: 100,
       atr14: near(1.5), // From yesterday's close, 1 below, to today's high, 0.5 above.
       volatility30d: near(0.085075), // The spread of 1/391, 1/392 ... 1/420, worked out separately.
-      volumeVs20d: near(2.727273), // 3,000 / ((19 x 1,000 + 3,000) / 20)
+      avgVolume20d: 1_100, // (19 x 1,000 + 3,000) / 20
+      volumeVs20d: near(2.727273), // 3,000 / 1,100
       high52w: 421.5, high52wOn: TODAY, low52w: 159.5, low52wOn: '2025-12-24',
       pctFrom52wHigh: near(-0.118624), // 421 / 421.5 - 1
       pctFrom52wLow: near(163.949843), // 421 / 159.5 - 1
@@ -90,7 +91,7 @@ describe('ZIGZAG: 100 on even days and 110 on odd ones, so it closes at 110', ()
       atr14: near(10),
       // Moves of +10% and -9.0909% lie 9.545455 to either side of their mean: 9.545455 x sqrt(30 / 29 x 252).
       volatility30d: near(154.119827),
-      volumeVs20d: 1,
+      avgVolume20d: 1_000, volumeVs20d: 1,
       high52w: 110, high52wOn: TODAY, low52w: 100, low52wOn: '2026-12-23', pctFrom52wHigh: 0, pctFrom52wLow: near(10),
       rsNifty3m: near(5), rsNifty6m: near(5),
       // Yesterday the price was below DMA 200 and EMA 20 (104.75) below EMA 50 (104.9). Today both are above.
@@ -137,7 +138,7 @@ describe('crossovers', () => {
 
 describe('the first day a figure exists', () => {
   it.each([
-    ['atr14', 14], ['rsi14', 15], ['dma20', 20], ['ema20', 20], ['volumeVs20d', 20], ['volatility30d', 31], ['dma50', 50], ['ema50', 50],
+    ['atr14', 14], ['rsi14', 15], ['dma20', 20], ['ema20', 20], ['avgVolume20d', 20], ['volumeVs20d', 20], ['volatility30d', 31], ['dma50', 50], ['ema50', 50],
     ['ema20Over50Cross', 51], ['dma100', 100], ['dma200', 200], ['dma50Over200Cross', 201], ['priceOver200Cross', 201],
   ] as const)('%s needs %i days', (figure, days) => {
     const zigzag = series((i) => (i % 2 === 0 ? 100 : 110));

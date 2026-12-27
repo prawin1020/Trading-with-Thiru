@@ -23,6 +23,7 @@ export interface Indicators {
   rsi14: number | null;
   atr14: number | null;
   volatility30d: number | null;
+  avgVolume20d: number | null;
   volumeVs20d: number | null;
   high52w: number | null;
   high52wOn: IsoDate | null;
@@ -92,6 +93,7 @@ export function computeIndicators({ bars, breaks, prevClose, benchmark }: Indica
     return windowed(column, relative);
   };
 
+  const averageVolume = movingAverage(bars, 20, breaks, 'volume');
   const range = yearRange(bars);
   const rangeIsDistorted = lastBreak !== undefined && lastBreak.date > range.from;
   if (rangeIsDistorted) unadjusted.push('high_52w', 'low_52w', 'pct_from_52w_high', 'pct_from_52w_low');
@@ -122,7 +124,8 @@ export function computeIndicators({ bars, breaks, prevClose, benchmark }: Indica
     rsi14: running('rsi_14', rsi(closes, 14), 15),
     atr14: running('atr_14', atr(clean, 14), 14),
     volatility30d: running('volatility_30d', volatility(closes, 30), 31),
-    volumeVs20d: windowed('volume_vs_20d', volumeRatio(bars, breaks)),
+    avgVolume20d: windowed('avg_volume_20d', averageVolume),
+    volumeVs20d: windowed('volume_vs_20d', averageVolume && averageVolume.value > 0 ? { ...averageVolume, value: last.volume / averageVolume.value } : undefined),
     high52w: rangeIsDistorted ? null : range.high,
     high52wOn: rangeIsDistorted ? null : range.highOn,
     low52w: rangeIsDistorted ? null : range.low,
@@ -185,12 +188,6 @@ export function volatility(closes: number[], days: number): number | undefined {
   const average = mean(returns);
   const variance = returns.reduce((sum, value) => sum + (value - average) ** 2, 0) / (days - 1);
   return Math.sqrt(variance * TRADING_DAYS_A_YEAR) * 100;
-}
-
-/** The last day's volume as a multiple of its 20-day average, that day included. */
-function volumeRatio(bars: Bar[], breaks: Break[]): Figure | undefined {
-  const average = movingAverage(bars, 20, breaks, 'volume');
-  return average && average.value > 0 ? { ...average, value: bars.at(-1)!.volume / average.value } : undefined;
 }
 
 /** For each day that has both averages, whether DMA 50 crossed DMA 200 and whether the close did. */
