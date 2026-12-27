@@ -1,16 +1,22 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
 import { inProject } from '../paths.ts';
-import { PrismaClient } from './generated/client.ts';
+import { PrismaClient, type Prisma } from './generated/client.ts';
 import { databaseUrl } from './url.ts';
 
 export type Db = PrismaClient;
+
+/** All that a function needs which only runs queries, so that it also works inside a transaction. */
+export type Queries = Prisma.TransactionClient;
+
+/** Something has to be set up or loaded first. The message says with which command. */
+export class NotReadyError extends Error {}
 
 const MIGRATIONS = inProject('prisma', 'migrations');
 
 export async function openDatabase(url = databaseUrl()): Promise<Db> {
   // SQLite would quietly create an empty file, and every query would then fail with "no such table".
-  if (!existsSync(url.replace(/^file:/, ''))) throw new Error('There is no database yet. Run: npm run db:setup');
+  if (!existsSync(url.replace(/^file:/, ''))) throw new NotReadyError('There is no database yet. Run: npm run db:setup');
 
   // The timeout covers a sync and a screen that write at the same moment.
   const db = new PrismaClient({ adapter: new PrismaBetterSqlite3({ url, timeout: 30_000 }) });
@@ -20,7 +26,7 @@ export async function openDatabase(url = databaseUrl()): Promise<Db> {
   const missing = readdirSync(MIGRATIONS, { withFileTypes: true }).filter((entry) => entry.isDirectory() && !applied.some((m) => m.name === entry.name));
   if (missing.length > 0) {
     await db.$disconnect();
-    throw new Error('The database is from an older version. Run: npm run db:setup');
+    throw new NotReadyError('The database is from an older version. Run: npm run db:setup');
   }
   return db;
 }

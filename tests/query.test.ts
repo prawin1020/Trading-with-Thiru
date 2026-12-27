@@ -250,8 +250,8 @@ describe('errors', () => {
     ['Avg Vol 20D > 5', 'Avg Vol 20D', 'Did you mean Avg Volume 20D?'],
     ['Volume 20D Avg > 5', 'Volume 20D Avg', 'Did you mean Avg Volume 20D or Volume vs 20D Avg?'],
     ['% from 52w Hi > 5', '% from 52w Hi', 'Did you mean % from 52w High?'],
-    ['MACD > 0', 'MACD', 'GET /api/fields lists every field'],
-    ['constructor > 0', 'constructor', 'GET /api/fields lists every field'],
+    ['MACD > 0', 'MACD', 'docs/FIELDS.md lists every field'],
+    ['constructor > 0', 'constructor', 'docs/FIELDS.md lists every field'],
     ['Earnings Yield = 100 / Price to Earning', 'Earnings Yield', 'Ratios of your own come in Phase 5. Until then write the formula itself, such as 100 / Price to Earning > 5'],
   ])('%s names the unknown field %s', (query, unknown, suggestion) => {
     expect(failure(query)).toEqual({ code: 'UNKNOWN_FIELD', message: `Unknown field "${unknown}".`, position: query.indexOf(unknown), length: unknown.length, expected: 'a field name', suggestion });
@@ -260,7 +260,7 @@ describe('errors', () => {
   it.each([
     ['Close above 5', 'Write > instead, as in Close > 100'], ['Close is below 5', 'Write < instead, as in Close < 100'], ['Close NOT > 5', 'Put it before the condition, as in NOT Close > 100'],
     ['Close > 5 || RSI > 5', 'Write OR'], ['!Close > 5', 'Write NOT, or != for "not equal"'], ['Market Cap > 1,000', 'Write numbers without commas: 1000 instead of 1,000'],
-    ['Market Cap > 500 cr', 'Write the number without "cr". GET /api/fields shows the unit of each field'], ['RSI between 70 and 50', 'Write BETWEEN 50 AND 70'],
+    ['Market Cap > 500 cr', 'Write the number without "cr". docs/FIELDS.md shows the unit of each field'], ['RSI between 70 and 50', 'Write BETWEEN 50 AND 70'],
   ])('%s: %s', (query, suggestion) => {
     expect(failure(query).suggestion).toBe(suggestion);
   });

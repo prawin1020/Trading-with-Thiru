@@ -240,6 +240,6 @@ it('never loads any NSE code for a screen', () => {
     registerHooks({ load(url, context, next) { if (url.includes('/src/')) console.log(url); return next(url, context); } });
     process.argv = ['node', 'screen'];
     await import('./src/cli/screen.ts');`], { encoding: 'utf8', env: { ...process.env, DATABASE_URL: 'file:/nowhere/none.db' } }).stdout;
-  expect(loaded).toContain('/src/screen/trend.ts');
+  expect(loaded).toContain('/src/screen/engine.ts');
   expect(loaded.split('\n').filter((url) => /\/src\/(mcp|providers|sync)\//.test(url))).toEqual([]);
 });

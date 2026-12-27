@@ -57,7 +57,7 @@ beforeAll(async () => {
 /** The proxy leads nowhere, so that no mistake in here can ever reach NSE. */
 function command(name: string, args: string[], file = filled): Promise<{ code: number; output: string }> {
   return new Promise((resolve) => {
-    const env = { ...process.env, DATABASE_URL: `file:${file}`, NODE_USE_ENV_PROXY: '1', HTTPS_PROXY: 'http://127.0.0.1:1', https_proxy: 'http://127.0.0.1:1' };
+    const env = { ...process.env, DATABASE_URL: `file:${file}`, NODE_USE_ENV_PROXY: '1', NODE_NO_WARNINGS: '1', HTTPS_PROXY: 'http://127.0.0.1:1', https_proxy: 'http://127.0.0.1:1' };
     execFile(process.execPath, ['--import', 'tsx', `src/cli/${name}.ts`, ...args], { env }, (error, stdout, stderr) => resolve({ code: error ? Number(error.code) : 0, output: stdout + stderr }));
   });
 }
@@ -102,11 +102,28 @@ describe.concurrent('npm run screen', () => {
 
   it('trend: shows the query it ran, and what it could not test', async ({ expect }) => {
     const { output } = await command('screen', ['trend']);
-    expect(output).toContain('Query: Price > DMA 200 AND % from 52w High > -5 AND RSI between 50 and 70');
-    expect(output).toMatch(/1 of 2 stocks tested match/);
+    expect(output).toContain('Query: Close > DMA 200 AND % from 52w High > -5 AND RSI 14 BETWEEN 50 AND 70\nUniverse: Nifty 500, 3 stocks   [EOD 24 Dec 2026]');
+    expect(output).toContain('1 of 2 stocks tested match, by % from 52w High, highest first:');
     expect(output).toMatch(/1 {2}CIPLA +Testing/);
-    expect(output).toContain("missing from NSE's history: CIPLA 1.");
-    expect(output).toContain('Not tested (UNADJUSTED, after a demerger or a similar event): VEDL');
+    expect(output).toContain("CIPLA: 1 day of the past year missing from NSE's history.");
+    expect(output).toContain("CIPLA: NSE's live feed disagreed on 2026-12-24. 52-week high: 1.00 from daily bars, 2.00 live");
+    expect(output).toContain('Not tested: 1 of 3 stocks\nUNADJUSTED: Demerger on 2026-04-30, so there is no DMA 200, % from 52w High: VEDL');
+    expect(output).toContain('with no call to NSE');
+  });
+
+  it('query: runs any condition, with the columns and the order asked for', async ({ expect }) => {
+    const { output, code } = await command('screen', ['query', 'close > 1', 'and', 'symbol != sbin', '--universe', 'all', '--columns', 'Index, Volume, RSI', '--sort', 'symbol', '--ascending', '--limit', '2']);
+    expect(output).toContain('Query: Close > 1 AND Symbol != SBIN\n');
+    expect(output).toContain('3 of 4 stocks tested match. The first 2 by Symbol, lowest first:');
+    expect(output).toMatch(/# {2}Symbol +Sector +Index +Volume +RSI 14\n[- ]+\n1 {2}CIPLA +Testing +Nifty 500, Nifty Healthcare Index +[\d,]+ +\d\d\.\d\n2 {2}TINY .*\n[A-Z]/);
+    expect(code).toBe(0);
+  });
+
+  it('query: points at the mistake', async ({ expect }) => {
+    expect(await command('screen', ['query', 'Close > 5 AND ROCEE > 22'])).toEqual({ code: 1, output: 'Error: Unknown field "ROCEE".\n  Close > 5 AND ROCEE > 22\n                ^^^^^\n  Did you mean ROCE?\n' });
+    expect(await command('screen', ['query', 'ROCE > 22'])).toEqual({ code: 1, output: expect.stringContaining('FIELD_NOT_AVAILABLE: ROCE (fundamentals not loaded, Phase 5)') });
+    expect(await command('screen', ['query', 'Close > 5', '--universe', 'nifty5', '--sort', 'Clse'])).toEqual({ code: 1, output: 'Error: Unknown universe "nifty5". Did you mean nifty50 or nifty500?\nUnknown field "Clse". Did you mean Close?\n' });
+    expect(await command('screen', ['query', 'Close > 5', '--limit', '0'])).toEqual({ code: 2, output: expect.stringContaining('Usage:') });
   });
 
   it('stock: marks what a demerger spoils', async ({ expect }) => {

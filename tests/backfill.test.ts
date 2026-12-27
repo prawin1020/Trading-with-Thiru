@@ -1,9 +1,10 @@
 import { describe, expect, it, onTestFinished } from 'vitest';
+import { expectedDay, expectedDaysAfter } from '../src/db/calendar.ts';
 import { addMonths } from '../src/market/dates.ts';
 import { NoDataError, SourceUnavailableError } from '../src/providers/price-provider.ts';
 import { syncConfig } from '../src/sync/config.ts';
 import { loadHistory } from '../src/sync/load.ts';
-import { chunksNeeded, expectedDay, expectedDaysAfter, nextChunk, planBackfill, stockGroups } from '../src/sync/plan.ts';
+import { chunksNeeded, nextChunk, planBackfill, stockGroups } from '../src/sync/plan.ts';
 import { saveStockBars } from '../src/sync/store.ts';
 import { backfill, FIVE_YEARS, historyCalls, market, quiet, TODAY } from './backfill-fixture.ts';
 import { fakeProvider, stockBars, weekdays } from './fake-provider.ts';

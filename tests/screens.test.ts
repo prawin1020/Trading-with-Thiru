@@ -4,7 +4,6 @@ import type { Indicator } from '../src/db/generated/client.ts';
 import type { IndexBar } from '../src/providers/price-provider.ts';
 import { membersByDistanceFromHigh } from '../src/screen/members.ts';
 import { breadth, rankSectors, sectorLeaders } from '../src/screen/sectors.ts';
-import { trendScreen } from '../src/screen/trend.ts';
 import { RESEARCH_SECTORS } from '../src/market/sectors.ts';
 import { recordIssues, saveIndexBars } from '../src/sync/store.ts';
 import { indexBars, weekdays } from './fake-provider.ts';
@@ -115,53 +114,4 @@ it('measures breadth among the stocks that have the figure', async () => {
   await setFigures(db, 'X', { ret1d: 5, dma50: 1, dma200: 1 });
   expect(await breadth(db, 'Nifty Bank', TODAY)).toEqual({ counted: 4, members: 5, advances: 2, declines: 1, pctAboveDma50: 50, pctAboveDma200: expect.closeTo(66.67, 2) });
   expect(await breadth(db, 'Nifty Media', TODAY)).toMatchObject({ counted: 0, members: 0, pctAboveDma50: null });
-});
-
-describe('the trend screen', () => {
-  const fits = { close: 100, dma200: 90, pctFrom52wHigh: -2, rsi14: 60 };
-
-  it('applies all three conditions, at their exact limits', async () => {
-    const db = await testDatabase();
-    const cases: Record<string, Partial<Indicator>> = {
-      FITS: fits,
-      RSI50: { ...fits, rsi14: 50, pctFrom52wHigh: -3 },
-      RSI70: { ...fits, rsi14: 70, pctFrom52wHigh: -4 },
-      AT_DMA: { ...fits, dma200: 100 },
-      FIVE_OFF: { ...fits, pctFrom52wHigh: -5 },
-      RSI_HIGH: { ...fits, rsi14: 70.1 },
-      RSI_LOW: { ...fits, rsi14: 49.9 },
-      YOUNG: { ...fits, dma200: null },
-      DEMERGED: { ...fits, pctFrom52wHigh: null, unadjustedFields: 'ret_1y,pct_from_52w_high' },
-    };
-    await setMembers(db, { 'Nifty 500': [...Object.keys(cases), 'NODATA'], 'Nifty India Defence': ['OUTSIDE'] });
-    for (const [symbol, figures] of Object.entries({ ...cases, OUTSIDE: fits })) await setFigures(db, symbol, figures);
-    const result = await trendScreen(db, 'Nifty 500', TODAY);
-    expect(result.rows.map((row) => row.symbol)).toEqual(['FITS', 'RSI50', 'RSI70']);
-    expect(result).toMatchObject({ matches: 3, tested: 7 });
-    expect(Object.fromEntries(result.untested.map((row) => [row.name, row.reason]))).toEqual({
-      YOUNG: 'fewer than 200 days of prices',
-      DEMERGED: 'UNADJUSTED, after a demerger or a similar event',
-      NODATA: 'no history loaded yet',
-    });
-    expect(result.rows[0]).toEqual({ symbol: 'FITS', name: 'FITS Ltd.', industry: 'Testing', ...fits, rsNifty6m: null, volumeVs20d: null, historyFrom: YEAR[0] });
-  });
-
-  it('counts all matches though it lists only the first 20', async () => {
-    const db = await testDatabase();
-    const symbols = Array.from({ length: 30 }, (_, i) => `S${i}`);
-    await setMembers(db, { 'Nifty 500': symbols });
-    for (const [i, symbol] of symbols.entries()) await setFigures(db, symbol, { ...fits, pctFrom52wHigh: -i / 10 });
-    const { rows, matches } = await trendScreen(db, 'Nifty 500', TODAY);
-    expect([rows.length, matches, rows.at(-1)!.symbol]).toEqual([20, 30, 'S19']);
-  });
-
-  it('leaves out former members and yesterday’s figures', async () => {
-    const db = await testDatabase();
-    await setMembers(db, { 'Nifty 500': ['LEFT', 'STAYS', 'STALE'] }, '2026-12-01');
-    await setMembers(db, { 'Nifty 500': ['STAYS', 'STALE'] }, '2026-12-20');
-    await setFigures(db, 'LEFT', fits);
-    await setFigures(db, 'STAYS', fits);
-    await setFigures(db, 'STALE', fits, '2026-12-23');
-    expect((await trendScreen(db, 'Nifty 500', TODAY)).rows.map((row) => row.symbol)).toEqual(['STAYS']);
-  });
 });

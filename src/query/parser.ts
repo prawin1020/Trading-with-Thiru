@@ -64,7 +64,7 @@ export function unavailableFields(uses: FieldUse[]): QueryError[] {
     position,
     length,
     expected: 'a field that is available now',
-    suggestion: `Leave out the condition on ${field.name} for now. GET /api/fields shows what is available`,
+    suggestion: `Leave out the condition on ${field.name} for now. docs/FIELDS.md shows what is available`,
   }));
 }
 
@@ -271,7 +271,7 @@ class Parser {
     const entry = found?.end === end ? found.entry : names.get(typed);
     if (!entry) {
       const closest = names.closest(typed);
-      const suggestion = closest.length > 0 ? `Did you mean ${either(closest)}?` : names.entries.length <= 30 ? `Known are ${names.entries.map(({ name }) => name).join(', ')}` : 'GET /api/fields lists the known values';
+      const suggestion = closest.length > 0 ? `Did you mean ${either(closest)}?` : names.entries.length <= 30 ? `Known are ${names.entries.map(({ name }) => name).join(', ')}` : "The database holds only the stocks of NSE's index lists";
       this.fail('UNKNOWN_VALUE', span, `Unknown ${field.name} "${typed}".`, `a value of ${field.name}`, suggestion);
     }
     this.next = end;
@@ -371,7 +371,7 @@ class Parser {
     const typed = this.source(span);
     const closest = this.definesRatio(end) ? [] : fields.closest(typed);
     const isValueOf = Object.keys(values).find((name) => values[name]!.get(typed));
-    let suggestion = 'GET /api/fields lists every field';
+    let suggestion = 'docs/FIELDS.md lists every field';
     if (this.definesRatio(end)) suggestion = 'Ratios of your own come in Phase 5. Until then write the formula itself, such as 100 / Price to Earning > 5';
     else if (closest.length > 0) suggestion = `Did you mean ${either(closest)}?`;
     else if (isValueOf) suggestion = `Did you mean ${isValueOf} = ${values[isValueOf]!.get(typed)!.name}?`;
@@ -519,7 +519,7 @@ class Parser {
     if (token.text === ',' && before.type === 'number') this.fail('SYNTAX', token, 'A comma only separates the values after IN.', expected, 'Write numbers without commas: 1000 instead of 1,000');
     if (token.type === 'symbol' && !['(', ','].includes(token.text)) this.failSymbol(token, expected);
     const unit = before.type === 'number' && token.type === 'word' && !isReserved(token) && !this.vocabulary.fields.at(this.tokens, this.next);
-    this.fail('SYNTAX', token, `"${token.text}" cannot follow a complete condition.`, expected, unit ? `Write the number without "${token.text}". GET /api/fields shows the unit of each field` : 'Join two conditions with AND or OR');
+    this.fail('SYNTAX', token, `"${token.text}" cannot follow a complete condition.`, expected, unit ? `Write the number without "${token.text}". docs/FIELDS.md shows the unit of each field` : 'Join two conditions with AND or OR');
   }
 
   private failSymbol(token: Token, expected: string): never {

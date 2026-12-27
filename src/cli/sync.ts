@@ -11,7 +11,7 @@
 import { writeFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
-import { latestDay } from '../db/calendar.ts';
+import { expectedDay, expectedDaysAfter, latestDay } from '../db/calendar.ts';
 import { BACKFILL_JOB } from '../db/call-log.ts';
 import { openDatabase, type Db } from '../db/client.ts';
 import { databaseUrl } from '../db/url.ts';
@@ -28,7 +28,7 @@ import { runDaily } from '../sync/daily.ts';
 import { findIssues, renderIssues } from '../sync/issues.ts';
 import { newestCompleteDay } from '../sync/load.ts';
 import { acquireLock } from '../sync/lock.ts';
-import { expectedDay, expectedDaysAfter, planBackfill, stockGroups, type WorkItem } from '../sync/plan.ts';
+import { planBackfill, stockGroups, type WorkItem } from '../sync/plan.ts';
 import { openNse } from './connect.ts';
 import { clock, day, DISCLAIMER, table } from './format.ts';
 import { run, UsageError } from './run.ts';

@@ -1,4 +1,4 @@
-import { latestDay, tradingDays } from '../db/calendar.ts';
+import { expectedDay, latestDay, tradingDays } from '../db/calendar.ts';
 import type { Db } from '../db/client.ts';
 import { addDays, istDate, type IsoDate } from '../market/dates.ts';
 import { SourceUnavailableError, type IndexBar, type PriceProvider, type RawBar } from '../providers/price-provider.ts';
@@ -7,7 +7,7 @@ import { indicesWithHistory, MAX_FAILURES_IN_A_ROW, syncConfig } from './config.
 import { derive } from './derive.ts';
 import { suspiciousGaps } from './gaps.ts';
 import { loadActions, loadHistory, type Kind } from './load.ts';
-import { expectedDay, stockGroups } from './plan.ts';
+import { stockGroups } from './plan.ts';
 import { clearError, recordError, recordIssues, saveIndexBars, saveStockBars } from './store.ts';
 
 export interface DailyResult {

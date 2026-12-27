@@ -1,10 +1,10 @@
-import { latestDay } from '../db/calendar.ts';
+import { expectedDay, latestDay } from '../db/calendar.ts';
 import type { Db } from '../db/client.ts';
 import { addMonths, type IsoDate } from '../market/dates.ts';
 import type { PriceProvider } from '../providers/price-provider.ts';
 import { indicesWithHistory, syncConfig } from './config.ts';
 import { suspiciousGaps } from './gaps.ts';
-import { chunksNeeded, expectedDay, stockGroups } from './plan.ts';
+import { chunksNeeded, stockGroups } from './plan.ts';
 
 /** Opening an MCP session takes three requests before the first tool can be called. */
 const SESSION_CALLS = 3;

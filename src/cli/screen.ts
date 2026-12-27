@@ -4,7 +4,9 @@
  *   npm run screen -- leaders [--research]  the 5 sectors nearest their 52-week high, and the 10 nearest stocks in the first
  *   npm run screen -- sector <name>         every stock of a sector, nearest to its 52-week high first
  *   npm run screen -- breadth [--research]  how many stocks take part in each sector's move
- *   npm run screen -- trend                 Nifty 500 stocks in an uptrend and near their high
+ *   npm run screen -- query "<text>"        the stocks that meet a condition. docs/FIELDS.md lists what it can be about
+ *     [--universe <id>] [--columns "<field>, <field>"] [--sort "<field>"] [--ascending] [--limit <n>] [--include-stale]
+ *   npm run screen -- trend                 one such query: an uptrend, near the high and not overbought
  *   npm run screen -- stock <symbol>        everything computed for one stock
  */
 import { parseArgs } from 'node:util';
@@ -12,25 +14,49 @@ import { latestDay } from '../db/calendar.ts';
 import { openDatabase, type Db } from '../db/client.ts';
 import { addMonths, type IsoDate } from '../market/dates.ts';
 import { findSector, LEADER_SECTORS } from '../market/sectors.ts';
+import { FIELDS, type Field } from '../query/fields.ts';
+import { DEFAULT_SORT, runScreen, type FieldValue } from '../screen/engine.ts';
 import { daysWithoutPrice, membersByDistanceFromHigh, whyNoFigures, type LeftOut, type Members } from '../screen/members.ts';
+import { readScreen, type Problem, type ScreenTexts } from '../screen/request.ts';
 import { breadth, rankSectors, sectorLeaders, type IndexStanding, type SectorView } from '../screen/sectors.ts';
-import { TREND_QUERY, trendScreen } from '../screen/trend.ts';
+import { loadVocabulary } from '../screen/vocabulary.ts';
 import { day, DISCLAIMER, moment, pct, price, table } from './format.ts';
 import { run, UsageError } from './run.ts';
 
-const { values: options, positionals } = parseArgs({ allowPositionals: true, options: { research: { type: 'boolean', default: false } } });
+const { values: options, positionals } = parseArgs({
+  allowPositionals: true,
+  options: {
+    research: { type: 'boolean', default: false },
+    universe: { type: 'string' },
+    columns: { type: 'string' },
+    sort: { type: 'string' },
+    ascending: { type: 'boolean', default: false },
+    limit: { type: 'string', default: '20' },
+    'include-stale': { type: 'boolean', default: false },
+  },
+});
 const [command, ...rest] = positionals;
 const argument = rest.join(' ').trim();
 const view: SectorView = options.research ? 'research' : 'leaders';
+
+const TREND: ScreenTexts = {
+  query: 'Price > DMA 200 AND % from 52w High > -5 AND RSI between 50 and 70',
+  columns: ['Close', 'DMA 200', '% from 52w High', 'RSI', 'RS vs Nifty 6M', 'Volume vs 20D Avg'],
+};
 
 await run(async () => {
   let print: ((db: Db, today: IsoDate) => Promise<OneStock | void>) | undefined;
   if (command === 'leaders') print = printLeaders;
   else if (command === 'sector' && argument) print = printSector;
   else if (command === 'breadth') print = printBreadth;
-  else if (command === 'trend') print = printTrend;
+  else if (command === 'trend') print = (db, today) => printQuery(db, today, TREND, 20);
+  else if (command === 'query' && argument && /^[1-9]\d*$/.test(options.limit)) {
+    const { universe, columns, sort } = options;
+    const texts: ScreenTexts = { query: argument, universe, columns: columns?.split(',').map((name) => name.trim()), sort: sort === undefined && !options.ascending ? undefined : { field: sort ?? DEFAULT_SORT.field, direction: options.ascending ? 'asc' : 'desc' } };
+    print = (db, today) => printQuery(db, today, texts, Number(options.limit), options['include-stale']);
+  }
   else if (command === 'stock' && argument) print = printStock;
-  if (!print) throw new UsageError('Usage: npm run screen -- leaders [--research] | sector <name> | breadth [--research] | trend | stock <symbol>');
+  if (!print) throw new UsageError('Usage: npm run screen -- leaders [--research] | sector <name> | breadth [--research] | trend | stock <symbol>\n       npm run screen -- query "<text>" [--universe <id>] [--columns "<field>, <field>"] [--sort "<field>"] [--ascending] [--limit <n>] [--include-stale]');
 
   const db = await openDatabase();
   try {
@@ -104,20 +130,45 @@ async function printBreadth(db: Db, today: IsoDate): Promise<void> {
   noteLeftOut('Not ranked', unranked);
 }
 
-async function printTrend(db: Db, today: IsoDate): Promise<void> {
-  const { rows, matches, tested, untested } = await trendScreen(db, 'Nifty 500', today);
-  console.log(`Query: ${TREND_QUERY}\nUniverse: Nifty 500   [EOD ${day(today)}]\n`);
-  if (tested + untested.length === 0) throw new Error('The member list of Nifty 500 is not loaded. See: npm run constituents -- status');
-  console.log(`${matches} of ${tested} stocks tested match${matches > rows.length ? `. The ${rows.length} nearest to their 52-week high:` : ':'}\n`);
-  console.log(
-    table(
-      [{ title: '#' }, { title: 'Symbol', align: 'left' }, { title: 'Industry', align: 'left' }, { title: 'Close' }, { title: 'DMA 200' }, { title: 'From 52W high %' }, { title: 'RSI 14' }, { title: 'RS vs Nifty 6M' }, { title: 'Volume vs 20D' }],
-      rows.map((row, i) => [String(i + 1), row.symbol, row.industry ?? '', price(row.close), price(row.dma200), pct(row.pctFrom52wHigh), row.rsi14.toFixed(1), pct(row.rsNifty6m), row.volumeVs20d?.toFixed(2) ?? 'n/a']),
-    ),
-  );
-  await noteGaps(db, rows, today);
-  if (untested.length > 0) console.log(`\n${untested.length} stocks could not be tested, because a figure is missing.`);
-  noteLeftOut('Not tested', untested);
+async function printQuery(db: Db, today: IsoDate, texts: ScreenTexts, limit: number, includeStale = false): Promise<void> {
+  const read = readScreen(texts, await loadVocabulary(db));
+  const problems = read.ok ? read.screen.unavailable : read.problems;
+  if (!read.ok || problems.length > 0) throw new Error(problems.map((problem) => explain(problem, texts.query)).join('\n'));
+  const { query, universe, columns, sort } = read.screen;
+  const { rows, matched, tested, stocks, excluded, warnings } = await runScreen(db, { query, universe, columns, sort, limit, offset: 0, includeStale }, Date.now());
+
+  console.log(`Query: ${query.canonical}\nUniverse: ${universe.name}, ${stocks} stocks   [EOD ${day(today)}]\n`);
+  const order = `by ${sort.field}, ${sort.direction === 'desc' ? 'highest' : 'lowest'} first`;
+  console.log(`${matched} of ${tested} stocks tested match${matched > rows.length ? `. The first ${rows.length} ${order}` : matched > 0 ? `, ${order}` : ''}${matched > 0 ? ':\n' : '.'}`);
+  if (rows.length > 0) {
+    const fields = columns.map((name) => FIELDS.find((field) => field.name === name)!);
+    const titles = fields.map(({ name, unit }): { title: string; align?: 'left' } => (unit === 'text' ? { title: name, align: 'left' } : { title: unit === '%' && !name.startsWith('%') ? `${name} %` : name }));
+    console.log(table(
+      [{ title: '#' }, { title: 'Symbol', align: 'left' }, { title: 'Sector', align: 'left' }, ...(includeStale ? [{ title: 'As of' }] : []), ...titles],
+      rows.map((row, i) => [
+        String(i + 1), row.symbol, row.sector ?? '',
+        ...(includeStale ? [`${row.asOf ? day(row.asOf) : 'n/a'}${row.stale ? ' STALE' : ''}`] : []),
+        ...fields.map((field) => show(row.values[field.name]!, field.unit)),
+      ]),
+    ));
+  }
+  for (const { symbol, notes } of rows) for (const note of notes) console.log(`${symbol}: ${note}`);
+  if (stocks > tested) console.log(`\nNot tested: ${stocks - tested} of ${stocks} stocks`);
+  noteLeftOut('', excluded.details.flatMap(({ reason, symbols }) => symbols.map((name) => ({ name, reason }))));
+  for (const warning of warnings) console.log(`Note: ${warning}`);
+}
+
+/** Shows the place in the query that a problem is about. */
+function explain({ in: part, message, position, length, suggestion }: Problem, query: string): string {
+  if (part !== 'query') return `${message} ${suggestion}`;
+  return `${message}\n  ${query.replace(/\s/g, ' ')}\n  ${' '.repeat(position)}${'^'.repeat(Math.max(length, 1))}\n  ${suggestion}`;
+}
+
+function show(value: FieldValue, unit: Field['unit']): string {
+  if (typeof value !== 'number') return value === null ? 'n/a' : [value].flat().join(', ');
+  if (unit === '%') return pct(value);
+  if (unit === 'shares') return value.toLocaleString('en-IN', { maximumFractionDigits: 0 });
+  return unit === 'price' ? price(value) : value.toFixed(unit === 'x' ? 2 : 1);
 }
 
 async function printStock(db: Db, today: IsoDate): Promise<OneStock> {
@@ -202,7 +253,7 @@ function noteLeftOut(what: string, rows: LeftOut[]): void {
   const atMost = 40; // More than that only happens before the first load is complete.
   for (const [reason, same] of Map.groupBy(rows, (row) => row.reason)) {
     const names = same.slice(0, atMost).map(({ name }) => name).join(', ');
-    console.log(`${what} (${reason}): ${names}${same.length > atMost ? ` and ${same.length - atMost} more` : ''}`);
+    console.log(`${what ? `${what} (${reason})` : reason}: ${names}${same.length > atMost ? ` and ${same.length - atMost} more` : ''}`);
   }
 }
 
@@ -217,7 +268,7 @@ async function noteGaps(db: Db, rows: { symbol: string; historyFrom: IsoDate }[]
   for (const { symbol, historyFrom } of rows) {
     if (historyFrom > addMonths(today, -12)) console.log(`${symbol}: first price on ${day(historyFrom)}, so its 52-week range covers less than a year.`);
   }
-  const missing = await daysWithoutPrice(db, today);
+  const missing = await daysWithoutPrice(db, today, rows.map(({ symbol }) => symbol));
   const lacking = rows.flatMap(({ symbol }) => (missing.has(symbol) ? [`${symbol} ${missing.get(symbol)}`] : []));
   if (lacking.length > 0) console.log(`Days of the past year missing from NSE's history: ${lacking.join(', ')}. A high or low on them would be unknown.`);
   await noteLiveFeed(db, rows.map(({ symbol }) => symbol));
