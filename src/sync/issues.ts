@@ -88,7 +88,7 @@ const SECTIONS: Section[] = [
   {
     kind: 'live feed disagrees',
     title: 'Live feed against end-of-day data',
-    handling: "NSE's live feed gives its own 52-week high and low. Where they differ from the daily bars, the daily bars are used. The live figure is only recorded here.",
+    handling: "NSE's live feed gives its own 52-week high and low. Where they differ from the daily bars, the daily bars are used. The live figure is only recorded here. A wider live range usually takes in a day that the daily bars lack: a missing session, or the time before the company changed its symbol.",
   },
   {
     kind: 'unadjusted',
