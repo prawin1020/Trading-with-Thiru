@@ -18,11 +18,11 @@ export type Value =
   | { type: 'negate'; value: Value }
   | { type: 'arithmetic'; operator: ArithmeticOperator; left: Value; right: Value };
 
-/** The names of the fields in a tree, each once. */
+/** The name of every field in a tree, as often as it occurs. */
 export function fieldsIn(node: Condition | Value): string[] {
   if (node.type === 'field') return [node.name];
   const parts = Object.values(node).flatMap((part: unknown) => (typeof part === 'object' ? (part as Condition | Value | (Condition | Value)[]) : []));
-  return [...new Set(parts.flatMap(fieldsIn))];
+  return parts.flatMap(fieldsIn);
 }
 
 export const COMPARATORS = ['>', '<', '>=', '<=', '=', '!='] as const;

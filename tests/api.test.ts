@@ -172,6 +172,7 @@ describe('POST /api/screen', () => {
     [{ body: { query: 'Close > 5', sort: { field: 'Close', dir: 'asc' } } }, 400, 'sort.dir', 'Unknown name "dir"'],
     [{ body: { query: 'Close > 5', sort: 'Close' } }, 400, 'sort', 'Write it like {"field": "Return 6M", "direction": "desc"}'],
     [{ body: { query: 'Close > 5', columns: ['Close', 7] } }, 400, 'columns[1]', 'Write the name of a field'],
+    [{ body: { query: 'Close > 5', columns: Array(61).fill('Close') } }, 400, 'columns', 'At most 60 columns'],
     [{ body: { query: 'Close > 5', limit: 0 } }, 400, 'limit', 'At least 1'],
     [{ body: { query: 'Close > 5', offset: -1 } }, 400, 'offset', 'At least 0'],
     [{ body: { query: 'Close > 5', limit: 2.5 } }, 400, 'limit', 'Write a whole number'],
@@ -251,15 +252,17 @@ it('GET /api/fields: the same as docs/FIELDS.md, with what a query builder needs
   expect(byName.get('Close')).not.toHaveProperty('unavailable_because');
   expect(byName.get('Sector')).toMatchObject({ type: 'text', values: expect.arrayContaining(['Healthcare', 'Financials', 'Pharma', 'Power']) });
   expect(byName.get('Index')!.values).toHaveLength(30);
-  expect(byName.get('Symbol')).not.toHaveProperty('values');
+  for (const long of ['Symbol', 'Company Name']) expect(byName.get(long)).not.toHaveProperty('values');
   expect(json.operators).toEqual({ number: ['>', '<', '>=', '<=', '=', '!=', 'BETWEEN', 'NOT BETWEEN', 'IN', 'NOT IN'], text: ['=', '!=', 'IN', 'NOT IN'], arithmetic: ['+', '-', '*', '/'], logic: ['AND', 'OR', 'NOT'] });
 });
 
 it('GET /api/universes: how many stocks each has, and how many of them are stale', async () => {
-  const { json } = await call((await apiWith({ ...STOCKS, NODATA: {} })).listUniverses);
+  const api = await apiWith({ ...STOCKS, NODATA: {} });
+  await api.db.marketIndex.update({ where: { name: 'Nifty Pharma' }, data: { constituentsAsOf: '2026-11-30' } });
+  const { json } = await call(api.listUniverses);
   const universe = (id: string) => json.universes.find((one: { id: string }) => one.id === id);
   expect(universe('nifty500')).toEqual({ id: 'nifty500', name: 'Nifty 500', stocks: 5, stale: 2, members_as_of: TODAY });
-  expect(universe('all')).toMatchObject({ stocks: 5, stale: 2, members_as_of: TODAY });
+  expect(universe('all')).toMatchObject({ stocks: 5, stale: 2, members_as_of: '2026-11-30' }); // As old as the oldest list in it.
   expect(universe('sector:Healthcare')).toMatchObject({ name: 'Nifty Healthcare Index', stocks: 2, stale: 1 });
   expect(universe('nifty50')).toEqual({ id: 'nifty50', name: 'Nifty 50', stocks: 0, stale: 0, members_as_of: null });
   expect(json).toMatchObject({ universes: { length: 24 }, warnings: [], ...LABELS });
