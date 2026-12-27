@@ -70,8 +70,8 @@ export function savedScreensApi(open: () => Promise<Db>) {
     cloneScreen: endpoint<One>(async (request, { id }) => {
       const body = await readBody(request, copy);
       const db = await open();
-      const { name, description, query, ast, universe, columns, sort, limit, pending } = await find(db, id);
-      const data = { description, query, ast: json(ast), universe, columns: columns ? json(columns) : Prisma.DbNull, sort: sort ? json(sort) : Prisma.DbNull, limit, pending };
+      const { name, description, query, ast, universe, columns, sort, limit } = await find(db, id); // Not `pending`, which is about the original only.
+      const data = { description, query, ast: json(ast), universe, columns: columns ? json(columns) : Prisma.DbNull, sort: sort ? json(sort) : Prisma.DbNull, limit };
       return created(await createScreen(db, { name: body.name ?? `${name} (copy)`, ...data }));
     }),
   };

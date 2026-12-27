@@ -1,0 +1,81 @@
+[
+  {
+    "slug": "near-52w-high-leaders",
+    "name": "Near 52W High Leaders",
+    "description": "Within 3% of the 52-week high, on more volume than usual",
+    "query": "% from 52w High > -3 AND Volume > Avg Volume 20D",
+    "universe": "nifty500"
+  },
+  {
+    "slug": "golden-cross",
+    "name": "Golden Cross",
+    "description": "The 50-day average is above the 200-day average and the price above both, however long ago they crossed",
+    "query": "DMA 50 > DMA 200 AND Price > DMA 50 AND RSI between 50 and 70",
+    "universe": "nifty500"
+  },
+  {
+    "slug": "momentum-6m",
+    "name": "Momentum 6M",
+    "description": "Up more than 20% in six months, and above the 200-day average",
+    "query": "Return 6M > 20 AND Price > DMA 200",
+    "pending": "Market Cap > 1000",
+    "universe": "nifty500",
+    "sort": { "field": "Return 6M", "direction": "desc" }
+  },
+  {
+    "slug": "volume-breakout",
+    "name": "Volume Breakout",
+    "description": "Up more than 3% in a day, on more than three times the usual volume",
+    "query": "Volume > 3 * Avg Volume 20D AND Return 1D > 3",
+    "universe": "nifty500",
+    "sort": { "field": "Volume vs 20D Avg", "direction": "desc" }
+  },
+  {
+    "slug": "oversold-quality",
+    "name": "Oversold Quality",
+    "description": "Sold off, but still above the 200-day average. That average is all that stands for quality here, since no fundamentals are tested",
+    "query": "RSI < 35 AND Price > DMA 200",
+    "universe": "nifty500",
+    "sort": { "field": "RSI 14", "direction": "asc" }
+  },
+  {
+    "slug": "sector-leaders-healthcare",
+    "name": "Sector Leaders: Healthcare",
+    "description": "The 10 stocks of the Nifty Healthcare Index nearest their 52-week high",
+    "query": "% from 52w High >= -100",
+    "universe": "sector:Healthcare",
+    "columns": ["Close", "% from 52w High", "52w High", "Return 1D", "Return 1M", "Return 3M", "RSI 14", "DMA 200"],
+    "limit": 10
+  },
+  {
+    "slug": "quality-compounders",
+    "name": "Quality Compounders",
+    "description": "High returns on capital, little debt and five years of growth",
+    "query": "ROCE > 15 AND ROE > 15 AND Debt to equity < 0.5 AND Sales growth 5Years > 12 AND Profit growth 5Years > 15",
+    "universe": "nifty500",
+    "sort": { "field": "ROCE", "direction": "desc" }
+  },
+  {
+    "slug": "value",
+    "name": "Value",
+    "description": "A low price for the profit, with high returns on capital and little debt",
+    "query": "Price to Earning < 15 AND ROCE > 18 AND Debt to equity < 0.5 AND Market Capitalization > 500",
+    "universe": "nifty500",
+    "sort": { "field": "Price to Earning", "direction": "asc" }
+  },
+  {
+    "slug": "low-debt-growth",
+    "name": "Low Debt Growth",
+    "description": "Fast profit growth with hardly any debt, and promoters who hold more than half and have pledged little of it",
+    "query": "Debt to equity < 0.3 AND Profit growth 3Years > 20 AND Promoter holding > 50 AND Pledged percentage < 5",
+    "universe": "nifty500",
+    "sort": { "field": "Profit growth 3Years", "direction": "desc" }
+  },
+  {
+    "slug": "quality-momentum",
+    "name": "Quality Momentum",
+    "description": "Good returns on capital and moderate debt, in an uptrend near the 52-week high",
+    "query": "ROCE > 15 AND Debt to equity < 1 AND % from 52w High > -10 AND Price > DMA 200 AND Return 3M > 10",
+    "universe": "nifty500"
+  }
+]

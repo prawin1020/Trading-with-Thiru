@@ -7,30 +7,10 @@ import { DISCLAIMER } from '../src/labels.ts';
 import { FIELDS } from '../src/query/fields.ts';
 import { saveIndexBars } from '../src/sync/store.ts';
 import { blockNetwork } from './block-network.ts';
+import { call, type Api, type Call } from './call-api.ts';
 import { indexBars, weekdays } from './fake-provider.ts';
 import { addStocks, addTradingDays, NOW, TODAY, YESTERDAY, type TestStock } from './screen-fixture.ts';
 import { testDatabase } from './test-database.ts';
-
-type Api = ReturnType<typeof createApi>;
-interface Call {
-  /** Sent as JSON, or as it is when it is a text. */
-  body?: unknown;
-  search?: string;
-  id?: string | number;
-  headers?: Record<string, string>;
-}
-
-/** Calls a handler as the web server would. Any attempt to use the network fails the test. */
-async function call(handler: Api[keyof Api], { body, search = '', id, headers = { 'Content-Type': 'application/json' } }: Call = {}) {
-  const attempts: string[] = [];
-  const unblock = blockNetwork((attempt) => attempts.push(attempt));
-  const method = body === undefined ? 'GET' : 'POST';
-  const request = new Request(`http://localhost/api${search}`, { method, headers, body: body === undefined || typeof body === 'string' ? (body as string) : JSON.stringify(body) });
-  const response = await (handler as Api['getScreen'])(request, { params: Promise.resolve({ id: String(id) }) }).finally(unblock);
-  expect(attempts).toEqual([]);
-  const text = await response.text();
-  return { status: response.status, headers: response.headers, json: text === '' ? undefined : JSON.parse(text) };
-}
 
 async function apiWith(stocks: Record<string, TestStock>): Promise<Api & { db: Db }> {
   const db = await testDatabase();
