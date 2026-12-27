@@ -20,8 +20,9 @@ the files in `raw/` without renaming them, and run `import`.
 ## History
 
 `import` never deletes a membership, and database triggers would refuse it. A stock that has left gets an end date, and
-one that comes back gets a new entry. The database can therefore say who was in an index on a past day. The nightly update goes on with stocks that have left,
-so their later prices are there too. Without them a backtest would forget the losers.
+one that comes back gets a new entry. The database can therefore say who was in an index on a past day. The nightly
+update goes on with stocks that have left, so their later prices are there too. Without them a backtest would forget the
+losers.
 
 Nothing is known from before the first import on 27 December 2026, and the app says so when asked. Assuming that today's
 members were always there would make every backtest look too good.
