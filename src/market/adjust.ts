@@ -86,8 +86,11 @@ export interface Break {
 /** Bigger than any daily price band, and rare even in stocks that have none. */
 const UNEXPLAINED_GAP_PCT = 25;
 
-/** Events that do not change what a share is worth beyond an ordinary payout. NSE has also written "Divdend". */
-const HARMLESS = /general meeting|\bdiv|buy\s?-?back/i;
+/**
+ * Events that do not change what a share is worth beyond an ordinary payout.
+ * NSE has also written "Divdend" and "Interimdividend". A sub-division is a split.
+ */
+const HARMLESS = /general meeting|div(?!ision)|buy\s?-?back/i;
 
 /** Property and infrastructure trusts. The rest of the line says where the money came from: interest, repaid loans. */
 const TRUST_PAYOUT = /distribution|per unit/i;
