@@ -46,7 +46,8 @@ export function parseFieldList(markdown: string): Field[] {
 
 export const FIELDS: readonly Field[] = parseFieldList(readFileSync(inProject('docs', 'FIELDS.md'), 'utf8'));
 
-/** Why a field that the language knows cannot be used yet. */
-export function whyNotAvailable({ source }: Field): string {
-  return source === 'Fundamental' ? 'fundamentals not loaded, Phase 5' : "not stored, because NSE's nightly bulk quote leaves it out";
+/** Why a field that the language knows cannot be used yet: in a few words for a label, and as the reason in a message. */
+export function whyNotAvailable({ source }: Field): { label: string; reason: string } {
+  if (source === 'Fundamental') return { label: 'Phase 5 fundamentals', reason: 'fundamentals not loaded, Phase 5' };
+  return { label: 'Not in nightly feed', reason: "not stored, because NSE's nightly bulk quote leaves it out" };
 }

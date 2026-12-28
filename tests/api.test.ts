@@ -248,12 +248,22 @@ it('GET /api/fields: the same as docs/FIELDS.md, with what a query builder needs
   const { json } = await call((await apiWith(STOCKS)).listFields);
   expect(json.fields.map(({ name, aliases, unit, source, available_now, meaning }: Record<string, unknown>) => ({ name, aliases, unit, source, availableNow: available_now, meaning }))).toEqual(FIELDS);
   const byName = new Map<string, Record<string, unknown>>(json.fields.map((field: { name: string }) => [field.name, field]));
-  expect(byName.get('ROCE')).toEqual({ name: 'ROCE', aliases: ['Return on capital employed'], type: 'number', unit: '%', source: 'Fundamental', available_now: false, unavailable_because: 'fundamentals not loaded, Phase 5', meaning: '' });
+  expect(byName.get('ROCE')).toEqual({ name: 'ROCE', aliases: ['Return on capital employed'], type: 'number', unit: '%', source: 'Fundamental', available_now: false, unavailable_because: 'Phase 5 fundamentals', meaning: '' });
+  expect(byName.get('Turnover')).toMatchObject({ available_now: false, unavailable_because: 'Not in nightly feed' });
   expect(byName.get('Close')).not.toHaveProperty('unavailable_because');
   expect(byName.get('Sector')).toMatchObject({ type: 'text', values: expect.arrayContaining(['Healthcare', 'Financials', 'Pharma', 'Power']) });
   expect(byName.get('Index')!.values).toHaveLength(30);
   for (const long of ['Symbol', 'Company Name']) expect(byName.get(long)).not.toHaveProperty('values');
   expect(json.operators).toEqual({ number: ['>', '<', '>=', '<=', '=', '!=', 'BETWEEN', 'NOT BETWEEN', 'IN', 'NOT IN'], text: ['=', '!=', 'IN', 'NOT IN'], arithmetic: ['+', '-', '*', '/'], logic: ['AND', 'OR', 'NOT'] });
+});
+
+it('GET /api/fields says when no stock has a value yet for a field that queries can use', async () => {
+  const api = await apiWith(STOCKS);
+  const field = async (name: string) => (await call(api.listFields)).json.fields.find((one: { name: string }) => one.name === name);
+  expect(await field('Return 5Y')).toMatchObject({ available_now: true, unavailable_because: 'History not loaded yet' });
+  await api.db.indicator.updateMany({ where: { symbol: 'SBIN' }, data: { ret5y: 0 } });
+  expect(await field('Return 5Y')).not.toHaveProperty('unavailable_because');
+  expect(await field('Return 3Y')).toMatchObject({ unavailable_because: 'History not loaded yet' });
 });
 
 it('GET /api/universes: how many stocks each has, and how many of them are stale', async () => {

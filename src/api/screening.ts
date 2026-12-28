@@ -3,10 +3,14 @@ import { newestDay } from '../db/calendar.ts';
 import { NotReadyError, snapshot, type Db, type Queries } from '../db/client.ts';
 import { DISCLAIMER, survivorshipNote } from '../labels.ts';
 import type { IsoDate } from '../market/dates.ts';
+import { sectorOf } from '../market/sectors.ts';
 import { COMPARATORS } from '../query/ast.ts';
 import { FIELDS, whyNotAvailable } from '../query/fields.ts';
 import { parseQuery, unavailableFields, type Vocabulary } from '../query/parser.ts';
+import { fieldsWithoutValues } from '../screen/compile.ts';
 import { DEFAULT_SORT, runScreen, screenStocks, warnAboutAge, type FieldValue, type ScreenResult, type ScreenRow } from '../screen/engine.ts';
+import { describeAdjustment, stockHistory } from '../screen/history.ts';
+import { whyNoFigures } from '../screen/members.ts';
 import { readScreen } from '../screen/request.ts';
 import { rankSectors, type IndexStanding } from '../screen/sectors.ts';
 import { priceSources } from '../screen/sources.ts';
@@ -28,6 +32,7 @@ const screenBody = z.strictObject({
   include_stale: z.boolean('Write true or false').nullish(),
 });
 const screenSearch = z.strictObject({ include_stale: z.enum(['true', 'false'], 'Write true or false').optional() });
+const historySearch = z.strictObject({ days: z.string().regex(/^[1-9]\d{0,3}$/, 'Write a whole number of days, up to 9999').default('365').transform(Number) });
 const leadersSearch = z.strictObject({ top: z.string().regex(/^([1-9]\d?|100)$/, 'Write a whole number from 1 to 100').default('10').transform(Number) });
 
 const DEFAULT_LIMIT = 50;
@@ -87,8 +92,10 @@ export function screeningApi(open: () => Promise<Db>, now: () => number) {
 
     /** GET /api/fields */
     listFields: endpoint(async () => {
-      const { values } = await loadVocabulary(await open());
-      return reply({ fields: FIELDS.map((field) => presentField(field, values)), operators: OPERATORS });
+      const db = await open();
+      const { values } = await loadVocabulary(db);
+      const empty = await fieldsWithoutValues(db);
+      return reply({ fields: FIELDS.map((field) => presentField(field, values, empty)), operators: OPERATORS });
     }),
 
     /** GET /api/universes */
@@ -101,6 +108,33 @@ export function screeningApi(open: () => Promise<Db>, now: () => number) {
         ...(await labels(db, day, await membersKnownSince(db))),
       });
     })),
+
+    /** GET /api/stock/:symbol/history */
+    getHistory: endpoint<{ symbol: string }>(async (request, params) => {
+      const { days } = readSearch(request, historySearch);
+      const symbol = decoded(params.symbol).toUpperCase();
+      return snapshot(await open(), async (db) => {
+        const day = await newestDay(db);
+        const history = await stockHistory(db, symbol, days);
+        if (!history) throw new HttpError(404, [{ code: 'NOT_FOUND', message: `There is no stock "${symbol}"`, suggestion: "The database holds only the stocks of NSE's index lists" }]);
+        const { stock, asOf, historyFrom, prices, actions, adjustments } = history;
+        const stale = asOf === null || asOf < day;
+        return reply({
+          symbol,
+          company: stock.name,
+          sector: stock.industry === null ? null : sectorOf(stock.industry),
+          as_of_date: asOf,
+          stale,
+          history_from: historyFrom,
+          days,
+          prices: prices.map(({ date, close, dma50, dma200 }) => ({ date, ...presentValues({ close, dma_50: dma50, dma_200: dma200 }) })),
+          corporate_actions: actions.map(({ exDate, actionType, purpose }) => ({ ex_date: exDate, type: actionType, purpose })),
+          adjustments: adjustments.map(({ exDate, status, factor, reason }) => ({ ex_date: exDate, status, factor: round(factor), reason })),
+          notes: [...(stale ? [`STALE: ${(await whyNoFigures(db, day))(symbol)}`] : []), ...adjustments.map(describeAdjustment)],
+          ...(await labels(db, day, await membersKnownSince(db))),
+        });
+      });
+    }),
 
     /** GET /api/sector-leaders */
     listSectorLeaders: endpoint(async (request) => {
@@ -139,11 +173,21 @@ export function screeningApi(open: () => Promise<Db>, now: () => number) {
   };
 }
 
+/** The symbol in an address, where the & of M&M is written %26. Next.js hands it over as it stands there. */
+function decoded(part: string): string {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part; // Such as a lone %. No stock is called that either.
+  }
+}
+
 const TEXT_OPERATORS = ['=', '!=', 'IN', 'NOT IN'];
 const OPERATORS = { number: [...COMPARATORS, 'BETWEEN', 'NOT BETWEEN', 'IN', 'NOT IN'], text: TEXT_OPERATORS, arithmetic: ['+', '-', '*', '/'], logic: ['AND', 'OR', 'NOT'] };
 
-function presentField(field: (typeof FIELDS)[number], values: Vocabulary['values']) {
+function presentField(field: (typeof FIELDS)[number], values: Vocabulary['values'], empty: string[]) {
   const { name, aliases, unit, source, availableNow, meaning } = field;
+  const reason = !availableNow ? whyNotAvailable(field).label : empty.includes(name) ? 'History not loaded yet' : undefined;
   const known = values[name]?.entries.map((entry) => entry.name);
   return {
     name,
@@ -152,7 +196,7 @@ function presentField(field: (typeof FIELDS)[number], values: Vocabulary['values
     unit,
     source,
     available_now: availableNow,
-    ...(!availableNow && { unavailable_because: whyNotAvailable(field) }),
+    ...(reason && { unavailable_because: reason }),
     meaning,
     ...(known && !['Symbol', 'Company Name'].includes(name) && { values: known }), // Those two would be a list of every stock.
   };

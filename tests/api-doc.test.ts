@@ -3,8 +3,8 @@ import { expect, it } from 'vitest';
 import { createApi } from '../src/api/index.ts';
 import { inProject } from '../src/paths.ts';
 import { call } from './call-api.ts';
-import { addStocks, addTradingDays, NOW, TODAY, YESTERDAY } from './screen-fixture.ts';
-import { testDatabase } from './test-database.ts';
+import { addStocks, addTradingDays, NOW, TODAY, YESTERDAY, type TestStock } from './screen-fixture.ts';
+import { rawBar, testDatabase } from './test-database.ts';
 
 const DOC = readFileSync(inProject('docs', 'API.md'), 'utf8');
 
@@ -19,16 +19,17 @@ const listed = (text: string, title: string): string[] => {
   return table.split('\n').slice(2).flatMap((row) => [...row.split('|')[1]!.matchAll(/`([^`]+)`/g)].map((match) => match[1]!));
 };
 
-async function exampleApi() {
+async function exampleApi(more: Record<string, TestStock> = {}) {
   const db = await testDatabase();
   await addTradingDays(db, YESTERDAY, TODAY);
   await addStocks(db, {
-    ALPHA: { figures: { close: 110, dma200: 90.5, rsi14: 62.3, pctFrom52wHigh: -0.52 } },
+    ALPHA: { figures: { close: 110, dma200: 90.5, rsi14: 62.3, pctFrom52wHigh: -0.52, volumeVs20d: 1.5 } },
     BETA: { figures: { close: 250, dma200: 240, rsi14: 55, pctFrom52wHigh: -4.8 } },
     GAMMA: { figures: { rsi14: 58, pctFrom52wHigh: 0 } },
     DELTA: { figures: { dma200: 90, rsi14: 60, pctFrom52wHigh: -1 }, date: YESTERDAY },
+    ...more,
   });
-  return createApi(async () => db, () => NOW);
+  return { ...createApi(async () => db, () => NOW), db };
 }
 
 it('the example of a screen is what the API answers, and no part of it is left undescribed', async () => {
@@ -61,10 +62,25 @@ it('the other examples are true as well', async () => {
   for (const query of /```\n(.*?)```/s.exec(language)![1]!.trim().split('\n')) expect((await call(api.validateQuery, { body: { query } })).json).toMatchObject({ valid: true, runnable: true });
 });
 
+it('the example of a price history is true, and no part of it is left undescribed', async () => {
+  const api = await exampleApi({ 'M&M': { figures: { close: 104 }, hasGap: true } });
+  await api.db.dailyBar.create({ data: { ...rawBar(YESTERDAY, 200), symbol: 'M&M', source: 'test', fetchedAt: new Date(NOW) } });
+  const event = { symbol: 'M&M', exDate: TODAY };
+  await api.db.corporateAction.create({ data: { ...event, actionType: 'BONUS', purpose: 'Bonus 1:1', factor: 0.5 } });
+  await api.db.priceAdjustment.create({ data: { ...event, status: 'applied', factor: 0.5, cumulativeFactor: 0.5, reason: 'Bonus 1:1' } });
+  const text = section('Prices of one stock');
+  const [example] = examples(text);
+  const { json } = await call(api.getHistory, { symbol: 'M%26M', search: '?days=2' });
+  expect(json).toMatchObject(example);
+  const named = new Set([...text.matchAll(/`([a-z_]+)`/g)].map((match) => match[1]!));
+  expect(Object.keys(json).filter((key) => !(key in example) && !named.has(key))).toEqual([]);
+  expect(listed(text, '`status`')).toEqual(['applied', 'ignored', 'unadjusted']);
+});
+
 it('every endpoint and every error code is described', () => {
   const routes = readdirSync(inProject('src', 'app', 'api'), { recursive: true, encoding: 'utf8' }).filter((path) => path.endsWith('route.ts'));
   const endpoints = routes.flatMap((path) => {
-    const address = `/api/${path.replaceAll('\\', '/').replace('/route.ts', '').replace('[id]', '<id>')}`;
+    const address = `/api/${path.replaceAll('\\', '/').replace('/route.ts', '').replace(/\[(\w+)\]/, '<$1>')}`;
     return [...readFileSync(inProject('src', 'app', 'api', path), 'utf8').matchAll(/export const ([A-Z]+)/g)].map((match) => `${match[1]} ${address}`);
   });
   expect(listed(DOC, 'Endpoint').sort()).toEqual(endpoints.sort());

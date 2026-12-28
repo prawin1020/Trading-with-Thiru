@@ -58,7 +58,7 @@ export function readScreen(texts: ScreenTexts, vocabulary: Vocabulary): { ok: tr
     if (!field) problems.push(unknownField(text, place, vocabulary));
     else if (!field.availableNow) {
       unavailable.push({
-        ...{ code: 'FIELD_NOT_AVAILABLE', in: place, message: `FIELD_NOT_AVAILABLE: ${field.name} (${whyNotAvailable(field)})`, position: 0, length: text.length },
+        ...{ code: 'FIELD_NOT_AVAILABLE', in: place, message: `FIELD_NOT_AVAILABLE: ${field.name} (${whyNotAvailable(field).reason})`, position: 0, length: text.length },
         ...{ expected: 'a field that is available now', suggestion: 'docs/FIELDS.md shows what is available' },
       });
     }

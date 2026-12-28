@@ -5,6 +5,7 @@ import { addMonths, type IsoDate } from '../market/dates.ts';
 import { sectorOf } from '../market/sectors.ts';
 import type { ParsedQuery } from '../query/parser.ts';
 import { columnOf, compile, indicesIn, STOCKS, storedName } from './compile.ts';
+import { describeAdjustment } from './history.ts';
 import { daysWithoutPrice, whyNoFigures } from './members.ts';
 import { isInUniverse, membersKnownSince, type Universe } from './universe.ts';
 
@@ -231,7 +232,13 @@ async function findNotes(db: Queries, stocks: Stock[], fields: string[], why: (s
       }
     }
   }
+  // The figures that look back furthest decide how old a split still matters.
+  const reach = fields.includes('Return 5Y') ? 60 : fields.includes('Return 3Y') ? 36 : 12;
+  const adjustments = await db.priceAdjustment.findMany({ where: { status: 'applied', symbol: { in: stocks.map(({ symbol }) => symbol) } }, orderBy: { exDate: 'asc' } });
   for (const stock of stocks) {
+    for (const adjustment of adjustments) {
+      if (adjustment.symbol === stock.symbol && adjustment.exDate > addMonths(stock.asOf!, -reach)) notes.get(stock)!.push(describeAdjustment(adjustment));
+    }
     const blank = fields.filter(isUnadjusted(stock));
     if (blank.length > 0) notes.get(stock)!.push(`UNADJUSTED: ${stock.unadjustedReason}, so there is no ${blank.join(', ')}`);
   }

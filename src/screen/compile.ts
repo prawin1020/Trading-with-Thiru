@@ -1,3 +1,4 @@
+import type { Queries } from '../db/client.ts';
 import { Prisma } from '../db/generated/client.ts';
 import { industryOf, NARROWER_SECTORS } from '../market/sectors.ts';
 import type { ArithmeticOperator, Comparator, Condition, Value } from '../query/ast.ts';
@@ -58,6 +59,14 @@ export function columnOf(name: string): Prisma.Sql {
   const column = COLUMNS.get(name);
   if (!column) throw new Error(`There is no column for the field ${name}`);
   return Prisma.raw(column);
+}
+
+/** The fields that no stock has a value for yet, such as Return 5Y before five years are loaded. */
+export async function fieldsWithoutValues(db: Queries): Promise<string[]> {
+  const names = FIELDS.filter((field) => field.availableNow && field.unit !== 'text').map((field) => field.name);
+  const counts = names.map((name, i) => Prisma.sql`count(${columnOf(name)}) AS ${Prisma.raw(`count_${i}`)}`);
+  const [row] = await db.$queryRaw<Record<string, bigint>[]>`SELECT ${Prisma.join(counts)} ${STOCKS}`;
+  return names.filter((_, i) => row![`count_${i}`] === 0n);
 }
 
 /** The name under which `indicators.unadjusted_fields` lists a field. */

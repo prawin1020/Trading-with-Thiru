@@ -60,7 +60,7 @@ export function unavailableFields(uses: FieldUse[]): QueryError[] {
   const first = new Map(uses.toReversed().map((use) => [use.field.name, use]));
   return uses.filter((use) => !use.field.availableNow && first.get(use.field.name) === use).map(({ field, position, length }) => ({
     code: 'FIELD_NOT_AVAILABLE',
-    message: `FIELD_NOT_AVAILABLE: ${field.name} (${whyNotAvailable(field)})`,
+    message: `FIELD_NOT_AVAILABLE: ${field.name} (${whyNotAvailable(field).reason})`,
     position,
     length,
     expected: 'a field that is available now',
