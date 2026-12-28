@@ -18,6 +18,8 @@ export interface Draft {
   /** The query in its standard form. Undefined while the text cannot be read. */
   canonical: string | undefined;
   setText: (text: string) => void;
+  /** Has a text read at once that was not typed letter by letter, such as an example. */
+  readNow: (text: string) => void;
   setTree: (tree: Condition | null) => void;
 }
 
@@ -34,7 +36,9 @@ export function useDraft(applied: string): Draft {
     setText(applied);
   }
 
-  const { data: answer } = useValidation(useSettled(text, PAUSE_MS));
+  const [urgent, setUrgent] = useState<string>();
+  const settled = useSettled(text, PAUSE_MS);
+  const { data: answer } = useValidation(urgent === text ? text : settled);
   const isEmpty = text.trim() === '';
   const isBuilt = built?.text === text;
   return {
@@ -46,6 +50,7 @@ export function useDraft(applied: string): Draft {
     textOfErrors: answer?.query ?? text,
     canonical: answer?.query === text ? (answer.query_canonical ?? undefined) : undefined,
     setText,
+    readNow: setUrgent,
     setTree: (node) => {
       const tree = node && treeOf(node);
       const written = tree ? textOf(tree) : '';

@@ -134,8 +134,10 @@ describe('the screener', () => {
     await queryBox(page).press('Control+Enter');
     await page.getByTestId('refusal').waitFor();
     expect(await page.getByTestId('refusal').textContent()).toBe('The query did not runAt position 17: Unknown field "ROCEE". Did you mean ROCE?');
+    const asked = page.waitForRequest((request) => request.url().endsWith('/validate'), { timeout: 300 }); // Not only after the pause that typing gets.
     await page.getByRole('button', { name: 'ROCE', exact: true }).click();
     expect(await queryBox(page).inputValue()).toBe('Close > 1000 AND ROCE > 22');
+    expect((await asked).postDataJSON()).toEqual({ query: 'Close > 1000 AND ROCE > 22' });
     await page.getByTestId('no-data-warning').waitFor();
     expect(await page.locator('mark').count()).toBe(0);
     await run(page, 'Close > 1000');

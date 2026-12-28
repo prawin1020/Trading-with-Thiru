@@ -46,12 +46,14 @@ npm run build
 npm start                             # http://127.0.0.1:3000, for this computer only
 ```
 
-- **Screener** is the home page. Type a query or click it together in the builder, choose universe and columns, sort by
-  any column, save the screen, or export it as CSV. The address holds the whole screen, so a bookmark or a copied link
-  brings it back.
+- **Screener** is the home page. Type a query, with names that complete themselves, or click it together in the builder.
+  Ctrl+Enter runs it, and `/` leads back to it from anywhere. Choose universe and columns, sort by any column, save the
+  screen, or export it as CSV. The address holds the whole screen, so a bookmark or a copied link brings it back.
+- **My Screens** lists your own and the pre-built screens with what each finds today, to run, clone, edit or delete.
 - **Sector Leaders** ranks one index per sector by how near it is to its 52-week high. Its drill-down shows the members of
   the index, or all stocks with the sector label. That is not the same: 20 against 44 for Healthcare.
-- **A click on a symbol** opens a year of adjusted prices with both long averages, splits and bonuses, and every figure.
+- **Fields** has every field with its other names, its unit and an example that you can put into your query.
+- **A click on a row** opens a year of adjusted prices with both long averages, splits and bonuses, and every figure.
 
 The pages show end-of-day prices only, always with their date. [docs/QA_PHASE4.md](docs/QA_PHASE4.md) lists what they do
 and how to check it.

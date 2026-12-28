@@ -81,20 +81,24 @@ then, queries on fundamentals are understood but answered with the error FIELD_N
 
 ### The pages
 
-What the plan for phase 4 had, and what became of it. [QA_PHASE4.md](QA_PHASE4.md) says how to check each part.
+What the plan for phase 4 had, and what became of it. [QA_PHASE4.md](QA_PHASE4.md) says how to check each part, and
+[PHASE4_GAP_AUDIT.md](PHASE4_GAP_AUDIT.md) goes through the specification line by line.
 
 | Planned | Status |
 |---|---|
-| Query box, visual builder, universes, columns, sortable table, saved screens, shareable address | Ready, at `/` |
-| Pre-built screens, own screens, cloning | Ready, in the panel beside the screener and not on a page of their own |
-| Sector rank, drill-down to stocks | Ready, at `/sectors` |
-| Stock with price chart, DMA 50 and 200, corporate actions, 52-week figures | Ready, as a drawer over the list. `/?stock=KOTAKBANK` links to it. There is no page `/stock/...` |
+| Query box, visual builder, universes, columns, sortable table, saved screens, shareable address | Ready, at `/screener` |
+| Pre-built screens, own screens, cloning | Ready, at `/screens` and in the panel beside the screener |
+| Sector rank, drill-down to stocks | Ready, at `/sector-leaders` |
+| All fields with their other names, units and an example | Ready, at `/fields` |
+| Stock with price chart, DMA 50 and 200, corporate actions, 52-week figures | Ready, as a drawer over the list. `/screener?stock=KOTAKBANK` links to it. There is no page `/stock/...` |
 | Export | CSV only, which Excel opens. **Dropped:** an Excel file of its own |
 | Sector heatmap and a chart of rank changes | **Dropped:** Sector Leaders is a table by decision |
 | RSI in the price chart | **Dropped** for now. The newest RSI stands among the figures |
-| Peers of a stock | **Dropped** for now. `Sector = ...` in the screener lists them |
+| Peers of a stock | Ready, as "Screen similar" in the drawer: all stocks with the same sector label |
 | Live quote badge | **Dropped:** the pages show end-of-day prices only and never call NSE |
 | Alert switch on a saved screen | Comes with alerts in phase 6 |
+| Watchlist | The button is there and says phase 6 |
+| shadcn/ui | **In its place:** parts of our own in `src/ui/kit`, on the same foundations, Radix and Tailwind. The originals are copied from a site that could not be reached from where this was built |
 
 ## Traps in NSE's data
 

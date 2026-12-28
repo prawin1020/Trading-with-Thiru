@@ -18,8 +18,10 @@ beside the counts.
 | How are index and sector told apart? | An index is always "Index: Nifty Healthcare (20)", a sector always "Sector label: Healthcare". The table heads that column "Sector label" |
 | Numbers | Prices 1,23,456.70. Percentages with a sign and two decimals, and the % in the heading. RSI 68.7. Volume ratio 3.46x. Volatility has no sign, since it has no direction |
 | Adjusted prices | Shown as the API gives them. If a split or bonus changed older prices, a sign beside the symbol opens the API's note |
-| When does a change take effect? | The query with Run or Enter. Universe, columns, order and "Include stale" at once |
-| What is in a link? | Everything that makes up the screen: query, universe, columns, order, and the open stock |
+| When does a change take effect? | The query with Run or Ctrl+Enter. Universe, columns, order and "Include stale" at once |
+| What is in a link? | Everything that makes up the screen: `universe`, `q`, `sort`, `cols`, and the open stock. The first addresses, `/` and `/sectors`, still work |
+| Which columns are there? | The usual ones, and any other field that the query tests, so that nothing it depends on is hidden. Whoever chooses columns gets them again on the next visit |
+| What does a name in use lead to? | A warning. Two screens can have the same name |
 
 ## The checks
 
@@ -30,16 +32,29 @@ beside the counts.
 | Open "How this was interpreted" | `Close > DMA 200 AND % from 52w High > -5 AND RSI 14 BETWEEN 50 AND 70` |
 | Type `ROCE > 22`, do not run | Amber, before any run: "No data yet for ROCE (Phase 5 fundamentals)" |
 | Now run it | An amber banner with FIELD_NOT_AVAILABLE, and no rows |
-| Type `ROCEE > 22` | The word is marked, with "Did you mean ROCE?" |
+| Type `ROCEE > 22` | The word is marked, with "Did you mean ROCE?". A click on ROCE corrects it |
+| Type `close > dm` | A list of names with their units. Arrow keys and Enter choose. Fields without data are grey |
+| Type `price>200dma` and choose Format query | `Close > DMA 200`. Ctrl+Z brings the old text back |
+| Choose an example query | It stands in the box, and the results are still the old ones |
+| Press `/` anywhere, then Ctrl+Enter | The cursor is in the query box, and the query runs. Enter alone makes a new line |
 | Open the builder and change a number | The text changes with it. Type into the text, and the builder follows |
-| Open Columns and scroll to "No data yet" | Turnover, Return 3Y and 5Y, and all fundamentals are grey, each with its reason |
+| Open Columns | Eight groups. Turnover, Return 3Y and 5Y, and all fundamentals are grey, each with its reason. The arrows at the right change the order |
+| Choose Comfortable, then reload | The rows still stand wide |
+| Click the sign at the top right | Light, then dark, then as the system. It stays that way after a reload |
 | Tick "Include stale", run `Symbol = DIVISLAB` | One row, marked "Stale 23 Dec" |
-| Open BOSCHLTD: `/?stock=BOSCHLTD` | 2,900.00, the note on the bonus and split, and no cliff in the chart on 23 December |
-| Open VEDL: `/?stock=VEDL` | The line has a gap at the demerger, and DMA 200 is blank with the reason |
-| Open `/?stock=NOPE` | "There is no stock "NOPE"", and the page behind it still works |
+| Click anywhere on a row, then press Escape | The stock opens, and the focus is back on its row |
+| Open BOSCHLTD: `/screener?stock=BOSCHLTD` | 2,900.00, the note on the bonus and split, and no cliff in the chart on 23 December |
+| There, choose Screen similar | `Sector = Automobiles` |
+| Open VEDL: `/screener?stock=VEDL` | The line has a gap at the demerger, and DMA 200 is blank with the reason |
+| Open `/screener?stock=NOPE` | "There is no stock "NOPE"", and the page behind it still works |
+| Run `Close > 99999999` | "No matches", which is not an error |
 | Choose Momentum 6M | "Modified: Market Cap condition pending Phase 5" in the list and above the query |
 | Choose Value | "Pending Phase 5", its query, an amber banner and no rows |
-| Export CSV | All matching rows with plain numbers, the date and the source of each |
+| Export CSV | `screen-YYYYMMDD-HHMM.csv`: first the query, universe, counts and source in lines with #, then the columns on the page, for all matching rows, with plain numbers |
+| Save a screen as `Golden Cross` | A warning that the name is in use |
+| Open My Screens | Every screen with what it finds today: Golden Cross 86, Momentum 6M 75, the fundamental ones — |
+| Open Fields, search `atr`, choose Insert | `ATR 14 > 0.03 * Close` is added to your last query and not run |
+| Look below Sector Leaders | A footnote on Nifty Chemicals: NSE's live feed gives a higher 52-week high than its daily prices |
 | Copy the address into another window, reload, go back | The same screen each time |
 | Make the window as narrow as a phone | Nothing sticks out, and the figures come right after the symbol |
 
@@ -63,5 +78,5 @@ checks the 20 and the 44 on the real prices, wherever there are some.
 
 - No page asks any other server for anything, and nothing a page does makes the server use the network. The tests fail on
   any attempt, and a content security policy makes the browser refuse one.
-- A scan with axe (WCAG 2.2 AA) of eleven states, in light and dark, found no problem. It is not part of `npm test`.
+- A scan with axe (WCAG 2.2 AA) of 15 states, in light and dark, found no problem. It is not part of `npm test`.
 - Nine deliberate faults in the pages were each noticed by a test, one of them only after the test had been sharpened.

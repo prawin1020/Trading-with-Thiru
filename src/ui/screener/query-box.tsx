@@ -34,12 +34,17 @@ export function QueryBox({ draft, fields, onRun, children }: Props) {
   const box = useRef<HTMLTextAreaElement>(null);
   useFocusOnSlash(box);
   /** Changes the text as typing would, so that Ctrl+Z brings the old one back. */
-  const type = (text: string, start = 0, end = draft.text.length) => {
+  const type = (text: string, start: number, end: number) => {
     const { current } = box;
     current?.focus();
     current?.setSelectionRange(start, end);
     const isDone = text === '' ? document.execCommand('delete') : document.execCommand('insertText', false, text);
     if (!isDone) draft.setText(draft.text.slice(0, start) + text + draft.text.slice(end));
+  };
+  /** The same for a click, which leaves a text that is complete. */
+  const put = (text: string, start = 0, end = draft.text.length) => {
+    type(text, start, end);
+    draft.readNow(draft.text.slice(0, start) + text + draft.text.slice(end));
   };
   const suggestions = useSuggestions(draft.text, fields, type);
   const onKeyDown = (event: KeyboardEvent) => {
@@ -100,7 +105,7 @@ export function QueryBox({ draft, fields, onRun, children }: Props) {
         </Button>
       </div>
       <div className="flex flex-wrap items-center gap-1.5 px-3 pb-2.5">
-        <Select aria-label="Example queries" value="" onChange={(event) => type(event.target.value)} className="w-40 [&_select]:h-7 [&_select]:text-xs">
+        <Select aria-label="Example queries" value="" onChange={(event) => put(event.target.value)} className="w-40 [&_select]:h-7 [&_select]:text-xs">
           <option value="" disabled>
             Example queries
           </option>
@@ -108,18 +113,18 @@ export function QueryBox({ draft, fields, onRun, children }: Props) {
             <option key={example}>{example}</option>
           ))}
         </Select>
-        <Button look="ghost" className={SMALL} disabled={!draft.canonical || draft.canonical === draft.text} title="Writes the query in its standard form" onClick={() => type(draft.canonical!)}>
+        <Button look="ghost" className={SMALL} disabled={!draft.canonical || draft.canonical === draft.text} title="Writes the query in its standard form" onClick={() => put(draft.canonical!)}>
           <WandSparkles aria-hidden /> Format query
         </Button>
         <CopyButton look="ghost" className={SMALL} disabled={isEmpty} text={() => draft.text}>
           Copy query
         </CopyButton>
-        <Button look="ghost" className={SMALL} disabled={isEmpty} onClick={() => type('')}>
+        <Button look="ghost" className={SMALL} disabled={isEmpty} onClick={() => put('')}>
           <Eraser aria-hidden /> Clear
         </Button>
       </div>
       <div id="query-status" aria-live="polite">
-        {mistake ? <Mistake text={draft.textOfErrors} error={mistake} onReplace={draft.isRead ? type : undefined} /> : draft.tree && <NoData names={fieldsIn(draft.tree)} fields={fields} />}
+        {mistake ? <Mistake text={draft.textOfErrors} error={mistake} onReplace={draft.isRead ? put : undefined} /> : draft.tree && <NoData names={fieldsIn(draft.tree)} fields={fields} />}
       </div>
       <div className="border-t border-line px-3 py-2.5">{children}</div>
     </form>
