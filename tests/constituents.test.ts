@@ -1,11 +1,10 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { checkOverlaps, currentMembers, importLists, membersOn, parseList, type MemberList } from '../src/universe/constituents.ts';
 import { Manifest } from '../src/universe/manifest.ts';
-import { setMembers, testDatabase } from './test-database.ts';
+import { setMembers, temporaryDirectory, testDatabase } from './test-database.ts';
 
 const HEADER = 'Company Name,Industry,Symbol,Series,ISIN Code';
 const row = (symbol: string, industry = 'Banks') => `${symbol} Ltd.,${industry},${symbol},EQ,INE${symbol}`;
@@ -133,7 +132,7 @@ describe('checkOverlaps', () => {
 describe('Manifest', () => {
   const url = 'https://nsearchives.nseindia.com/content/indices/ind_niftybanklist.csv';
   function folder() {
-    const dir = mkdtempSync(join(tmpdir(), 'constituents-'));
+    const dir = temporaryDirectory();
     mkdirSync(join(dir, 'raw'));
     writeFileSync(join(dir, 'manifest.json'), JSON.stringify([{ index: 'Nifty Bank', source_url: url, downloaded_on: null, row_count: null, sha256: null }]));
     return { dir, file: join(dir, 'raw', 'ind_niftybanklist.csv'), saved: () => JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')) };

@@ -1,7 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Db } from '../src/db/client.ts';
@@ -14,7 +13,7 @@ import { acquireLock } from '../src/sync/lock.ts';
 import { recordError, saveActions, saveIndexBars, saveStockBars } from '../src/sync/store.ts';
 import { fakeNse, realResponse } from './fake-nse.ts';
 import { indexBars, stockBars, weekdays } from './fake-provider.ts';
-import { rawBar, setMembers, testDatabase } from './test-database.ts';
+import { rawBar, setMembers, temporaryDirectory, testDatabase } from './test-database.ts';
 
 const TODAY = '2026-12-24';
 const LIMITS = { quotesPerCall: 50, stockHistoryMonths: 3, indexHistoryMonths: 12 };
@@ -211,7 +210,7 @@ describe("the comparison with NSE's live feed", () => {
 });
 
 describe('the lock', () => {
-  const path = () => join(mkdtempSync(join(tmpdir(), 'lock-')), 'sync.lock');
+  const path = () => join(temporaryDirectory(), 'sync.lock');
 
   it('keeps a second sync out until the first is done', () => {
     const file = path();
