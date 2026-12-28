@@ -11,7 +11,7 @@ export const PROOF = 'Close > DMA 200 AND % from 52w High > -5 AND RSI between 5
 
 let address: string;
 /** Where the server of this test file answers. */
-export const at = (path = '/'): string => address + path;
+export const at = (path = '/screener'): string => address + path;
 
 /** Starts the real server on the made-up market. All tests of a file share it, and one browser. */
 export function serveDemoMarket(): void {
@@ -32,18 +32,23 @@ export function serveDemoMarket(): void {
   });
 }
 
-export const open = (context: Pick<TestContext, 'skip'>, path?: string, options?: BrowserContextOptions): Promise<Page> => openPage(context, at(path), options);
+/** Opens a page and waits until it is alive: the date at the top comes from the API, so the page's own code has started by then. */
+export async function open(context: Pick<TestContext, 'skip'>, path?: string, options?: BrowserContextOptions): Promise<Page> {
+  const page = await openPage(context, at(path), options);
+  await page.locator('header p').waitFor();
+  return page;
+}
 
 export const queryBox = (page: Page) => page.getByRole('textbox', { name: 'Query' });
-export const symbols = (page: Page) => page.getByRole('region', { name: 'Matching stocks' }).locator('tbody tr td:first-child button:first-child').allTextContents();
+export const symbols = (page: Page) => page.getByRole('region', { name: 'Matching stocks' }).locator('tbody tr td:nth-child(2) button:first-child').allTextContents();
 export const heading = (page: Page, name: string) => page.getByRole('columnheader', { name, exact: true });
 export const count = (page: Page, id: string) => page.getByTestId(id).textContent();
 
-/** Types a query and runs it with Enter. */
+/** Types a query and runs it with Ctrl+Enter. */
 export async function run(page: Page, query: string): Promise<void> {
   await queryBox(page).fill(query);
-  await queryBox(page).press('Enter');
-  await page.waitForURL((url) => url.searchParams.get('query') === query);
+  await queryBox(page).press('Control+Enter');
+  await page.waitForURL((url) => url.searchParams.get('q') === query);
 }
 
 /** Waits until the list holds just these stocks, in this order. */

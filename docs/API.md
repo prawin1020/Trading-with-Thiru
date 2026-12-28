@@ -148,7 +148,8 @@ and `members_as_of`, the date of its member list.
 
 `GET /api/sector-leaders` ranks one index for each of 11 sectors, so that no sector counts twice
 ([SECTORS.md](SECTORS.md) has the reasons). `top` is the number of stocks for each, from 1 to 100. A sector has its
-`rank`, the `values` of its index, its `sub_sectors`, and its `stocks` as rows like those above. The same list for one
+`rank`, the `values` of its index, `notes` where NSE's live feed gives another 52-week range, its `sub_sectors`, and its
+`stocks` as rows like those above. The same list for one
 sector comes from `POST /api/screen` with the `query_canonical` and `sort` of the answer and the sector's `universe`.
 
 ## Prices of one stock

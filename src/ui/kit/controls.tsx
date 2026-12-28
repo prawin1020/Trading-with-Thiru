@@ -11,8 +11,12 @@ const LOOKS = {
   danger: 'bg-surface text-bad border border-bad-line hover:bg-bad-wash',
 };
 
+/** For a link that looks like a button too. */
+export const buttonLook = (look: keyof typeof LOOKS, className?: string): string =>
+  cn('inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-3 text-[13px] font-medium whitespace-nowrap transition-colors disabled:opacity-45 [&_svg]:size-4', LOOKS[look], className);
+
 export function Button({ look = 'outline', className, type = 'button', ...props }: ComponentProps<'button'> & { look?: keyof typeof LOOKS }) {
-  return <button type={type} className={cn('inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-3 text-[13px] font-medium whitespace-nowrap transition-colors disabled:opacity-45 [&_svg]:size-4', LOOKS[look], className)} {...props} />;
+  return <button type={type} className={buttonLook(look, className)} {...props} />;
 }
 
 export const inputLook = 'h-8 rounded-md border border-line-2 bg-surface px-2.5 text-[13px] text-ink placeholder:text-ink-2 disabled:opacity-60';

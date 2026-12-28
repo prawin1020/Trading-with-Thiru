@@ -3,8 +3,8 @@ import { ArrowLeft, ArrowUpRight } from 'lucide-react';
 import Link from 'next/link';
 import type { IndexInfo, SectorInfo, SectorLeadersAnswer, Sort, UniverseInfo } from '../../api/types.ts';
 import { errorsOf, useFields, useScreen, useSectorLabelCount, useSectorLeaders, useUniverses, type ScreenRequest } from '../api.ts';
-import { DataTable, type Column } from '../data-table.tsx';
-import { formatCount, formatDate, formatPercent, formatValue, withReadableDates } from '../format.ts';
+import { DataTable, TableSkeleton, type Column } from '../data-table.tsx';
+import { BLANK, formatCount, formatDate, formatPercent, formatValue, withReadableDates } from '../format.ts';
 import { cn } from '../kit/cn.ts';
 import { indexLabel, sectorLabel, universeLabel } from '../labels.ts';
 import { Refusal, Results } from '../results.tsx';
@@ -48,7 +48,7 @@ export function SectorLeaders() {
   const { data, error } = useSectorLeaders();
   const { data: universes } = useUniverses();
   if (error) return <Refusal errors={errorsOf(error)} />;
-  if (!data || !universes) return <p className="p-6 text-[13px] text-ink-2">Ranking the sectors…</p>;
+  if (!data || !universes) return <TableSkeleton label="Ranking the sectors" />;
   const universe = universes.universes.find(({ id }) => id === `sector:${state.sector}`);
   return (
     <main className="flex min-h-0 min-w-0 flex-1 flex-col lg:overflow-y-auto">
@@ -63,6 +63,7 @@ type Line = IndexInfo & { sector?: SectorInfo };
 
 function Ranking({ leaders, universes, go }: { leaders: SectorLeadersAnswer; universes: UniverseInfo[]; go: Go<State> }) {
   const lines = leaders.sectors.flatMap((sector): Line[] => [{ ...sector, sector }, ...sector.sub_sectors]);
+  const footnotes = lines.flatMap(({ index, notes }) => notes.map((note) => ({ index, note })));
   const percent = (id: string, name: string, width = 96): Column<Line> => ({
     id,
     title: name,
@@ -70,7 +71,7 @@ function Ranking({ leaders, universes, go }: { leaders: SectorLeadersAnswer; uni
     align: 'right',
     cell: ({ values }) => {
       const value = values[name];
-      return typeof value === 'number' ? <span className={cn(name.startsWith('Return') && (value > 0 ? 'text-up' : value < 0 && 'text-down'))}>{formatPercent(value)}</span> : '–';
+      return typeof value === 'number' ? <span className={cn(name.startsWith('Return') && (value > 0 ? 'text-up' : value < 0 && 'text-down'))}>{formatPercent(value)}</span> : BLANK;
     },
   });
   const columns: Column<Line>[] = [
@@ -91,6 +92,11 @@ function Ranking({ leaders, universes, go }: { leaders: SectorLeadersAnswer; uni
             ) : (
               name
             )}
+            {footnotes.map(({ index }, i) => index === line.index && (
+              <a key={i} href={`#note-${i + 1}`} aria-label={`Note ${i + 1}`} className="relative -top-1 -my-1 inline-flex size-6 items-center justify-center rounded align-middle text-[10px] text-ink-2 hover:text-ink">
+                {i + 1}
+              </a>
+            ))}
           </span>
         );
       },
@@ -114,6 +120,15 @@ function Ranking({ leaders, universes, go }: { leaders: SectorLeadersAnswer; uni
       </div>
       <DataTable caption="Sector indices by distance from their 52-week high" columns={columns} rows={lines} rowKey={(line) => line.index} className="shrink-0 border-y border-line" />
       <footer className="space-y-1 px-4 py-3 text-xs text-ink-2">
+        {footnotes.length > 0 && (
+          <ol className="space-y-1" data-testid="footnotes">
+            {footnotes.map(({ index, note }, i) => (
+              <li key={i} id={`note-${i + 1}`}>
+                <sup>{i + 1}</sup> {indexLabel(index)}: {withReadableDates(note)}. This page uses the daily prices.
+              </li>
+            ))}
+          </ol>
+        )}
         {leaders.not_ranked.map(({ sector, reason }) => (
           <p key={sector}>
             Not ranked: {sector}, {withReadableDates(reason)}.
@@ -203,7 +218,7 @@ function OneSector({ state, go, universe, leaders }: { state: State; go: Go<Stat
               <dd className="font-mono text-xs leading-5" data-testid="drill-query">{screen.query}</dd>
             </div>
           </dl>
-          <Link href={`/${writeState({ ...FIRST_SCREEN, ...screen })}`} className="flex items-center gap-0.5 rounded text-accent hover:underline">
+          <Link href={`/screener${writeState({ ...FIRST_SCREEN, ...screen })}`} className="flex items-center gap-0.5 rounded text-accent hover:underline">
             Open in the screener <ArrowUpRight aria-hidden className="size-3.5" />
           </Link>
         </div>

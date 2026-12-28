@@ -1,16 +1,20 @@
 import { parse } from 'csv-parse/sync';
 import { describe, expect, it } from 'vitest';
-import type { Row, UniverseInfo } from '../src/api/types.ts';
+import type { FieldInfo, Row, ScreenAnswer, UniverseInfo } from '../src/api/types.ts';
 import type { Condition } from '../src/query/ast.ts';
+import { proposalsIn } from '../src/query/errors.ts';
 import { FIELDS } from '../src/query/fields.ts';
+import { Names } from '../src/query/names.ts';
+import { LIMITS, parseQuery, type Vocabulary } from '../src/query/parser.ts';
 import { print } from '../src/query/print.ts';
-import { LIMITS } from '../src/query/parser.ts';
-import { toCsv } from '../src/ui/csv.ts';
+import { csvName, toCsv } from '../src/ui/csv.ts';
+import { exampleOf, grouped } from '../src/ui/field-groups.ts';
 import { formatDate, formatMoment, formatValue, plural, withReadableDates } from '../src/ui/format.ts';
+import { joined } from '../src/ui/handover.ts';
 import { indexLabel, intersectionNote, sectorsIn, universeLabel, valueLabel } from '../src/ui/labels.ts';
 import { FIRST_SCREEN, readState, writeState, type ScreenState } from '../src/ui/screen-state.ts';
 import { conditionOf, lineOf, newCondition, newGroup, normal, textOf, treeOf, valueText, withAdded, withField, withOperator, type Operator } from '../src/ui/screener/edit-tree.ts';
-import { and, between, compare, field, isIn, not, num, or, parsed, randomNumbers, randomQueries, text } from './query-fixture.ts';
+import { and, between, compare, field, isIn, not, num, or, parsed, randomNumbers, randomQueries, text, vocabulary } from './query-fixture.ts';
 
 describe('formatValue', () => {
   it.each([
@@ -21,7 +25,7 @@ describe('formatValue', () => {
     ['Volatility 30D', 32.1, '32.10'],
     ['Market Capitalization', 1234567.891, '12,34,567.89'], ['Price to Earning', 21.5, '21.50x'],
     ['Sector', 'Healthcare', 'Healthcare'], ['Index', ['Nifty 50', 'Nifty 100'], 'Nifty 50, Nifty 100'],
-    ['Close', null, '–'], ['Return 5Y', null, '–'],
+    ['Close', null, '—'], ['Return 5Y', null, '—'],
   ])('%s %j is shown as %s', (name, value, shown) => {
     expect(formatValue(value, FIELDS.find((one) => one.name === name)!)).toBe(shown);
   });
@@ -73,29 +77,83 @@ describe('the state in the address', () => {
     expect(readState(address.searchParams)).toEqual(state);
   });
 
+  it('has the names of the specification, and still understands the first links', () => {
+    const state = { ...FIRST_SCREEN, universe: 'nifty50', query: 'RSI > 5', sort: { field: 'Close', direction: 'desc' as const }, columns: ['Close', 'RSI 14'] };
+    expect(writeState(state)).toBe('?universe=nifty50&q=RSI+%3E+5&sort=Close&cols=Close%2CRSI+14');
+    expect(readState(new URLSearchParams('query=RSI > 5&universe=nifty50&sort=Close&columns=Close,RSI 14'))).toEqual(state);
+  });
+
   it('takes no nonsense from a link', () => {
-    expect(readState(new URLSearchParams('limit=9999&columns=,,&direction=asc&include_stale=1&stock=&screen='))).toEqual(FIRST_SCREEN);
+    expect(readState(new URLSearchParams('limit=9999&cols=,,&direction=asc&include_stale=1&stock=&screen='))).toEqual(FIRST_SCREEN);
     expect(readState(new URLSearchParams('limit=-1&sort=Close&direction=sideways'))).toEqual({ ...FIRST_SCREEN, sort: { field: 'Close', direction: 'desc' } });
   });
 });
 
 describe('toCsv', () => {
   const row = (more: Partial<Row>): Row => ({ symbol: 'SBIN', company: 'State Bank of India', sector: 'Financials', as_of_date: '2026-12-24', stale: false, values: { Close: 2916, Index: ['Nifty 50', 'Nifty Bank'], 'DMA 200': null }, notes: [], ...more });
-  const sources = [{ provider: 'NSE MCP', badge: 'EOD' as const, as_of_date: '2026-12-24', first_fetched_at: '', last_fetched_at: '' }];
+  const answer = (columns: string[]) =>
+    ({ query_canonical: 'Sector IN (Financials, "Oil & Gas") AND Close > 5', universe: { id: 'nifty500', name: 'Nifty 500', stocks: 500 }, columns, total_matched: 2, total_tested: 488, excluded: { stale: 1 }, data_as_of: '2026-12-24', sources: [{ provider: 'NSE MCP' }], disclaimer: 'Educational use only.' }) as unknown as ScreenAnswer;
+  const ABOUT = ['# Query: Sector IN (Financials, "Oil & Gas") AND Close > 5', '# Universe: Nifty 500 (500 stocks)', '# Result: 2 matched of 488 tested, 1 stale left out', '# Data as of: 2026-12-24, end of day, from NSE MCP', '# Educational use only.'];
 
-  it('gives plain numbers, the date of each row and its source', () => {
-    const csv = toCsv([row({}), row({ symbol: 'OLD', stale: true, as_of_date: '2026-12-23', notes: ['STALE: a', 'b, "c"\nd'] })], ['Close', 'Index', 'DMA 200'], { sources });
-    expect(csv.startsWith('\uFEFFSymbol,Company,Sector label,As of,Stale,Close,Index,DMA 200,Notes,Source\r\n')).toBe(true);
-    expect(parse(csv, { bom: true, columns: true })).toEqual([
-      { Symbol: 'SBIN', Company: 'State Bank of India', 'Sector label': 'Financials', 'As of': '2026-12-24', Stale: 'no', Close: '2916', Index: 'Nifty 50; Nifty Bank', 'DMA 200': '', Notes: '', Source: 'NSE MCP (EOD)' },
-      { Symbol: 'OLD', Company: 'State Bank of India', 'Sector label': 'Financials', 'As of': '2026-12-23', Stale: 'yes', Close: '2916', Index: 'Nifty 50; Nifty Bank', 'DMA 200': '', Notes: 'STALE: a | b, "c"\nd', Source: 'NSE MCP (EOD)' },
+  it('begins with how the list came about, in lines that other programs can skip', () => {
+    const lines = toCsv([row({})], answer(['Close'])).split('\r\n');
+    expect(lines.slice(0, 6)).toEqual([`\uFEFF${ABOUT[0]}`, ...ABOUT.slice(1), 'Symbol,Company,Sector label,As of,Stale,Close,Notes']);
+  });
+
+  it('gives plain numbers and the date of each row', () => {
+    const csv = toCsv([row({}), row({ symbol: 'OLD', stale: true, as_of_date: '2026-12-23', notes: ['STALE: a', 'b, "c"\nd'] })], answer(['Close', 'Index', 'DMA 200']));
+    expect(parse(csv, { bom: true, columns: true, comment: '#', comment_no_infix: true })).toEqual([
+      { Symbol: 'SBIN', Company: 'State Bank of India', 'Sector label': 'Financials', 'As of': '2026-12-24', Stale: 'no', Close: '2916', Index: 'Nifty 50; Nifty Bank', 'DMA 200': '', Notes: '' },
+      { Symbol: 'OLD', Company: 'State Bank of India', 'Sector label': 'Financials', 'As of': '2026-12-23', Stale: 'yes', Close: '2916', Index: 'Nifty 50; Nifty Bank', 'DMA 200': '', Notes: 'STALE: a | b, "c"\nd' },
     ]);
   });
 
   it('never lets a name run as a formula, and leaves negative numbers alone', () => {
-    const csv = toCsv([row({ company: '=HYPERLINK("http://x")', sector: '@x', values: { Close: -5.25 } })], ['Close'], { sources });
-    expect(csv.split('\r\n')[1]).toBe('SBIN,"\'=HYPERLINK(""http://x"")",\'@x,2026-12-24,no,-5.25,,NSE MCP (EOD)');
+    const csv = toCsv([row({ company: '=HYPERLINK("http://x")', sector: '@x', values: { Close: -5.25 } })], answer(['Close']));
+    expect(csv.split('\r\n').at(-2)).toBe('SBIN,"\'=HYPERLINK(""http://x"")",\'@x,2026-12-24,no,-5.25,');
   });
+
+  it('is named after the minute of the export', () => {
+    expect(csvName(new Date(2026, 0, 5, 9, 7))).toBe('screen-20260105-0907.csv');
+  });
+});
+
+describe('the lists of fields', () => {
+  const infos = FIELDS.map(({ name, aliases, unit, source }) => ({ name, aliases, unit, source, type: unit === 'text' ? 'text' : 'number', available_now: true, meaning: '', ...(name === 'Sector' && { values: ['Healthcare'] }), ...(name === 'Industry' && { values: ['Power'] }), ...(name === 'Index' && { values: ['Nifty 50'] }) }) as FieldInfo);
+
+  it('have every field in one group', () => {
+    const groups = grouped(infos);
+    expect(groups.flatMap(({ fields }) => fields.map(({ name }) => name)).sort()).toEqual(FIELDS.map(({ name }) => name).sort());
+    const names = Object.fromEntries(groups.map(({ name, fields }) => [name, fields.map((field) => field.name)]));
+    expect(names).toMatchObject({
+      'The stock': ['Symbol', 'Company Name', 'Sector', 'Industry', 'Index'],
+      Price: ['Close', 'Open', 'High', 'Low'],
+      Volume: ['Volume', 'Avg Volume 20D', 'Volume vs 20D Avg', 'Turnover'],
+      Averages: ['DMA 20', 'DMA 50', 'DMA 100', 'DMA 200', '% from DMA 200', 'EMA 20', 'EMA 50'],
+      'Momentum and volatility': ['RSI 14', 'ATR 14', 'Volatility 30D'],
+      '52 weeks': ['52w High', '52w Low', '% from 52w High', '% from 52w Low'],
+    });
+    expect(names.Fundamentals).toHaveLength(23);
+  });
+
+  it('give each field an example that is a valid query and uses it', () => {
+    const real: Vocabulary = { ...vocabulary, values: { ...vocabulary.values, Symbol: new Names([{ name: 'RELIANCE' }, { name: 'TCS' }]), 'Company Name': new Names([{ name: 'Reliance Industries Ltd.' }]) } };
+    for (const field of infos) {
+      const result = parseQuery(exampleOf(field), real);
+      if (!result.ok) throw new Error(`${exampleOf(field)}: ${result.errors[0]!.message}`);
+      expect(result.query.fields.map((use) => use.field.name), field.name).toContain(field.name);
+    }
+  });
+});
+
+it('a condition from the list of fields is added without changing what the query means', () => {
+  expect(joined('', 'RSI 14 > 50')).toBe('RSI 14 > 50');
+  expect(joined(' Close > 5 ', 'RSI 14 > 50')).toBe('Close > 5 AND RSI 14 > 50');
+  expect(joined('Close > 5 or RSI < 3', 'ATR 14 > 1')).toBe('(Close > 5 or RSI < 3) AND ATR 14 > 1');
+});
+
+it('every proposal of an error can be taken over', () => {
+  expect([proposalsIn('Did you mean ROCE?'), proposalsIn('Did you mean HDFCBANK or HDFCLIFE?'), proposalsIn('Did you mean A, B or Nifty 50?'), proposalsIn('docs/FIELDS.md lists every field'), proposalsIn('')]).toEqual([['ROCE'], ['HDFCBANK', 'HDFCLIFE'], ['A', 'B', 'Nifty 50'], [], []]);
 });
 
 describe('the builder', () => {

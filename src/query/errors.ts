@@ -19,5 +19,8 @@ export interface QueryError {
   suggestion: string;
 }
 
+/** The names in "Did you mean A, B or C?". Each can stand in place of what was typed. */
+export const proposalsIn = (suggestion: string): string[] => /^Did you mean (.+)\?$/.exec(suggestion)?.[1]!.split(/, | or /) ?? [];
+
 /** "A", "A or B", "A, B or C". */
 export const either = (names: readonly string[]): string => [names.slice(0, -1).join(', '), names.at(-1)].filter(Boolean).join(' or ');

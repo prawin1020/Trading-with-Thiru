@@ -16,7 +16,7 @@ const options = { cwd: inProject(), env: { ...process.env, NODE_ENV: 'production
 function fingerprint(): string {
   const hash = createHash('sha256');
   const files = ['src', 'config'].flatMap((folder) => readdirSync(inProject(folder), { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name)));
-  for (const file of [...files.sort(), ...['package-lock.json', 'next.config.ts', 'postcss.config.mjs', 'tsconfig.json', 'docs/FIELDS.md'].map((name) => inProject(name))]) hash.update(file).update(readFileSync(file));
+  for (const file of [...files.sort(), ...['package-lock.json', 'next.config.ts', 'postcss.config.mjs', 'tsconfig.json', 'tsconfig.test-build.json', 'docs/FIELDS.md'].map((name) => inProject(name))]) hash.update(file).update(readFileSync(file));
   return hash.digest('hex');
 }
 

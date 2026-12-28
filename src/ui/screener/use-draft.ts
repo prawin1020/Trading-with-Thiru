@@ -15,11 +15,13 @@ export interface Draft {
   /** What the API finds wrong, and with which text. */
   errors: ApiError[];
   textOfErrors: string;
+  /** The query in its standard form. Undefined while the text cannot be read. */
+  canonical: string | undefined;
   setText: (text: string) => void;
   setTree: (tree: Condition | null) => void;
 }
 
-const PAUSE_MS = 200; // Long enough that a word is not judged in the middle.
+const PAUSE_MS = 400; // Long enough that a word is not judged in the middle.
 
 export function useDraft(applied: string): Draft {
   const [text, setText] = useState(applied);
@@ -42,6 +44,7 @@ export function useDraft(applied: string): Draft {
     isRead: isEmpty || isBuilt || answer?.query === text,
     errors: isEmpty ? [] : (answer?.errors ?? []),
     textOfErrors: answer?.query ?? text,
+    canonical: answer?.query === text ? (answer.query_canonical ?? undefined) : undefined,
     setText,
     setTree: (node) => {
       const tree = node && treeOf(node);

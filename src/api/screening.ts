@@ -10,7 +10,7 @@ import { parseQuery, unavailableFields, type Vocabulary } from '../query/parser.
 import { fieldsWithoutValues } from '../screen/compile.ts';
 import { DEFAULT_SORT, runScreen, screenStocks, warnAboutAge, type FieldValue, type ScreenResult, type ScreenRow } from '../screen/engine.ts';
 import { describeAdjustment, stockHistory } from '../screen/history.ts';
-import { whyNoFigures } from '../screen/members.ts';
+import { liveFeedNotes, whyNoFigures } from '../screen/members.ts';
 import { readScreen } from '../screen/request.ts';
 import { rankSectors, type IndexStanding } from '../screen/sectors.ts';
 import { priceSources } from '../screen/sources.ts';
@@ -155,10 +155,11 @@ export function screeningApi(open: () => Promise<Db>, now: () => number) {
           }
         };
         const { ranked, unranked } = await rankSectors(queries, day);
+        const notes = await liveFeedNotes(queries, ranked.flatMap(({ index, subSectors }) => [index, ...subSectors.map((sub) => sub.index)]));
         const sectors: SectorInfo[] = [];
         for (const { sector, subSectors, ...own } of ranked) {
           const universe = findUniverse(`sector:${sector}`)!;
-          sectors.push({ rank: sectors.length + 1, sector, universe: universe.id, ...presentIndex(own, day), sub_sectors: subSectors.map((sub) => presentIndex(sub, day)), ...(await leadersIn(universe)) });
+          sectors.push({ rank: sectors.length + 1, sector, universe: universe.id, ...presentIndex(own, day, notes), sub_sectors: subSectors.map((sub) => presentIndex(sub, day, notes)), ...(await leadersIn(universe)) });
         }
         return reply<SectorLeadersAnswer>({
           sectors,
@@ -217,11 +218,12 @@ const presentExcluded = ({ excluded: { stale, missing, noResult, details } }: Sc
   details: details.map(({ reason, stale, asOf, symbols }) => ({ reason, stale, as_of_date: asOf, symbols })),
 });
 
-const presentIndex = ({ index, close, pctFromHigh, high, highOn, ret1d, ret1m, ret3m, ret1y }: IndexStanding, day: IsoDate): IndexInfo => ({
+const presentIndex = ({ index, close, pctFromHigh, high, highOn, ret1d, ret1m, ret3m, ret1y }: IndexStanding, day: IsoDate, notes: Map<string, string>): IndexInfo => ({
   index,
   as_of_date: day,
   values: presentValues({ Close: close, '% from 52w High': pctFromHigh, '52w High': high, 'Return 1D': ret1d, 'Return 1M': ret1m, 'Return 3M': ret3m, 'Return 1Y': ret1y }),
   high_52w_on: highOn,
+  notes: notes.has(index) ? [notes.get(index)!] : [],
 });
 
 /** Where the numbers come from, how old they are, and what they must not be used for. Part of every answer with market data. */

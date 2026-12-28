@@ -402,7 +402,7 @@ describe('docs/FIELDS.md', () => {
     const available = (wanted: boolean) => FIELDS.filter(({ availableNow }) => availableNow === wanted).map(({ name }) => name).sort();
     expect(available(true)).toEqual([
       'Symbol', 'Company Name', 'Sector', 'Industry', 'Index', 'Close', 'Open', 'High', 'Low', 'Volume', 'Avg Volume 20D', 'Volume vs 20D Avg',
-      'DMA 20', 'DMA 50', 'DMA 100', 'DMA 200', 'EMA 20', 'EMA 50', 'RSI 14', 'ATR 14', 'Volatility 30D', '52w High', '52w Low', '% from 52w High', '% from 52w Low',
+      'DMA 20', 'DMA 50', 'DMA 100', 'DMA 200', '% from DMA 200', 'EMA 20', 'EMA 50', 'RSI 14', 'ATR 14', 'Volatility 30D', '52w High', '52w Low', '% from 52w High', '% from 52w Low',
       'Return 1D', 'Return 1W', 'Return 1M', 'Return 3M', 'Return 6M', 'Return YTD', 'Return 1Y', 'Return 3Y', 'Return 5Y', 'RS vs Nifty 3M', 'RS vs Nifty 6M',
     ].sort());
     expect(available(false)).toEqual([

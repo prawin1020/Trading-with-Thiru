@@ -28,6 +28,7 @@ describe('the values of the fields', () => {
     const { rows } = await screen(db, 'Close > 0', { columns: available.map(({ name }) => name) });
     expect(rows[0]!.values).toEqual({
       ...Object.fromEntries(Object.keys(PROPERTIES).map((name, i) => [name, 1_000 + i])),
+      '% from DMA 200': (figures.close! / figures.dma200! - 1) * 100,
       Symbol: 'ONE', 'Company Name': 'ONE Ltd.', Sector: 'Metals', Industry: 'Metals & Mining', Index: ['Nifty 50', 'Nifty 500', 'Nifty Metal'],
     });
     expect(rows[0]).toMatchObject({ symbol: 'ONE', company: 'ONE Ltd.', sector: 'Metals', asOf: TODAY, stale: false });
@@ -189,6 +190,21 @@ describe('Sector, Industry and Index', () => {
     expect([await since('nifty50'), await since('sector:Bank'), await since('all')]).toEqual([TODAY, '2026-12-28', '2026-12-28']);
     expect(symbols(await screen(db, 'Close > 0', { universe: 'all' }))).toEqual(['STAYS']);
   });
+});
+
+it('works out the distance from DMA 200, and is blank with the same reason when the average is', async () => {
+  const db = await database({
+    ABOVE: { figures: { close: 110, dma200: 100 } },
+    BELOW: { figures: { close: 90, dma200: 100 } },
+    YOUNG: { figures: { close: 90 } },
+    DEMERGED: { figures: { unadjustedFields: 'dma_200', unadjustedReason: 'Demerger on 2026-04-30' } },
+  });
+  const sort = { field: '% from DMA 200', direction: 'asc' as const };
+  const all = await screen(db, 'Close > 0', { columns: ['% from DMA 200'], sort });
+  expect(all.rows.map((row) => [row.symbol, row.values['% from DMA 200']])).toEqual([['BELOW', expect.closeTo(-10, 9)], ['ABOVE', expect.closeTo(10, 9)], ['DEMERGED', null], ['YOUNG', null]]);
+  const result = await screen(db, 'DMA 200 distance > 5% AND Close > DMA 200');
+  expect(symbols(result)).toEqual(['ABOVE']);
+  expect(result.excluded.details.map(({ reason }) => reason)).toEqual(['UNADJUSTED: Demerger on 2026-04-30, so there is no % from DMA 200, DMA 200', 'No % from DMA 200, DMA 200: the stock or the database has too little history for it']);
 });
 
 describe('stocks that are left out', () => {

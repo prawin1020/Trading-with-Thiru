@@ -1,7 +1,7 @@
 'use client';
 import { X } from 'lucide-react';
 import { Dialog as RadixDialog, DropdownMenu, Popover as RadixPopover, Tooltip as RadixTooltip } from 'radix-ui';
-import type { ComponentProps, ReactElement, ReactNode } from 'react';
+import { useRef, type ComponentProps, type ReactElement, type ReactNode } from 'react';
 import { cn } from './cn.ts';
 
 const panel = 'z-40 rounded-lg border border-line-2 bg-raised text-ink shadow-xl shadow-black/10';
@@ -44,12 +44,27 @@ interface DialogProps {
   className?: string;
 }
 
+/** Gives the focus back to where it was. Radix does so only for a dialog with a button of its own, and ours open from the address or a row. */
+function useFocusReturn() {
+  const before = useRef<Element | null>(null);
+  return {
+    onOpenAutoFocus: () => {
+      before.current = document.activeElement;
+    },
+    onCloseAutoFocus: (event: Event) => {
+      event.preventDefault();
+      if (before.current instanceof HTMLElement && before.current.isConnected) before.current.focus();
+    },
+  };
+}
+
 export function Dialog({ open, onOpenChange, title, description, children, className }: DialogProps) {
+  const focus = useFocusReturn();
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>
         <RadixDialog.Overlay className="fixed inset-0 z-40 bg-black/30" />
-        <RadixDialog.Content {...(!description && { 'aria-describedby': undefined })} className={cn(panel, 'fixed top-1/2 left-1/2 w-[min(28rem,calc(100vw-24px))] -translate-1/2 p-5', className)}>
+        <RadixDialog.Content {...focus} {...(!description && { 'aria-describedby': undefined })} className={cn(panel, 'fixed top-1/2 left-1/2 w-[min(28rem,calc(100vw-24px))] -translate-1/2 p-5', className)}>
           <RadixDialog.Title className="text-base font-semibold">{title}</RadixDialog.Title>
           {description && <RadixDialog.Description className="mt-1 text-[13px] text-ink-2">{description}</RadixDialog.Description>}
           {children}
@@ -61,11 +76,13 @@ export function Dialog({ open, onOpenChange, title, description, children, class
 
 /** A panel at the edge of the window. On a phone it covers it. */
 export function Drawer({ open, onOpenChange, title, description, children, side = 'right', className }: DialogProps & { side?: 'left' | 'right' }) {
+  const focus = useFocusReturn();
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>
         <RadixDialog.Overlay className="fixed inset-0 z-30 bg-black/30" />
         <RadixDialog.Content
+          {...focus}
           {...(!description && { 'aria-describedby': undefined })}
           className={cn('fixed inset-y-0 z-30 flex w-full flex-col overflow-y-auto border-line-2 bg-surface text-ink shadow-xl shadow-black/20', side === 'right' ? 'right-0 border-l sm:max-w-[640px]' : 'left-0 border-r sm:max-w-[340px]', className)}
         >

@@ -6,7 +6,7 @@ import { sectorOf } from '../market/sectors.ts';
 import type { ParsedQuery } from '../query/parser.ts';
 import { columnOf, compile, indicesIn, STOCKS, storedName } from './compile.ts';
 import { describeAdjustment } from './history.ts';
-import { daysWithoutPrice, whyNoFigures } from './members.ts';
+import { daysWithoutPrice, liveFeedNotes, whyNoFigures } from './members.ts';
 import { isInUniverse, membersKnownSince, type Universe } from './universe.ts';
 
 export interface Sort {
@@ -220,7 +220,7 @@ function grouped(entries: { stock: Stock; reason: string }[]): Exclusion[] {
 async function findNotes(db: Queries, stocks: Stock[], fields: string[], why: (symbol: string) => string): Promise<Map<Stock, string[]>> {
   const notes = new Map(stocks.map((stock) => [stock, stock.stale ? [`STALE: ${why(stock.symbol)}`] : []]));
   if (fields.some((name) => name.includes('52w'))) {
-    const disagreements = await db.dataIssue.findMany({ where: { kind: 'live feed disagrees', subject: { in: stocks.map(({ symbol }) => symbol) } } });
+    const disagreements = await liveFeedNotes(db, stocks.map(({ symbol }) => symbol));
     for (const [asOf, sameDay] of Map.groupBy(stocks, (stock) => stock.asOf)) {
       if (asOf === null) continue;
       const missing = await daysWithoutPrice(db, asOf, sameDay.map(({ symbol }) => symbol));
@@ -228,7 +228,7 @@ async function findNotes(db: Queries, stocks: Stock[], fields: string[], why: (s
         const { symbol, historyFrom } = stock;
         if (historyFrom! > addMonths(asOf, -12)) notes.get(stock)!.push(`First price on ${historyFrom}, so the 52-week range covers less than a year`);
         if (missing.has(symbol)) notes.get(stock)!.push(`${count(missing.get(symbol)!, 'day')} of the past year missing from NSE's history. A high or low on them would be unknown`);
-        for (const { subject, date, detail } of disagreements) if (subject === symbol) notes.get(stock)!.push(`NSE's live feed disagreed on ${date}. ${detail}`);
+        if (disagreements.has(symbol)) notes.get(stock)!.push(disagreements.get(symbol)!);
       }
     }
   }

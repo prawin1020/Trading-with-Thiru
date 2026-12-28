@@ -1,34 +1,40 @@
 'use client';
-import { Info } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Download, Info } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import type { ApiError, FieldInfo, FieldValue, Labels, Row, ScreenAnswer, Sort } from '../api/types.ts';
-import { errorsOf, fieldNamed, useFields, useScreen, useUniverses, type ScreenRequest } from './api.ts';
-import { DataTable, type Column } from './data-table.tsx';
-import { formatCount, formatDate, formatMoment, formatValue, plural, withReadableDates } from './format.ts';
+import { errorsOf, fetchAllRows, fieldNamed, useFields, useScreen, useUniverses, type ScreenRequest } from './api.ts';
+import { FIRST_COLUMNS } from './columns.ts';
+import { csvName, toCsv } from './csv.ts';
+import { DataTable, TableSkeleton, useDensity, type Column } from './data-table.tsx';
+import { formatCount, formatDate, formatMoment, formatValue, plural, sentence, withReadableDates } from './format.ts';
 import { cn } from './kit/cn.ts';
 import { Badge, Banner, Button } from './kit/controls.tsx';
 import { Popover } from './kit/overlays.tsx';
 import { useMedia } from './kit/use-media.ts';
+import { universeLabel } from './labels.ts';
 
 interface Props {
-  screen: ScreenRequest;
+  /** Undefined while it is not yet clear which columns are needed. */
+  screen: ScreenRequest | undefined;
   onSort: (sort: Sort) => void;
   onOpenStock: (symbol: string) => void;
   /** Shows the rows beyond the limit of a saved screen. */
   onShowAll?: () => void;
+  /** Controls for the table, beside those that it always has. */
+  toolbar?: ReactNode;
   /** Stands above the counts, for example to say that the query was edited since. */
   children?: ReactNode;
 }
 
 /** Runs a screen and shows all there is to know about the result. The numbers are the API's own. */
-export function Results({ screen, onSort, onOpenStock, onShowAll, children }: Props) {
+export function Results({ screen, onSort, onOpenStock, onShowAll, toolbar, children }: Props) {
   const { data, error, isFetching, isPlaceholderData, isFetchingNextPage, fetchNextPage, hasNextPage } = useScreen(screen);
   const { data: known } = useFields();
   const isPhone = useMedia('(max-width: 639px)');
   const answer = data?.pages.at(-1);
   // After an error, old rows would look like an answer to the new query.
   if (error) return <Refusal errors={errorsOf(error)} />;
-  if (!answer || !known) return <p className="p-6 text-[13px] text-ink-2">Running the query…</p>;
+  if (!answer || !known) return <TableSkeleton label="Running the query" />;
 
   const rows = data!.pages.flatMap((page) => page.rows);
   const rest = answer.total_matched - rows.length;
@@ -36,10 +42,23 @@ export function Results({ screen, onSort, onOpenStock, onShowAll, children }: Pr
     <section aria-label="Results" className="flex min-h-0 flex-1 flex-col">
       {children}
       <Summary answer={answer} />
+      <div className="flex flex-wrap items-center gap-2 border-t border-line bg-surface px-3 py-2">
+        {toolbar}
+        <DensityToggle />
+        <ExportCsv key={JSON.stringify(screen)} screen={screen} />
+      </div>
       {rows.length > 0 ? (
-        <DataTable caption="Matching stocks" columns={columnsOf(answer, known.fields, isPhone, onSort, onOpenStock)} rows={rows} rowKey={(row) => row.symbol} busy={isFetching && isPlaceholderData} className="max-h-[85dvh] min-h-72 flex-1 border-y border-line lg:max-h-none" />
+        <DataTable
+          caption="Matching stocks"
+          columns={columnsOf(answer, known.fields, isPhone, onSort, onOpenStock)}
+          rows={rows}
+          rowKey={(row) => row.symbol}
+          onRowClick={(row) => onOpenStock(row.symbol)}
+          busy={isFetching && isPlaceholderData}
+          className="max-h-[85dvh] min-h-72 flex-1 border-y border-line lg:max-h-none"
+        />
       ) : (
-        <p className="border-y border-line bg-surface px-4 py-10 text-center text-[13px] text-ink-2">{answer.total_tested === 0 ? 'No stock could be tested, so this says nothing about the query.' : `None of the ${plural(answer.total_tested, 'stock')} tested matches.`}</p>
+        <Empty answer={answer} />
       )}
       {rest > 0 && (
         <p className="flex items-center gap-3 border-b border-line bg-surface px-4 py-2 text-[13px] text-ink-2">
@@ -49,12 +68,67 @@ export function Results({ screen, onSort, onOpenStock, onShowAll, children }: Pr
               Show {formatCount(Math.min(rest, answer.limit))} more
             </Button>
           ) : (
-            screen.limit !== null && onShowAll && <Button onClick={onShowAll}>Show all</Button>
+            screen?.limit != null && onShowAll && <Button onClick={onShowAll}>Show all</Button>
           )}
         </p>
       )}
       <SmallPrint labels={answer} />
     </section>
+  );
+}
+
+/** Why there are no rows, although the query ran. Three reasons, and only the first is an answer to the query. */
+function Empty({ answer }: { answer: ScreenAnswer }) {
+  const { total_tested, excluded, universe, data_as_of } = answer;
+  const [title, text] =
+    total_tested > 0
+      ? ['No matches', `None of the ${plural(total_tested, 'stock')} tested meets the query.`]
+      : excluded.stale === universe.stocks
+        ? ['Every stock is stale', `None of the ${plural(universe.stocks, 'stock')} has its prices of ${formatDate(data_as_of)} yet. Tick "Include stale" to see them with older ones, or load the day with: npm run sync -- daily`]
+        : ['No stock could be tested', 'Each lacks a figure that the query needs, so this says nothing about the query.'];
+  return (
+    <div className="border-y border-line bg-surface px-4 py-10 text-center text-[13px]" data-testid="empty">
+      <p className="font-semibold">{title}</p>
+      <p className="mt-1 text-ink-2">{text}</p>
+    </div>
+  );
+}
+
+function DensityToggle() {
+  const [density, setDensity] = useDensity();
+  return (
+    <span className="ml-auto flex overflow-hidden rounded-md border border-line-2 text-[13px]" role="group" aria-label="Density">
+      {(['compact', 'comfortable'] as const).map((one) => (
+        <button key={one} type="button" aria-pressed={one === density} onClick={() => setDensity(one)} className={cn('h-[30px] px-2.5 text-ink-2 capitalize hover:bg-hover', one === density && 'bg-hover font-medium text-ink')}>
+          {one}
+        </button>
+      ))}
+    </span>
+  );
+}
+
+/** Saves every matching row, not only those on the page. */
+function ExportCsv({ screen }: { screen: ScreenRequest | undefined }) {
+  const [state, setState] = useState<'ready' | 'busy' | 'failed'>('ready');
+  const save = async () => {
+    if (!screen) return;
+    setState('busy');
+    try {
+      const { first, rows } = await fetchAllRows(screen);
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([toCsv(rows, first)], { type: 'text/csv;charset=utf-8' }));
+      link.download = csvName(new Date());
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 10_000); // Some browsers only then begin to save it.
+      setState('ready');
+    } catch {
+      setState('failed');
+    }
+  };
+  return (
+    <Button disabled={state === 'busy'} onClick={save}>
+      <Download aria-hidden /> {state === 'failed' ? 'Export failed. Try again' : 'Export CSV'}
+    </Button>
   );
 }
 
@@ -69,7 +143,8 @@ export function Refusal({ errors }: { errors: ApiError[] }) {
           <ul className="space-y-1">
             {errors.map((error, i) => (
               <li key={i}>
-                {error.message} {error.suggestion && <span className="opacity-85">{error.suggestion}.</span>}
+                {'position' in error && !noData && `At position ${error.position}: `}
+                {error.message} {error.suggestion && <span className="opacity-85">{sentence(error.suggestion)}</span>}
               </li>
             ))}
           </ul>
@@ -96,6 +171,9 @@ function Summary({ answer }: { answer: ScreenAnswer }) {
   return (
     <div className="space-y-2 bg-surface px-4 py-3" data-testid="summary">
       <dl className="flex flex-wrap items-start gap-x-6 gap-y-2 text-[13px]">
+        <Figure name="Universe">
+          <span className="leading-6" data-testid="universe">{universeLabel(answer.universe)}</span>
+        </Figure>
         <Figure name="Total matched">
           <span className="text-base font-semibold" data-testid="total-matched">{formatCount(answer.total_matched)}</span>
         </Figure>
@@ -115,12 +193,13 @@ function Summary({ answer }: { answer: ScreenAnswer }) {
           <span className="text-base font-semibold" data-testid="data-as-of">{formatDate(answer.data_as_of)}</span> <Badge className="align-[2px]">EOD</Badge>
         </Figure>
       </dl>
-      <details className="text-[13px]">
+      <div className="flex flex-wrap gap-x-6 gap-y-1">
+      <details className="text-[13px] open:w-full">
         <summary className="w-fit rounded text-ink-2 hover:text-ink">How this was interpreted</summary>
         <p className="mt-1 rounded-md bg-hover px-2.5 py-1.5 font-mono text-xs break-words" data-testid="canonical">{answer.query_canonical}</p>
       </details>
       {untested > 0 && (
-        <details className="text-[13px]">
+        <details className="text-[13px] open:w-full">
           <summary className="w-fit rounded text-ink-2 hover:text-ink">Why {plural(untested, 'stock was', 'stocks were')} not tested</summary>
           <ul className="mt-1 max-h-56 space-y-1 overflow-y-auto rounded-md bg-hover px-2.5 py-1.5 text-xs">
             {excluded.details.map(({ reason, symbols }) => (
@@ -131,6 +210,7 @@ function Summary({ answer }: { answer: ScreenAnswer }) {
           </ul>
         </details>
       )}
+      </div>
       {answer.warnings.length > 0 && (
         <ul className="space-y-0.5 text-xs text-ink-2">
           {answer.warnings.map((warning) => (
@@ -146,10 +226,10 @@ function Summary({ answer }: { answer: ScreenAnswer }) {
 }
 
 /** Where the numbers come from and what they must not be used for. Always in sight below the results. */
-export function SmallPrint({ labels }: { labels: Labels }) {
+export function SmallPrint({ labels, className }: { labels: Labels; className?: string }) {
   const { members_known_since, note } = labels.survivorship_bias;
   return (
-    <footer className="space-y-1 px-4 py-3 text-xs text-ink-2">
+    <footer className={cn('space-y-1 px-4 py-3 text-xs text-ink-2', className)}>
       <p data-testid="survivorship">
         <span className="font-medium text-ink">Index members known only from {formatDate(members_known_since)}.</span> {withReadableDates(note.replace(/^[^.]*\. /, ''))}
       </p>
@@ -163,10 +243,8 @@ export function SmallPrint({ labels }: { labels: Labels }) {
   );
 }
 
-const FIRST_COLUMNS = ['Symbol', 'Company Name', 'Sector'];
-
 /** Wide enough for the heading and for the longest number of its kind, such as 1,23,456.70 or 12,34,56,789. */
-const widthOf = (name: string, unit: string | undefined): number => Math.max({ text: 260, shares: 124, price: 112, 'Rs cr': 124 }[unit ?? 'text'] ?? 92, 40 + name.length * 6.7);
+const widthOf = (name: string, unit: string | undefined): number => Math.max({ text: 260, shares: 116, price: 104, 'Rs cr': 116 }[unit ?? 'text'] ?? 84, 34 + name.length * 6.7);
 
 function columnsOf(answer: ScreenAnswer, fields: FieldInfo[], isPhone: boolean, onSort: (sort: Sort) => void, onOpenStock: (symbol: string) => void): Column<Row>[] {
   const { sort } = answer;
@@ -174,6 +252,7 @@ function columnsOf(answer: ScreenAnswer, fields: FieldInfo[], isPhone: boolean, 
     ...(sort.field === name && { sorted: sort.direction }),
     onSort: () => onSort({ field: name, direction: sort.field !== name ? first : sort.direction === 'desc' ? 'asc' : 'desc' }),
   });
+  const number: Column<Row> = { id: '#', title: '#', width: isPhone ? 38 : 46, align: 'right', cell: (_, i) => <span className="text-ink-2">{i + 1}</span> };
   const symbol: Column<Row> = { id: 'Symbol', title: 'Symbol', width: isPhone ? 140 : 168, pinned: true, ...sortable('Symbol', 'asc'), cell: (row) => <SymbolCell row={row} onOpen={onOpenStock} /> };
   const about: Column<Row>[] = [
     { id: 'Company Name', title: 'Company', width: 212, ...sortable('Company Name', 'asc'), cell: (row) => <span title={row.company ?? undefined}>{row.company}</span> },
@@ -192,7 +271,7 @@ function columnsOf(answer: ScreenAnswer, fields: FieldInfo[], isPhone: boolean, 
         cell: (row) => <ValueCell value={row.values[name] ?? null} field={field ?? { name, unit: 'text' }} />,
       };
     });
-  return isPhone ? [symbol, ...figures, ...about] : [symbol, ...about, ...figures]; // A phone has room for one more column, and that should be a figure.
+  return isPhone ? [number, symbol, ...figures, ...about] : [number, symbol, ...about, ...figures]; // A phone has room for one more column, and that should be a figure.
 }
 
 /** Changes are green or red as well as signed. A distance from the high is not good or bad news. */

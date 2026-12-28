@@ -1,26 +1,26 @@
 'use client';
-import { Blocks, Columns3, Download, Info, Library, Link2, Save } from 'lucide-react';
-import { useState } from 'react';
+import { Blocks, Info, Library, Link2, Save } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { SavedScreenInfo } from '../../api/types.ts';
-import { errorsOf, fetchAllRows, useFields, useScreen, useScreenChanges, useScreens, useUniverses, type ScreenRequest } from '../api.ts';
-import { toCsv } from '../csv.ts';
+import { errorsOf, useFields, useScreenChanges, useScreens, useUniverses, type ScreenRequest } from '../api.ts';
+import { useColumns } from '../columns.ts';
+import { rememberScreen, takeInserted } from '../handover.ts';
 import { Button, Checkbox } from '../kit/controls.tsx';
-import { Drawer, Popover } from '../kit/overlays.tsx';
+import { CopyButton } from '../kit/copy-button.tsx';
+import { Drawer } from '../kit/overlays.tsx';
 import { intersectionNote } from '../labels.ts';
 import { Results } from '../results.tsx';
 import { readState, writeState, type ScreenState } from '../screen-state.ts';
 import { StockDrawer } from '../stock/stock-drawer.tsx';
-import { useAddress, type Go } from '../use-address.ts';
+import { useAddress } from '../use-address.ts';
 import { Builder } from './builder.tsx';
-import { FieldList } from './field-list.tsx';
+import { ColumnsPicker } from './columns-picker.tsx';
 import { QueryBox } from './query-box.tsx';
 import { DetailsDialog } from './save-dialog.tsx';
 import { findSaved, SavedScreens, StateBadge, stateOf } from './saved-screens.tsx';
 import { UniverseSelect } from './universe-select.tsx';
 import { useDraft } from './use-draft.ts';
-
-const requestOf = ({ query, universe, columns, sort, limit, includeStale }: ScreenState): ScreenRequest => ({ query, universe, columns, sort, limit, includeStale });
 
 /** Whether the page still shows what was saved. */
 const isUnchanged = (saved: SavedScreenInfo, { query, universe, columns, sort, limit }: ScreenState) =>
@@ -29,12 +29,22 @@ const isUnchanged = (saved: SavedScreenInfo, { query, universe, columns, sort, l
 export function Screener() {
   const [state, go] = useAddress(readState, writeState);
   const draft = useDraft(state.query);
+  const columns = useColumns(state);
   const { data: known } = useFields();
   const { data: universes } = useUniverses();
   const { data: saved } = useScreens();
   const client = useQueryClient();
   const [building, setBuilding] = useState(false);
   const [browsing, setBrowsing] = useState(false);
+
+  const { setText } = draft;
+  useEffect(() => {
+    const inserted = takeInserted(); // From the page of all fields.
+    if (inserted) setText(inserted);
+  }, [setText]);
+  useEffect(() => {
+    rememberScreen(writeState({ ...state, stock: null }), draft.text);
+  }, [state, draft.text]);
 
   const screen = findSaved(saved?.screens, state.screen);
   const edited = draft.text !== state.query;
@@ -48,6 +58,15 @@ export function Screener() {
     draft.setText(chosen.query); // Also when it is the query that ran last, and the text was edited since.
     go(stateOf(chosen));
   };
+
+  const chooseColumns = (chosen: string[] | null) => {
+    columns.remember(chosen);
+    go({ columns: chosen }, 'replace');
+  };
+  // Columns that this browser remembers belong into whatever leaves it: a link or a saved screen.
+  const kept = { ...state, columns: columns.areChosen && columns.shown ? columns.shown : null };
+  const { query, sort, limit, includeStale } = state;
+  const request: ScreenRequest | undefined = columns.shown && { query, universe: state.universe, columns: columns.shown, sort, limit, includeStale };
 
   const universe = universes?.universes.find(({ id }) => id === state.universe);
   const note = universe && draft.tree && intersectionNote(universe, draft.tree);
@@ -75,18 +94,14 @@ export function Screener() {
           <QueryBox draft={draft} fields={known?.fields} onRun={run}>
             <div className="flex flex-wrap items-center gap-2">
               {universes && <UniverseSelect universes={universes.universes} value={state.universe} onChange={(id) => run({ universe: id })} className="w-full sm:w-72" />}
-              <ColumnsPicker state={state} go={go} />
               <Button aria-expanded={building} aria-controls="builder" onClick={() => setBuilding(!building)}>
                 <Blocks aria-hidden /> Builder
               </Button>
-              <label className="flex h-8 items-center gap-2 px-1 text-[13px]">
-                <Checkbox checked={state.includeStale} onCheckedChange={(checked) => go({ includeStale: checked === true })} />
-                Include stale
-              </label>
               <span className="flex flex-wrap gap-2 sm:ml-auto">
-                <SaveButton state={{ ...state, query: draft.text }} screen={screen} onSaved={open} />
-                <CopyLink />
-                <ExportCsv key={JSON.stringify(requestOf(state))} screen={requestOf(state)} />
+                <SaveButton state={{ ...kept, query: draft.text }} canUpdate={screen !== undefined && !screen.prebuilt && !isUnchanged(screen, { ...state, query: draft.text })} screen={screen} screens={saved?.screens ?? []} onSaved={open} />
+                <CopyButton text={() => window.location.origin + window.location.pathname + writeState({ ...kept, stock: null })} icon={<Link2 aria-hidden />}>
+                  Copy link
+                </CopyButton>
               </span>
             </div>
             {building && (
@@ -104,7 +119,21 @@ export function Screener() {
           )}
         </div>
         <div className="flex min-h-[28rem] flex-1 flex-col border-t border-line bg-page">
-          <Results screen={requestOf(state)} onSort={(sort) => go({ sort })} onOpenStock={(stock) => go({ stock })} onShowAll={() => go({ limit: null })}>
+          <Results
+            screen={request}
+            onSort={(sort) => go({ sort })}
+            onOpenStock={(stock) => go({ stock })}
+            onShowAll={() => go({ limit: null })}
+            toolbar={
+              <>
+                <ColumnsPicker columns={columns} onChange={chooseColumns} />
+                <label className="flex h-8 items-center gap-2 px-1 text-[13px]">
+                  <Checkbox checked={state.includeStale} onCheckedChange={(checked) => go({ includeStale: checked === true })} />
+                  Include stale
+                </label>
+              </>
+            }
+          >
             {edited && <p className="border-b border-line bg-accent-wash px-4 py-1.5 text-[13px] text-accent">The query above was edited. These are still the results of the last run.</p>}
           </Results>
         </div>
@@ -114,62 +143,41 @@ export function Screener() {
   );
 }
 
-/** Which columns the table has. Until one is chosen, the API picks those that fit the query. */
-function ColumnsPicker({ state, go }: { state: ScreenState; go: Go<ScreenState> }) {
-  const { data: known } = useFields();
-  const { data } = useScreen(requestOf(state));
-  const columns = state.columns ?? data?.pages[0]?.columns ?? []; // None are known while the query is refused.
-  if (!known) return null;
-  const choosable = known.fields.filter(({ name }) => !['Symbol', 'Company Name', 'Sector'].includes(name)); // Every row has these.
-  const toggle = (name: string) => {
-    const next = columns.includes(name) ? columns.filter((column) => column !== name) : [...columns, name];
-    go({ columns: next.length > 0 ? next : null }, 'replace');
-  };
-  return (
-    <Popover
-      label="Columns"
-      className="flex flex-col"
-      trigger={
-        <Button>
-          <Columns3 aria-hidden /> Columns {columns.length > 0 && `(${columns.length})`}
-        </Button>
-      }
-    >
-      <FieldList multiple fields={choosable} selected={columns} onSelect={toggle} />
-      <p className="flex items-center gap-3 border-t border-line px-3 py-2 text-xs text-ink-2">
-        {state.columns ? (
-          <Button look="ghost" className="-ml-2 h-7 px-2 text-xs" onClick={() => go({ columns: null }, 'replace')}>
-            Back to the columns that fit the query
-          </Button>
-        ) : (
-          'Chosen to fit the query. Tick any to choose for yourself.'
-        )}
-      </p>
-    </Popover>
-  );
+interface SaveProps {
+  /** What is to be saved. */
+  state: ScreenState;
+  /** Whether the open screen is one's own and was changed. */
+  canUpdate: boolean;
+  screen: SavedScreenInfo | undefined;
+  screens: SavedScreenInfo[];
+  onSaved: (screen: SavedScreenInfo) => void;
 }
 
-function SaveButton({ state, screen, onSaved }: { state: ScreenState; screen: SavedScreenInfo | undefined; onSaved: (screen: SavedScreenInfo) => void }) {
+function SaveButton({ state, canUpdate, screen, screens, onSaved }: SaveProps) {
   const [asking, setAsking] = useState(false);
   const { create, update } = useScreenChanges();
   const { query, universe, columns, sort, limit } = state;
   const parts = { query, universe, columns, sort, limit };
-  const canUpdate = screen && !screen.prebuilt && !isUnchanged(screen, state);
   return (
     <>
-      {canUpdate && (
+      {canUpdate && screen && (
         <Button disabled={update.isPending} onClick={() => update.mutate({ id: screen.id, ...parts }, { onSuccess: onSaved })}>
-          <Save aria-hidden /> Save
+          <Save aria-hidden /> Save changes
         </Button>
       )}
       <Button onClick={() => setAsking(true)}>
-        {!canUpdate && <Save aria-hidden />} Save as
+        {canUpdate ? 'Save as new' : (
+          <>
+            <Save aria-hidden /> Save screen
+          </>
+        )}
       </Button>
       {update.error && <span role="alert" className="self-center text-[13px] text-bad">{errorsOf(update.error)[0]!.message}</span>}
       {asking && (
         <DetailsDialog
           title="Save the screen"
           action="Save"
+          screens={screens}
           busy={create.isPending}
           errors={create.error ? errorsOf(create.error) : []}
           onSubmit={(details) =>
@@ -189,46 +197,3 @@ function SaveButton({ state, screen, onSaved }: { state: ScreenState; screen: Sa
     </>
   );
 }
-
-function CopyLink() {
-  const [text, setText] = useState('Copy link');
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      setText('Copied');
-    } catch {
-      setText('Copy it from the address bar'); // The browser can forbid it.
-    }
-    setTimeout(() => setText('Copy link'), 3_000);
-  };
-  return (
-    <Button onClick={copy}>
-      <Link2 aria-hidden /> <span aria-live="polite">{text}</span>
-    </Button>
-  );
-}
-
-/** Saves every matching row, not only those on the page. */
-function ExportCsv({ screen }: { screen: ScreenRequest }) {
-  const [state, setState] = useState<'ready' | 'busy' | 'failed'>('ready');
-  const save = async () => {
-    setState('busy');
-    try {
-      const { first, rows } = await fetchAllRows(screen);
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(new Blob([toCsv(rows, first.columns, first)], { type: 'text/csv;charset=utf-8' }));
-      link.download = `screen-${first.universe.id.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-${first.data_as_of}.csv`;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 10_000); // Some browsers only then begin to save it.
-      setState('ready');
-    } catch {
-      setState('failed'); // The results below say why.
-    }
-  };
-  return (
-    <Button disabled={state === 'busy'} onClick={save}>
-      <Download aria-hidden /> {state === 'failed' ? 'Nothing to export' : 'Export CSV'}
-    </Button>
-  );
-}
-

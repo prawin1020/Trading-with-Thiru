@@ -289,7 +289,7 @@ it('GET /api/universes counts as POST /api/screen does', async () => {
 });
 
 describe('GET /api/sector-leaders', () => {
-  async function ranked(): Promise<Api> {
+  async function ranked(): Promise<Api & { db: Db }> {
     const api = await apiWith({ ...STOCKS, CIPLA: { figures: { close: 50, pctFrom52wHigh: -4 }, indices: ['Nifty Healthcare Index'] }, MERGED: { figures: { unadjustedFields: 'pct_from_52w_high', unadjustedReason: 'Demerger on 2026-04-30' }, indices: ['Nifty Healthcare Index'] } });
     const year = weekdays('2025-12-24', TODAY);
     const index = (name: string, high: number) => indexBars(name, year, () => 90).map((bar, i) => (i === 100 ? { ...bar, high } : bar));
@@ -316,6 +316,13 @@ describe('GET /api/sector-leaders', () => {
     expect(realty).toMatchObject({ stocks: [], blocked: 'The member list of Nifty Realty is not loaded. See: npm run constituents -- status' });
     expect(json.not_ranked).toHaveLength(8);
     expect(json.not_ranked).toContainEqual({ sector: 'Media', reason: 'no history loaded yet' });
+  });
+
+  it('passes on that the live feed gives another 52-week high, as for Chemicals', async () => {
+    const api = await ranked();
+    await api.db.dataIssue.create({ data: { kind: 'live feed disagrees', subject: 'Nifty Bank', date: TODAY, detail: '52-week high: 95.00 from daily bars, 97.10 live' } });
+    const { json: { sectors: [healthcare, financials] } } = await call(api.listSectorLeaders);
+    expect([healthcare.notes, financials.notes, financials.sub_sectors[0].notes]).toEqual([[], [], ["NSE's live feed disagreed on 2026-12-24. 52-week high: 95.00 from daily bars, 97.10 live"]]);
   });
 
   it('gives as many stocks as asked for', async () => {

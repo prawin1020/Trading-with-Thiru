@@ -54,6 +54,7 @@ All of it is end-of-day data, adjusted for splits and bonuses. How each figure i
 | DMA 50 | 50 DMA, SMA 50 | price | DB | true | Mean of the last 50 |
 | DMA 100 | 100 DMA, SMA 100 | price | DB | true | Mean of the last 100 |
 | DMA 200 | 200 DMA, SMA 200 | price | DB | true | Mean of the last 200 |
+| % from DMA 200 | DMA 200 distance, Distance from DMA 200 | % | DB | true | How far the close lies above the DMA 200, and negative below it |
 | EMA 20 | 20 EMA | price | DB | true | The same with more weight on recent days |
 | EMA 50 | 50 EMA | price | DB | true | |
 | RSI 14 | RSI | 0-100 | DB | true | Relative strength index with Wilder's smoothing |

@@ -26,9 +26,9 @@ export function StateBadge({ screen }: { screen: SavedScreenInfo }) {
 export function SavedScreens({ open, onOpen }: { open: string | null; onOpen: (screen: SavedScreenInfo) => void }) {
   const { data, error } = useScreens();
   const { data: universes } = useUniverses();
-  const [renaming, setRenaming] = useState<SavedScreenInfo>();
+  const [editing, setEditing] = useState<SavedScreenInfo>();
   const [deleting, setDeleting] = useState<SavedScreenInfo>();
-  const { clone, update, remove } = useScreenChanges();
+  const { clone } = useScreenChanges();
   if (error) return <p className="p-4 text-[13px] text-bad">{errorsOf(error)[0]!.message}</p>;
   if (!data) return null;
   const current = findSaved(data.screens, open);
@@ -50,7 +50,7 @@ export function SavedScreens({ open, onOpen }: { open: string | null; onOpen: (s
         }
       >
         <MenuItem onSelect={() => clone.mutate(screen.id, { onSuccess: onOpen })}>Clone</MenuItem>
-        {!screen.prebuilt && <MenuItem onSelect={() => setRenaming(screen)}>Rename</MenuItem>}
+        {!screen.prebuilt && <MenuItem onSelect={() => setEditing(screen)}>Edit</MenuItem>}
         {!screen.prebuilt && (
           <MenuItem className="text-bad" onSelect={() => setDeleting(screen)}>
             Delete
@@ -75,27 +75,28 @@ export function SavedScreens({ open, onOpen }: { open: string | null; onOpen: (s
         <ul className="space-y-0.5">{data.screens.filter((screen) => screen.prebuilt).map(item)}</ul>
       </section>
 
-      {renaming && (
-        <DetailsDialog
-          title="Rename the screen"
-          action="Rename"
-          start={renaming}
-          busy={update.isPending}
-          errors={update.error ? errorsOf(update.error) : []}
-          onSubmit={(details) => update.mutate({ id: renaming.id, ...details }, { onSuccess: () => setRenaming(undefined) })}
-          onClose={() => setRenaming(undefined)}
-        />
-      )}
-      {deleting && (
-        <Dialog open onOpenChange={() => setDeleting(undefined)} title={`Delete "${deleting.name}"?`} description="This cannot be undone. The stocks and prices stay as they are.">
-          <div className="mt-4 flex justify-end gap-2">
-            <Button onClick={() => setDeleting(undefined)}>Keep it</Button>
-            <Button look="danger" disabled={remove.isPending} onClick={() => remove.mutate(deleting.id, { onSuccess: () => setDeleting(undefined) })}>
-              Delete
-            </Button>
-          </div>
-        </Dialog>
-      )}
+      {editing && <EditDialog screen={editing} screens={data.screens} onClose={() => setEditing(undefined)} />}
+      {deleting && <DeleteDialog screen={deleting} onClose={() => setDeleting(undefined)} />}
     </div>
+  );
+}
+
+export function EditDialog({ screen, screens, onClose }: { screen: SavedScreenInfo; screens: SavedScreenInfo[]; onClose: () => void }) {
+  const { update } = useScreenChanges();
+  const { id, name, description, query } = screen;
+  return <DetailsDialog title="Edit the screen" action="Save" start={{ id, name, description, query }} screens={screens} busy={update.isPending} errors={update.error ? errorsOf(update.error) : []} onSubmit={(details) => update.mutate({ id, ...details }, { onSuccess: onClose })} onClose={onClose} />;
+}
+
+export function DeleteDialog({ screen, onClose }: { screen: SavedScreenInfo; onClose: () => void }) {
+  const { remove } = useScreenChanges();
+  return (
+    <Dialog open onOpenChange={onClose} title={`Delete "${screen.name}"?`} description="This cannot be undone. The stocks and prices stay as they are.">
+      <div className="mt-4 flex justify-end gap-2">
+        <Button onClick={onClose}>Keep it</Button>
+        <Button look="danger" disabled={remove.isPending} onClick={() => remove.mutate(screen.id, { onSuccess: onClose })}>
+          Delete
+        </Button>
+      </div>
+    </Dialog>
   );
 }

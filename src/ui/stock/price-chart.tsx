@@ -3,9 +3,9 @@ import type { IChartApi, ISeriesApi, SeriesMarker, Time } from 'lightweight-char
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { HistoryAnswer, IsoDate } from '../../api/types.ts';
 import { addMonths } from '../../market/dates.ts';
-import { formatCount, formatDate, formatPrice } from '../format.ts';
+import { BLANK, formatCount, formatDate, formatPrice } from '../format.ts';
 import { cn } from '../kit/cn.ts';
-import { useMedia } from '../kit/use-media.ts';
+import { useIsDark } from '../theme.tsx';
 import { aboutLongAverage, marksOf, stretches, type LineKey, type Mark, type Point } from './chart-data.ts';
 
 const LINES: { key: LineKey; name: string; color: string }[] = [
@@ -22,7 +22,7 @@ export function PriceChart({ history }: { history: HistoryAnswer }) {
   const [pointed, setPointed] = useState<IsoDate>();
   const box = useRef<HTMLDivElement>(null);
   const series = useRef(new Map<LineKey, ISeriesApi<'Line'>[]>());
-  const isDark = useMedia('(prefers-color-scheme: dark)'); // A canvas does not follow the colours of the page by itself.
+  const isDark = useIsDark();
 
   const newest = history.prices.at(-1)!;
   const prices = useMemo(() => history.prices.filter(({ date }) => date >= addMonths(newest.date, -range.months)), [history, newest, range]);
@@ -33,9 +33,13 @@ export function PriceChart({ history }: { history: HistoryAnswer }) {
     let isGone = false;
     void import('lightweight-charts').then(({ createChart, createSeriesMarkers, LineSeries }) => {
       if (isGone || !box.current) return;
-      const style = getComputedStyle(document.documentElement);
-      const color = (name: string) => style.getPropertyValue(name).trim();
-      chart = createChart(box.current, {
+      const { current: place } = box;
+      // The page keeps a light and a dark value under each name, and only a real element shows which one counts.
+      const color = (name: string) => {
+        place.style.color = `var(${name})`;
+        return getComputedStyle(place).color;
+      };
+      chart = createChart(place, {
         autoSize: true,
         layout: { background: { color: 'transparent' }, textColor: color('--ink-2'), fontFamily: getComputedStyle(document.body).fontFamily, fontSize: 11 },
         grid: { vertLines: { visible: false }, horzLines: { color: color('--line') } },
@@ -96,7 +100,7 @@ export function PriceChart({ history }: { history: HistoryAnswer }) {
           const text = (
             <>
               <span aria-hidden className="h-0.5 w-3.5 rounded-full" style={{ background: `var(${color})` }} />
-              <span className="font-medium" data-testid={`chart-${key}`}>{point[key] === null ? '–' : formatPrice(point[key])}</span>
+              <span className="font-medium" data-testid={`chart-${key}`}>{point[key] === null ? BLANK : formatPrice(point[key])}</span>
               <span className="text-ink-2">{name}</span>
             </>
           );
@@ -139,7 +143,7 @@ function PriceTable({ prices, marks }: { prices: Point[]; marks: Mark[] }) {
                 <tr key={point.date} className="border-t border-line">
                   <td className="px-2.5 py-1 text-left whitespace-nowrap">{formatDate(point.date)}</td>
                   {LINES.map(({ key }) => (
-                    <td key={key} className="px-2.5 py-1">{point[key] === null ? '–' : formatPrice(point[key])}</td>
+                    <td key={key} className="px-2.5 py-1">{point[key] === null ? BLANK : formatPrice(point[key])}</td>
                   ))}
                   <td className="px-2.5 py-1 text-left">{marks.find(({ date }) => date === point.date)?.text}</td>
                 </tr>

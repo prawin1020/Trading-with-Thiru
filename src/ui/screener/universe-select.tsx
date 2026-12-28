@@ -7,6 +7,7 @@ export function UniverseSelect({ universes, value, onChange, className }: { univ
   const option = (universe: UniverseInfo) => (
     <option key={universe.id} value={universe.id}>
       {universeLabel(universe)}
+      {universe.stale > 0 && ` · ${universe.stale} stale`}
     </option>
   );
   return (

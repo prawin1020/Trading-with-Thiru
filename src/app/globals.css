@@ -3,57 +3,37 @@
 @import '@fontsource/ibm-plex-mono/400.css';
 @import '@fontsource/ibm-plex-mono/500.css';
 
-/* Follows the system, light or dark. The series colours are validated for both surfaces. */
+/* Light and dark. The system decides, unless one is chosen at the top of the page. The series colours are validated for both. */
 :root {
   color-scheme: light dark;
-  --page: #f6f6f4;
-  --surface: #ffffff;
-  --raised: #ffffff;
-  --hover: #f2f2ef;
-  --ink: #191919;
-  --ink-2: #5c5c59;
-  --line: #e5e5e1;
-  --line-2: #c8c8c3;
-  --accent: #1b64be;
-  --accent-wash: #e9f1fc;
-  --on-accent: #ffffff;
-  --warn: #6b4700;
-  --warn-wash: #fff5da;
-  --warn-line: #ecca74;
-  --bad: #a3201f;
-  --bad-wash: #fdeeed;
-  --bad-line: #efb8b5;
-  --up: #006c10;
-  --down: #b3261e;
-  --series-1: #257de0;
-  --series-2: #f47230;
-  --series-3: #00b894;
+  --page: light-dark(#f6f6f4, #0e0e0e);
+  --surface: light-dark(#ffffff, #191919);
+  --raised: light-dark(#ffffff, #222222);
+  --hover: light-dark(#f2f2ef, #262626);
+  --ink: light-dark(#191919, #efefef);
+  --ink-2: light-dark(#5c5c59, #a3a3a0);
+  --line: light-dark(#e5e5e1, #303030);
+  --line-2: light-dark(#c8c8c3, #4a4a4a);
+  --accent: light-dark(#1b64be, #6aabf1);
+  --accent-wash: light-dark(#e9f1fc, #15263a);
+  --on-accent: light-dark(#ffffff, #0b1a2b);
+  --warn: light-dark(#6b4700, #f6cf74);
+  --warn-wash: light-dark(#fff5da, #2c2310);
+  --warn-line: light-dark(#ecca74, #5f4a17);
+  --bad: light-dark(#a3201f, #f5a09d);
+  --bad-wash: light-dark(#fdeeed, #331817);
+  --bad-line: light-dark(#efb8b5, #6b2f2d);
+  --up: light-dark(#006c10, #53c556);
+  --down: light-dark(#b3261e, #f08a86);
+  --series-1: light-dark(#257de0, #338ced);
+  --series-2: light-dark(#f47230, #e76624);
+  --series-3: light-dark(#00b894, #00a888);
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --page: #0e0e0e;
-    --surface: #191919;
-    --raised: #222222;
-    --hover: #262626;
-    --ink: #efefef;
-    --ink-2: #a3a3a0;
-    --line: #303030;
-    --line-2: #4a4a4a;
-    --accent: #6aabf1;
-    --accent-wash: #15263a;
-    --on-accent: #0b1a2b;
-    --warn: #f6cf74;
-    --warn-wash: #2c2310;
-    --warn-line: #5f4a17;
-    --bad: #f5a09d;
-    --bad-wash: #331817;
-    --bad-line: #6b2f2d;
-    --up: #53c556;
-    --down: #f08a86;
-    --series-1: #338ced;
-    --series-2: #e76624;
-    --series-3: #00a888;
-  }
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
 }
 
 @theme inline {

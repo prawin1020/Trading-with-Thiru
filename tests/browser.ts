@@ -6,7 +6,7 @@ let running: Promise<Browser | undefined> | undefined;
 /** Playwright's own browser if there is one, and otherwise the Chrome or Edge of the computer. */
 const browser = () => (running ??= (async () => {
   for (const channel of [undefined, 'chrome', 'msedge']) {
-    const started = await chromium.launch({ channel }).catch(() => undefined);
+    const started = await chromium.launch({ channel, args: ['--disable-gpu'] }).catch(() => undefined); // Without a real one, imitating it costs more than all else.
     if (started) return started;
   }
   return undefined;

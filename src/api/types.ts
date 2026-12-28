@@ -101,6 +101,8 @@ export interface IndexInfo {
   as_of_date: IsoDate;
   values: Record<string, FieldValue>;
   high_52w_on: IsoDate;
+  /** What to know about its figures, such as another 52-week high in NSE's live feed. */
+  notes: string[];
 }
 
 export interface SectorInfo extends IndexInfo {

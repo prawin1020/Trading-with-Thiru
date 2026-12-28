@@ -28,6 +28,7 @@ const COLUMNS = new Map([
   ['DMA 50', 'i.dma_50'],
   ['DMA 100', 'i.dma_100'],
   ['DMA 200', 'i.dma_200'],
+  ['% from DMA 200', '((i.close / i.dma_200 - 1) * 100)'],
   ['EMA 20', 'i.ema_20'],
   ['EMA 50', 'i.ema_50'],
   ['RSI 14', 'i.rsi_14'],
@@ -69,8 +70,8 @@ export async function fieldsWithoutValues(db: Queries): Promise<string[]> {
   return names.filter((_, i) => row![`count_${i}`] === 0n);
 }
 
-/** The name under which `indicators.unadjusted_fields` lists a field. */
-export const storedName = (field: string): string | undefined => COLUMNS.get(field)?.replace(/^i\./, '');
+/** The name under which `indicators.unadjusted_fields` lists a field, or the figure that a calculated one depends on. */
+export const storedName = (field: string): string | undefined => /i\.(\w+)(?!.*i\.)/.exec(COLUMNS.get(field) ?? '')?.[1];
 
 const COMPARE: Record<Comparator, Prisma.Sql> = { '>': Prisma.raw('>'), '<': Prisma.raw('<'), '>=': Prisma.raw('>='), '<=': Prisma.raw('<='), '=': Prisma.raw('='), '!=': Prisma.raw('<>') };
 const CALCULATE: Record<ArithmeticOperator, Prisma.Sql> = { '+': Prisma.raw('+'), '-': Prisma.raw('-'), '*': Prisma.raw('*'), '/': Prisma.raw('/') };

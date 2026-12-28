@@ -22,9 +22,18 @@ const HEADERS = [
   { key: 'Referrer-Policy', value: 'no-referrer' },
 ];
 
+/** The tests build into a folder of their own, and must not leave types behind that the next real build would check. */
+const TEST_BUILD = process.env.NEXT_DIST_DIR;
+
 export default {
-  distDir: process.env.NEXT_DIST_DIR ?? '.next', // The tests build into a folder of their own.
+  distDir: TEST_BUILD ?? '.next',
+  typescript: { tsconfigPath: TEST_BUILD ? 'tsconfig.test-build.json' : 'tsconfig.json' },
   poweredByHeader: false,
+  // The addresses of the first days. Whatever follows the ? is kept.
+  redirects: async () => [
+    { source: '/', destination: '/screener', permanent: false },
+    { source: '/sectors', destination: '/sector-leaders', permanent: false },
+  ],
   // The development server reloads pages in ways that the policy forbids.
   headers: async () => (process.env.NODE_ENV === 'production' ? [{ source: '/:path*', headers: HEADERS }] : []),
   // Otherwise Next.js writes an AGENTS.md into the project, and looks for newer versions of itself.

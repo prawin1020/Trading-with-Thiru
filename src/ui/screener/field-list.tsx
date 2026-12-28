@@ -2,9 +2,13 @@
 import { Command } from 'cmdk';
 import { Check, Search } from 'lucide-react';
 import type { FieldInfo } from '../../api/types.ts';
+import { grouped } from '../field-groups.ts';
 import { cn } from '../kit/cn.ts';
 import { Badge } from '../kit/controls.tsx';
 import { Tooltip } from '../kit/overlays.tsx';
+
+/** Low enough to open below its button on a usual screen, so that the table stays in sight. */
+export const LIST_HEIGHT = 'max-h-[min(24rem,42dvh)]';
 
 interface Props {
   fields: FieldInfo[];
@@ -15,13 +19,11 @@ interface Props {
 }
 
 /**
- * Every field that the API knows, with a box to search. A field without data
- * cannot be chosen. It stays in the list, grey and with the API's reason, so
- * that nobody wonders where it is.
+ * Every field that the API knows, in groups and with a box to search. A field
+ * without data cannot be chosen. It stays in its group, grey and with the API's
+ * reason, so that nobody wonders where it is.
  */
 export function FieldList({ fields, selected, onSelect, multiple }: Props) {
-  const usable = fields.filter((field) => !field.unavailable_because);
-  const others = fields.filter((field) => field.unavailable_because);
   const heading = '[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-ink-2';
   const item = (field: FieldInfo) => {
     const chosen = selected.includes(field.name);
@@ -55,19 +57,18 @@ export function FieldList({ fields, selected, onSelect, multiple }: Props) {
   };
 
   return (
-    <Command label="Fields" className="flex max-h-[min(26rem,60vh)] w-[24rem] max-w-full flex-col">
+    <Command label="Fields" className={cn('flex w-[24rem] max-w-full flex-col', LIST_HEIGHT)}>
       <div className="flex items-center gap-2 border-b border-line px-3">
         <Search aria-hidden className="size-4 text-ink-2" />
         <Command.Input placeholder="Search fields, such as RSI or PE" className="h-10 min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-ink-2" />
       </div>
-      <Command.List className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1.5">
+      <Command.List label="Fields" className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain p-1.5">
         <Command.Empty className="px-2 py-6 text-center text-[13px] text-ink-2">No field is called that.</Command.Empty>
-        <Command.Group heading="Available now" className={heading}>
-          {usable.map(item)}
-        </Command.Group>
-        <Command.Group heading="No data yet" className={heading}>
-          {others.map(item)}
-        </Command.Group>
+        {grouped(fields).map((group) => (
+          <Command.Group key={group.name} heading={group.name} className={heading}>
+            {group.fields.map(item)}
+          </Command.Group>
+        ))}
       </Command.List>
     </Command>
   );

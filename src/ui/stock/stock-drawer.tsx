@@ -1,12 +1,15 @@
 'use client';
-import { SlidersHorizontal } from 'lucide-react';
+import { ListFilter, SlidersHorizontal, Star } from 'lucide-react';
+import Link from 'next/link';
 import type { HistoryAnswer, Row } from '../../api/types.ts';
 import { errorsOf, useFields, useHistory, useScreen } from '../api.ts';
 import { formatDate, formatMoment, formatPercent, formatPrice, formatValue, withReadableDates } from '../format.ts';
 import { cn } from '../kit/cn.ts';
-import { Badge, Banner } from '../kit/controls.tsx';
+import { Badge, Banner, Button, buttonLook } from '../kit/controls.tsx';
+import { CopyButton } from '../kit/copy-button.tsx';
 import { Drawer } from '../kit/overlays.tsx';
 import { indexLabel, sectorLabel } from '../labels.ts';
+import { FIRST_SCREEN, writeState } from '../screen-state.ts';
 import { textOf } from '../screener/edit-tree.ts';
 import { PriceChart } from './price-chart.tsx';
 
@@ -67,6 +70,18 @@ function Details({ history }: { history: HistoryAnswer }) {
         </p>
       </div>
 
+      <div className="flex flex-wrap gap-2">
+        <CopyButton text={() => symbol}>Copy symbol</CopyButton>
+        {sector && (
+          <Link href={similarTo(sector)} title={`All stocks with ${sectorLabel(sector)}`} className={buttonLook('outline')}>
+            <ListFilter aria-hidden /> Screen similar
+          </Link>
+        )}
+        <Button disabled title="Watchlists come in phase 6">
+          <Star aria-hidden /> Add to watchlist (Phase 6)
+        </Button>
+      </div>
+
       {notes.length > 0 && (
         <ul className="space-y-2" data-testid="stock-notes">
           {notes.map((note) => (
@@ -106,6 +121,10 @@ function Details({ history }: { history: HistoryAnswer }) {
     </div>
   );
 }
+
+/** The stocks with the same sector label, nearest to their 52-week high first. */
+const similarTo = (sector: string): string =>
+  `/screener${writeState({ ...FIRST_SCREEN, query: textOf({ type: 'compare', operator: '=', left: { type: 'field', name: 'Sector' }, right: { type: 'text', value: sector } }) })}`;
 
 const OneDay = ({ change }: { change: number }) => (
   <span className={cn('font-medium tabular-nums', change > 0 && 'text-up', change < 0 && 'text-down')}>

@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Db } from '../src/db/client.ts';
-import type { CorporateAction } from '../src/market/adjust.ts';
 import type { RawBar } from '../src/providers/price-provider.ts';
 import { derive } from '../src/sync/derive.ts';
-import { saveActions, saveIndexBars, saveStockBars } from '../src/sync/store.ts';
-import { indexBars, stockBars, weekdays } from './fake-provider.ts';
+import { saveActions, saveStockBars } from '../src/sync/store.ts';
+import { stockBars, weekdays } from './fake-provider.ts';
 import { action, store } from './stock-fixture.ts';
 import { rawBar, setMembers, testDatabase } from './test-database.ts';
 

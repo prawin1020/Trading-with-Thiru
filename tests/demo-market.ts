@@ -9,17 +9,17 @@ import { rawBar, testDatabase, type CleanUp } from './test-database.ts';
 const HEALTH = 'Nifty Healthcare Index';
 const FINANCE = 'Nifty Financial Services';
 
-const figures = (more: Figures): Figures => ({ close: 100, dma50: 95, dma200: 90, rsi14: 60, pctFrom52wHigh: -8, high52w: 108.7, ret1d: 0.5, ret1m: 4, ret3m: -3, volume: 1_000, avgVolume20d: 1_000, volumeVs20d: 1, ...more });
+const figures = (more: Figures): Figures => ({ close: 100, dma20: 98, dma50: 95, dma100: 92, dma200: 90, rsi14: 60, pctFrom52wHigh: -8, high52w: 108.7, ret1d: 0.5, ret1m: 4, ret3m: -3, ret6m: 12, volume: 1_000, avgVolume20d: 1_000, volumeVs20d: 1, ...more });
 
 /** Those with a story. The trend screen finds ALPHA, M&M, SPLIT and BRAVO, in this order. */
 const STOCKS: Record<string, TestStock> = {
-  ALPHA: { figures: figures({ close: 123456.7, pctFrom52wHigh: -0.522, volumeVs20d: 3.456 }), indices: [HEALTH] },
+  ALPHA: { figures: figures({ close: 123456.7, pctFrom52wHigh: -0.522, volumeVs20d: 3.456, ret6m: null }), indices: [HEALTH] },
   BRAVO: { industry: 'Financial Services', figures: figures({ pctFrom52wHigh: -4 }), indices: [FINANCE, 'Nifty Bank'] },
   'M&M': { industry: 'Automobile and Auto Components', figures: figures({ pctFrom52wHigh: -1.2 }) },
   SPLIT: { industry: 'Power', figures: figures({ close: 200, pctFrom52wHigh: -2.5 }), hasGap: true },
   BROKEN: { industry: 'Metals & Mining', figures: figures({ close: 40, dma200: null, high52w: null, pctFrom52wHigh: null, unadjustedFields: 'dma_200,high_52w,pct_from_52w_high', unadjustedReason: 'Demerger on 2026-06-01' }), hasGap: true },
   YOUNG: { industry: 'Power', figures: figures({ dma200: null, pctFrom52wHigh: 0 }) },
-  BEHIND: { figures: figures({ pctFrom52wHigh: -1 }), date: YESTERDAY, indices: [HEALTH] },
+  BEHIND: { figures: figures({ pctFrom52wHigh: -1 }), date: YESTERDAY, indices: [HEALTH, 'Nifty Realty'] }, // So everything in Realty is stale.
   DELTA: { figures: figures({ rsi14: 40, pctFrom52wHigh: -6 }), indices: [HEALTH] },
   ECHO: { figures: figures({ rsi14: 45, pctFrom52wHigh: -7 }), indices: [HEALTH, 'Nifty Pharma'] },
   FOXTROT: { figures: figures({ rsi14: 30, pctFrom52wHigh: -20 }) },
@@ -43,6 +43,7 @@ export async function demoMarket(file: string, cleanUp?: CleanUp): Promise<void>
   await saveIndexBars(db, [...sector(HEALTH, 91), ...sector(FINANCE, 95), ...sector('Nifty Bank', 96), ...sector('Nifty IT', 120)], 'test', { from: YEAR[0]!, to: TODAY });
   await longHistory(db, 'SPLIT', (i) => 100 + i / 3, { exDate: '2026-12-22', type: 'BONUS', purpose: 'Bonus 1:1', factor: 0.5 });
   await longHistory(db, 'BROKEN', (i) => (i < 180 ? 90 : 40), { exDate: '2026-06-01', type: 'OTHER', purpose: 'Demerger', factor: null });
+  await db.dataIssue.create({ data: { kind: 'live feed disagrees', subject: 'Nifty IT', date: TODAY, detail: '52-week high: 120.00 from daily bars, 123.00 live' } });
   await seedScreens(db);
 }
 

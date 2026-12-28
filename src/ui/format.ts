@@ -17,7 +17,7 @@ export function formatPercent(value: number): string {
 
 /** How a value looks in the table. The unit of the field decides. */
 export function formatValue(value: FieldValue, { name, unit }: Pick<FieldInfo, 'name' | 'unit'>): string {
-  if (value === null) return '–';
+  if (value === null) return BLANK;
   if (Array.isArray(value)) return value.join(', ');
   if (typeof value === 'string') return value;
   if (name === 'Volatility 30D') return value.toFixed(2); // How far a price swings has no direction, so no sign.
@@ -35,6 +35,9 @@ export function formatValue(value: FieldValue, { name, unit }: Pick<FieldInfo, '
   }
 }
 
+/** Stands where a value is missing. */
+export const BLANK = '—';
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** 24 Dec 2026 */
@@ -51,5 +54,8 @@ export function formatMoment(moment: string): string {
 
 /** The API writes 2026-12-24 inside its sentences too. */
 export const withReadableDates = (text: string): string => text.replace(/\b\d{4}-\d{2}-\d{2}\b/g, formatDate);
+
+/** The API's suggestions have no full stop. A question keeps its mark. */
+export const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
 
 export const plural = (count: number, one: string, many = `${one}s`): string => `${formatCount(count)} ${count === 1 ? one : many}`;

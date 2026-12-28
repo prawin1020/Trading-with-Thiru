@@ -19,7 +19,7 @@
     "discover": "tsx src/cli/discover.ts",
     "nse": "tsx src/cli/nse.ts",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "node src/cli/next.ts typegen && tsc --noEmit"
   },
   "dependencies": {
     "@fontsource-variable/ibm-plex-sans": "^6.0.1",

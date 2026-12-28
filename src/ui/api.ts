@@ -40,12 +40,13 @@ const fetchRows = ({ query, universe, columns, sort, limit, includeStale }: Scre
   request<ScreenAnswer>('POST', '/api/screen', { query, universe, columns, sort, limit: limit ?? MOST_ROWS, offset, include_stale: includeStale });
 
 /** The rows of a screen, page by page. While new ones load, the old ones stay. */
-export function useScreen(screen: ScreenRequest) {
+export function useScreen(screen: ScreenRequest | undefined) {
   return useInfiniteQuery({
     queryKey: ['screen', screen],
-    queryFn: ({ pageParam }) => fetchRows(screen, pageParam),
+    queryFn: ({ pageParam }) => fetchRows(screen!, pageParam),
+    enabled: screen !== undefined,
     initialPageParam: 0,
-    getNextPageParam: (page: ScreenAnswer) => (screen.limit === null && page.offset + page.rows.length < page.total_matched ? page.offset + page.rows.length : undefined),
+    getNextPageParam: (page: ScreenAnswer) => (screen?.limit === null && page.offset + page.rows.length < page.total_matched ? page.offset + page.rows.length : undefined),
     placeholderData: keepPreviousData,
   });
 }
@@ -68,6 +69,16 @@ export function useSectorLabelCount(sectorQuery: string, universe: string) {
     queryKey: ['sector label count', sectorQuery, universe],
     queryFn: () => request<ScreenAnswer>('POST', '/api/screen', { query: sectorQuery, universe, limit: 1, include_stale: true }),
     select: (answer) => answer.total_matched,
+  });
+}
+
+/** How many stocks a saved screen finds. Nothing is asked for one that cannot run. */
+export function useMatchCount({ query, universe, runnable }: SavedScreenInfo) {
+  return useQuery({
+    queryKey: ['match count', query, universe],
+    queryFn: () => request<ScreenAnswer>('POST', '/api/screen', { query, universe, limit: 1 }),
+    select: (answer) => answer.total_matched,
+    enabled: runnable,
   });
 }
 

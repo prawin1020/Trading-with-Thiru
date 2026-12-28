@@ -32,6 +32,12 @@ export async function whyNoFigures(db: Queries, day: IsoDate): Promise<(symbol: 
   };
 }
 
+/** Where NSE's live feed gives another 52-week range than its daily prices, in words. The daily prices count. */
+export async function liveFeedNotes(db: Queries, subjects: string[]): Promise<Map<string, string>> {
+  const rows = await db.dataIssue.findMany({ where: { kind: 'live feed disagrees', subject: { in: subjects } } });
+  return new Map(rows.map(({ subject, date, detail }) => [subject, `NSE's live feed disagreed on ${date}. ${detail}`]));
+}
+
 /** How many trading days of the past year these stocks have no price for. Only those that lack any are in the result. */
 export async function daysWithoutPrice(db: Queries, day: IsoDate, symbols: string[]): Promise<Map<string, number>> {
   if (symbols.length === 0) return new Map();
