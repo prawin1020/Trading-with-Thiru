@@ -79,6 +79,23 @@ then, queries on fundamentals are understood but answered with the error FIELD_N
 | Momentum 6M | Ready but for its condition on market cap, which waits for the CSV import |
 | Quality Compounders, Value, Low Debt Growth, Quality Momentum | With the CSV import |
 
+### The pages
+
+What the plan for phase 4 had, and what became of it. [QA_PHASE4.md](QA_PHASE4.md) says how to check each part.
+
+| Planned | Status |
+|---|---|
+| Query box, visual builder, universes, columns, sortable table, saved screens, shareable address | Ready, at `/` |
+| Pre-built screens, own screens, cloning | Ready, in the panel beside the screener and not on a page of their own |
+| Sector rank, drill-down to stocks | Ready, at `/sectors` |
+| Stock with price chart, DMA 50 and 200, corporate actions, 52-week figures | Ready, as a drawer over the list. `/?stock=KOTAKBANK` links to it. There is no page `/stock/...` |
+| Export | CSV only, which Excel opens. **Dropped:** an Excel file of its own |
+| Sector heatmap and a chart of rank changes | **Dropped:** Sector Leaders is a table by decision |
+| RSI in the price chart | **Dropped** for now. The newest RSI stands among the figures |
+| Peers of a stock | **Dropped** for now. `Sector = ...` in the screener lists them |
+| Live quote badge | **Dropped:** the pages show end-of-day prices only and never call NSE |
+| Alert switch on a saved screen | Comes with alerts in phase 6 |
+
 ## Traps in NSE's data
 
 Each of these was seen in a live reply.

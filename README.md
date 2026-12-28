@@ -8,9 +8,9 @@ A stock screener for the Indian market, built on NSE's official MCP servers.
 any other use. Prices, index lists and the cache therefore stay on your computer, and git ignores them. Anything beyond
 private use needs a licensed source; see [Another price source](#another-price-source).
 
-**Status: phase 3 of 6.** A local database of prices, index members and indicators, kept up to date with few calls to
-NSE. Queries in the style of Screener.in run on it, from the command line or through an API. There are no web pages and
-no fundamentals yet.
+**Status: phase 4 of 6.** A local database of prices, index members and indicators, kept up to date with few calls to
+NSE. Queries in the style of Screener.in run on it: on a web page, through an API or on the command line. There are no
+fundamentals yet.
 
 ## Setup
 
@@ -37,9 +37,26 @@ Do not skip a trading day if you can help it: catching up takes far more calls. 
 from 300 to 600 calls. Stocks that still miss the newest day are STALE, and screens leave them out unless you ask for them.
 [docs/SYNC_BUDGET.md](docs/SYNC_BUDGET.md) has the numbers and a cron schedule.
 
-After a `git pull`, run `npm install` and `npm run db:setup` again. Both keep your data.
+After a `git pull`, run `npm install`, `npm run db:setup` and `npm run build` again. All three keep your data.
 
-## Queries
+## The pages
+
+```sh
+npm run build
+npm start                             # http://127.0.0.1:3000, for this computer only
+```
+
+- **Screener** is the home page. Type a query or click it together in the builder, choose universe and columns, sort by
+  any column, save the screen, or export it as CSV. The address holds the whole screen, so a bookmark or a copied link
+  brings it back.
+- **Sector Leaders** ranks one index per sector by how near it is to its 52-week high. Its drill-down shows the members of
+  the index, or all stocks with the sector label. That is not the same: 20 against 44 for Healthcare.
+- **A click on a symbol** opens a year of adjusted prices with both long averages, splits and bonuses, and every figure.
+
+The pages show end-of-day prices only, always with their date. [docs/QA_PHASE4.md](docs/QA_PHASE4.md) lists what they do
+and how to check it.
+
+## Queries on the command line
 
 ```sh
 npm run screen -- query "Close > DMA 200 AND % from 52w High > -5 AND RSI between 50 and 70"
@@ -66,20 +83,19 @@ npm run screen -- stock KOTAKBANK     # everything computed for one stock
 
 ## The API
 
-```sh
-npm run build
-npm start                             # http://127.0.0.1:3000, for this computer only
+The same server answers programs:
 
+```sh
 curl http://127.0.0.1:3000/api/screen -H 'Content-Type: application/json' -d '{"query": "RSI < 35 AND Price > DMA 200"}'
 ```
 
-It runs and checks queries, lists fields and universes, ranks sectors with their leading stocks, and keeps saved screens.
-[docs/API.md](docs/API.md) describes all of it.
+It runs and checks queries, lists fields and universes, ranks sectors with their leading stocks, gives the price history of
+a stock, and keeps saved screens. [docs/API.md](docs/API.md) describes all of it.
 
-It is built with the route handlers of Next.js rather than Fastify. The web pages of phase 4 need Next.js anyway, and this
-way there is one server to start, and one address for pages and data. Little depends on the choice: the handlers are plain
-functions from `Request` to `Response` in `src/api`, which is also how the tests call them. `src/app` only gives each one
-its address.
+It is built with the route handlers of Next.js rather than Fastify. The pages need Next.js anyway, and this way there is
+one server to start, and one address for pages and data. Little depends on the choice: the handlers are plain functions
+from `Request` to `Response` in `src/api`, which is also how the tests call them. `src/app` only gives each one its
+address.
 
 ## Other commands
 
@@ -110,8 +126,9 @@ nse-bhavcopy (end of day)   cm-market (live, 1-3 min late)        NSE's index li
                   |
               src/screen      queries, ranking and breadth; reads only the database  <--  src/query, from text to tree
                /      \
-         src/cli      src/api, src/app
-         prints       answers in JSON; both name the source and the date
+         src/cli      src/api, src/app      answers in JSON
+         prints            |
+                       src/ui               the pages; they read only what the API answers
 ```
 
 - **Raw prices never change.** Database triggers refuse every update and delete. Split and bonus adjustments are derived
@@ -122,6 +139,7 @@ nse-bhavcopy (end of day)   cm-market (live, 1-3 min late)        NSE's index li
   parameters. Fields and sort orders come from a fixed list.
 - **A screen makes no network call.** The tests cut the network off, for the handlers and for the whole server, and fail
   on any attempt to use it.
+- **Text and builder cannot differ.** The builder edits the tree of the query, and the text is written from that tree.
 - **Index members keep their history** from the first import on, and the database refuses to erase it. Stocks that leave
   are still kept up to date. For days before that import, only today's members are known, so any result for them is
   survivorship-biased. Every API answer with market data says so, with the date.

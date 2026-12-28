@@ -21,12 +21,13 @@ export function Popover({ trigger, label, children, className, ...props }: { tri
 
 export const TooltipProvider = RadixTooltip.Provider;
 
+/** Opens beside its line and not over the next one, so that a list stays readable. */
 export function Tooltip({ children, text }: { children: ReactElement; text: ReactNode }) {
   return (
     <RadixTooltip.Root>
       <RadixTooltip.Trigger asChild>{children}</RadixTooltip.Trigger>
       <RadixTooltip.Portal>
-        <RadixTooltip.Content sideOffset={6} collisionPadding={12} className="z-50 max-w-72 rounded-md bg-ink px-2.5 py-1.5 text-xs text-page">
+        <RadixTooltip.Content side="right" sideOffset={10} collisionPadding={12} className="z-50 max-w-72 rounded-md bg-ink px-2.5 py-1.5 text-xs text-page">
           {text}
         </RadixTooltip.Content>
       </RadixTooltip.Portal>
