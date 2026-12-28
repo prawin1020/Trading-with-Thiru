@@ -37,7 +37,7 @@ click through the real server in a real browser.
 | % signed, two decimals | Done | Done | pages-screener: "has the usual columns, what the query tests, and numbers as India writes them" |
 | Green and red only for returns and changes, never whole rows | Done | Done | pages-screener: "colours changes only, and never a whole row" |
 | Next.js, TypeScript, Tailwind | Done | Done | `package.json` |
-| shadcn/ui | Partial | Partial | `src/ui/kit` follows its pattern: Radix, Tailwind, and the code in the project. But the parts are written by hand. See [below](#left-open) |
+| shadcn/ui | Partial, parts of our own after its pattern | Done | `src/ui/shadcn/button.tsx` and 16 more, copied by its own tool as `components.json` says, and not edited. `src/app/globals.css` maps their colours |
 | Only the API of phase 3, no database and no MCP from the pages | Done | Done | boundaries: "the pages know only the API: no database, no NSE and nothing of Node" |
 | No hard-coded stock data | Done | Done | `src/ui/api.ts` is the only source of data. Names such as RELIANCE stand only in examples |
 | Prices, database and constituents out of git | Done | Done | `.gitignore` |
@@ -141,10 +141,5 @@ click through the real server in a real browser.
 
 ## Left open
 
-**The original parts of shadcn/ui.** They are not a package but files that are copied from its site, and that site could
-not be reached from where this was built. So the buttons, dialogs and lists in `src/ui/kit` are written by hand on the
-same foundations.
-
-- **Benefit of a change:** the code is what the specification names, and looks familiar to whoever knows shadcn/ui.
-- **Cost:** a dozen small parts to replace and restyle, and every page to check again. The pages would neither look nor
-  work better, since both stand on Radix and Tailwind.
+Nothing but the three drops that were accepted: a page of its own for each stock, the sector heatmap with the chart of rank
+changes, and an Excel file.

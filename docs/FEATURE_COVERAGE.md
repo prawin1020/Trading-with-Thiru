@@ -98,7 +98,6 @@ What the plan for phase 4 had, and what became of it. [QA_PHASE4.md](QA_PHASE4.m
 | Live quote badge | **Dropped:** the pages show end-of-day prices only and never call NSE |
 | Alert switch on a saved screen | Comes with alerts in phase 6 |
 | Watchlist | The button is there and says phase 6 |
-| shadcn/ui | **In its place:** parts of our own in `src/ui/kit`, on the same foundations, Radix and Tailwind. The originals are copied from a site that could not be reached from where this was built |
 
 ## Traps in NSE's data
 

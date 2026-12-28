@@ -58,7 +58,7 @@ export function QueryBox({ draft, fields, onRun, children }: Props) {
   const isEmpty = draft.text === '';
   return (
     <form
-      className="rounded-lg border border-line-2 bg-surface has-[textarea:focus-visible]:border-accent has-[textarea:focus-visible]:ring-1 has-[textarea:focus-visible]:ring-accent"
+      className="rounded-lg border border-line-2 bg-surface has-[textarea:focus-visible]:border-link has-[textarea:focus-visible]:ring-1 has-[textarea:focus-visible]:ring-link"
       onSubmit={(event) => {
         event.preventDefault();
         onRun();
@@ -96,7 +96,7 @@ export function QueryBox({ draft, fields, onRun, children }: Props) {
           />
           <SuggestionBox list={suggestions} />
         </div>
-        <Button type="submit" look="primary" title="Ctrl+Enter" className="h-9 px-4 text-sm">
+        <Button type="submit" variant="default" size="default" title="Ctrl+Enter">
           <Play aria-hidden className="fill-current" />
           Run
           <kbd aria-hidden className="hidden font-sans text-[11px] font-normal opacity-65 sm:inline">
@@ -104,8 +104,8 @@ export function QueryBox({ draft, fields, onRun, children }: Props) {
           </kbd>
         </Button>
       </div>
-      <div className="flex flex-wrap items-center gap-1.5 px-3 pb-2.5">
-        <Select aria-label="Example queries" value="" onChange={(event) => put(event.target.value)} className="w-40 [&_select]:h-7 [&_select]:text-xs">
+      <div className="flex flex-wrap items-center gap-1 px-3 pb-2.5 text-muted-foreground">
+        <Select aria-label="Example queries" value="" onChange={(event) => put(event.target.value)} className="mr-1 w-40 text-foreground">
           <option value="" disabled>
             Example queries
           </option>
@@ -113,13 +113,13 @@ export function QueryBox({ draft, fields, onRun, children }: Props) {
             <option key={example}>{example}</option>
           ))}
         </Select>
-        <Button look="ghost" className={SMALL} disabled={!draft.canonical || draft.canonical === draft.text} title="Writes the query in its standard form" onClick={() => put(draft.canonical!)}>
+        <Button variant="ghost" size="xs" disabled={!draft.canonical || draft.canonical === draft.text} title="Writes the query in its standard form" onClick={() => put(draft.canonical!)}>
           <WandSparkles aria-hidden /> Format query
         </Button>
-        <CopyButton look="ghost" className={SMALL} disabled={isEmpty} text={() => draft.text}>
+        <CopyButton variant="ghost" size="xs" disabled={isEmpty} text={() => draft.text}>
           Copy query
         </CopyButton>
-        <Button look="ghost" className={SMALL} disabled={isEmpty} onClick={() => put('')}>
+        <Button variant="ghost" size="xs" disabled={isEmpty} onClick={() => put('')}>
           <Eraser aria-hidden /> Clear
         </Button>
       </div>
@@ -130,8 +130,6 @@ export function QueryBox({ draft, fields, onRun, children }: Props) {
     </form>
   );
 }
-
-const SMALL = 'h-7 px-2 text-xs [&_svg]:size-3.5';
 
 function SuggestionBox({ list: { items, more, active, take } }: { list: SuggestionList }) {
   if (items.length === 0) return null;
@@ -227,7 +225,7 @@ function NoData({ names, fields }: { names: string[]; fields: FieldInfo[] | unde
   if (lacking.length === 0) return null;
   const refused = lacking.filter((field) => !field.available_now);
   return (
-    <Banner tone="warn" className="rounded-none border-x-0 border-b-0 px-4" title={`No data yet for ${lacking.map(({ name, unavailable_because }) => `${name} (${unavailable_because})`).join(', ')}`} data-testid="no-data-warning">
+    <Banner tone="warn" role={undefined} className="rounded-none border-x-0 border-b-0 px-4" title={`No data yet for ${lacking.map(({ name, unavailable_because }) => `${name} (${unavailable_because})`).join(', ')}`} data-testid="no-data-warning">
       <p>{refused.length > 0 ? `The query is right, but a run will answer FIELD_NOT_AVAILABLE and find no stocks. Leave out ${refused.map(({ name }) => name).join(', ')} to get results now.` : 'A run can test no stock on it.'}</p>
     </Banner>
   );

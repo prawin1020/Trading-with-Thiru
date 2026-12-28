@@ -7,7 +7,7 @@ import { ApiFailure, useUniverses } from './api.ts';
 import { formatDate } from './format.ts';
 import { Badge } from './kit/controls.tsx';
 import { cn } from './kit/cn.ts';
-import { TooltipProvider } from './kit/overlays.tsx';
+import { TooltipProvider } from './shadcn/tooltip.tsx';
 import { ThemeToggle } from './theme.tsx';
 
 const PAGES = [

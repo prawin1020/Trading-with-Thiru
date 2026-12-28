@@ -6,12 +6,13 @@ import type { SavedScreenInfo } from '../../api/types.ts';
 import { errorsOf, useFields, useScreenChanges, useScreens, useUniverses, type ScreenRequest } from '../api.ts';
 import { useColumns } from '../columns.ts';
 import { rememberScreen, takeInserted } from '../handover.ts';
-import { Button, Checkbox } from '../kit/controls.tsx';
+import { Button } from '../kit/controls.tsx';
 import { CopyButton } from '../kit/copy-button.tsx';
 import { Drawer } from '../kit/overlays.tsx';
 import { intersectionNote } from '../labels.ts';
 import { Results } from '../results.tsx';
 import { readState, writeState, type ScreenState } from '../screen-state.ts';
+import { Checkbox } from '../shadcn/checkbox.tsx';
 import { StockDrawer } from '../stock/stock-drawer.tsx';
 import { useAddress } from '../use-address.ts';
 import { Builder } from './builder.tsx';
@@ -134,7 +135,7 @@ export function Screener() {
               </>
             }
           >
-            {edited && <p className="border-b border-line bg-accent-wash px-4 py-1.5 text-[13px] text-accent">The query above was edited. These are still the results of the last run.</p>}
+            {edited && <p className="border-b border-line bg-link-wash px-4 py-1.5 text-[13px] text-link">The query above was edited. These are still the results of the last run.</p>}
           </Results>
         </div>
       </main>

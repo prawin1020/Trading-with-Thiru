@@ -9,6 +9,7 @@ import { cn } from '../kit/cn.ts';
 import { Button, Input, Select } from '../kit/controls.tsx';
 import { Popover } from '../kit/overlays.tsx';
 import { valueLabel } from '../labels.ts';
+import { Toggle } from '../shadcn/toggle.tsx';
 import { conditionOf, lineOf, newCondition, newGroup, normal, valueText, withAdded, withField, withOperator, type Line, type Operator } from './edit-tree.ts';
 import { FieldList } from './field-list.tsx';
 
@@ -47,6 +48,8 @@ export function Builder({ tree, fields, onChange }: Props) {
 const condition = ({ version: _, ...node }: Query): Condition => node;
 
 interface NodeProps {
+  /** Its NOT stands in front of the line already. */
+  isNegated?: boolean;
   node: Condition;
   fields: FieldInfo[];
   onChange: (node: Condition) => void;
@@ -63,7 +66,7 @@ function Node(props: NodeProps) {
     <div className="flex items-start gap-2">
       <NotButton on onClick={() => onChange(child)} />
       <div className="min-w-0 flex-1">
-        <Node node={child} fields={fields} onChange={(changed) => onChange({ type: 'not', child: changed })} onRemove={onRemove} />
+        <Node isNegated node={child} fields={fields} onChange={(changed) => onChange({ type: 'not', child: changed })} onRemove={onRemove} />
       </div>
     </div>
   );
@@ -79,7 +82,7 @@ function Group({ node, fields, onChange, onRemove }: NodeProps & { node: Extract
           <option value="and">All of these (AND)</option>
           <option value="or">Any of these (OR)</option>
         </Select>
-        <Button look="ghost" onClick={onRemove} aria-label="Remove the group" className="ml-auto px-2">
+        <Button variant="ghost" onClick={onRemove} aria-label="Remove the group" className="ml-auto px-2">
           <X aria-hidden />
         </Button>
       </div>
@@ -99,15 +102,15 @@ function Group({ node, fields, onChange, onRemove }: NodeProps & { node: Extract
 }
 
 const NotButton = ({ on, onClick }: { on: boolean; onClick: () => void }) => (
-  <button type="button" aria-pressed={on} onClick={onClick} title={on ? 'Remove the NOT' : 'Turn the condition into its opposite'} className={cn('h-8 shrink-0 rounded-md border px-2 font-mono text-xs', on ? 'border-transparent bg-accent-wash font-medium text-accent' : 'border-line text-ink-2 hover:bg-hover')}>
+  <Toggle variant="outline" size="sm" pressed={on} onPressedChange={onClick} title={on ? 'Remove the NOT' : 'Turn the condition into its opposite'} className="font-mono text-xs text-muted-foreground data-[state=on]:border-transparent data-[state=on]:bg-link-wash data-[state=on]:text-link">
     NOT
-  </button>
+  </Toggle>
 );
 
 const NUMBER_OPERATORS: Operator[] = ['>', '<', '>=', '<=', '=', '!=', 'BETWEEN', 'NOT BETWEEN', 'IN', 'NOT IN'];
 const TEXT_OPERATORS: Operator[] = ['=', '!=', 'IN', 'NOT IN'];
 
-function LineEditor({ node, line, fields, onChange, onRemove }: NodeProps & { line: Line }) {
+function LineEditor({ node, line, isNegated, fields, onChange, onRemove }: NodeProps & { line: Line }) {
   const field = line.left.type === 'field' ? fieldNamed(fields, line.left.name) : undefined;
   const isText = field?.type === 'text';
   const set = (changed: Line) => onChange(conditionOf(changed));
@@ -117,7 +120,7 @@ function LineEditor({ node, line, fields, onChange, onRemove }: NodeProps & { li
 
   return (
     <div className="flex flex-wrap items-start gap-2" data-testid="builder-line">
-      <NotButton on={false} onClick={() => onChange({ type: 'not', child: node })} />
+      {!isNegated && <NotButton on={false} onClick={() => onChange({ type: 'not', child: node })} />}
       <Operand
         label="Left side"
         value={line.left}
@@ -138,18 +141,18 @@ function LineEditor({ node, line, fields, onChange, onRemove }: NodeProps & { li
           {i > 0 && <span className="pt-1.5 text-[13px] text-ink-2">{isList ? 'or' : 'and'}</span>}
           {isText ? <TextValue field={field} value={value.type === 'text' ? value.value : ''} onChange={(text) => setRight(i, { type: 'text', value: text })} /> : <Operand label="Right side" value={value} fields={fields} onChange={(changed) => setRight(i, changed)} />}
           {isList && line.right.length > 1 && (
-            <Button look="ghost" className="-ml-1 px-1.5" aria-label={`Remove ${valueText(value)} from the list`} onClick={() => set({ ...line, right: line.right.toSpliced(i, 1) })}>
+            <Button variant="ghost" className="-ml-1 px-1.5" aria-label={`Remove ${valueText(value)} from the list`} onClick={() => set({ ...line, right: line.right.toSpliced(i, 1) })}>
               <X aria-hidden />
             </Button>
           )}
         </span>
       ))}
       {isList && (
-        <Button look="ghost" onClick={() => set({ ...line, right: [...line.right, addValue()] })}>
+        <Button variant="ghost" onClick={() => set({ ...line, right: [...line.right, addValue()] })}>
           <Plus aria-hidden /> Value
         </Button>
       )}
-      <Button look="ghost" onClick={onRemove} aria-label="Remove the condition" className="ml-auto px-2">
+      <Button variant="ghost" onClick={onRemove} aria-label="Remove the condition" className="ml-auto px-2">
         <X aria-hidden />
       </Button>
     </div>

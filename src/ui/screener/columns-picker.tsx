@@ -39,7 +39,7 @@ export function ColumnsPicker({ columns: { shown = [], areChosen }, onChange }: 
         <Order names={shown} onChange={onChange} onRemove={toggle} />
         <p className="mt-auto border-t border-line px-3 py-2 text-xs text-ink-2">
           {areChosen ? (
-            <Button look="ghost" className="-ml-2 h-7 px-2 text-xs" onClick={() => onChange(null)}>
+            <Button variant="ghost" size="xs" className="-ml-2" onClick={() => onChange(null)}>
               Back to the usual columns
             </Button>
           ) : (
@@ -63,21 +63,21 @@ function Order({ names, onChange, onRemove }: { names: string[]; onChange: (name
     onChange(names.with(i, names[i + by]!).with(i + by, name));
     setMoved({ name, by });
   };
-  const button = 'flex size-6 shrink-0 items-center justify-center rounded text-ink-2 hover:bg-line hover:text-ink aria-disabled:opacity-30';
+  const button = { variant: 'ghost', size: 'icon-xs', className: 'text-muted-foreground aria-disabled:opacity-30' } as const;
   return (
     <ol ref={list} className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-1.5">
       {names.map((name, i) => (
         <li key={name} data-name={name} className="flex items-center rounded pl-1.5 text-[13px] hover:bg-hover">
           <span className="min-w-0 flex-1 truncate">{name}</span>
-          <button type="button" data-by={-1} aria-label={`Move ${name} up`} aria-disabled={i === 0} onClick={() => i > 0 && move(i, -1)} className={button}>
-            <ArrowUp className="size-3.5" />
-          </button>
-          <button type="button" data-by={1} aria-label={`Move ${name} down`} aria-disabled={i === names.length - 1} onClick={() => i < names.length - 1 && move(i, 1)} className={button}>
-            <ArrowDown className="size-3.5" />
-          </button>
-          <button type="button" aria-label={`Remove ${name}`} onClick={() => onRemove(name)} className={button}>
-            <X className="size-3.5" />
-          </button>
+          <Button {...button} data-by={-1} aria-label={`Move ${name} up`} aria-disabled={i === 0} onClick={() => i > 0 && move(i, -1)}>
+            <ArrowUp />
+          </Button>
+          <Button {...button} data-by={1} aria-label={`Move ${name} down`} aria-disabled={i === names.length - 1} onClick={() => i < names.length - 1 && move(i, 1)}>
+            <ArrowDown />
+          </Button>
+          <Button {...button} aria-label={`Remove ${name}`} onClick={() => onRemove(name)}>
+            <X />
+          </Button>
         </li>
       ))}
     </ol>

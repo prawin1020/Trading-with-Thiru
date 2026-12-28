@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { HistoryAnswer, IsoDate } from '../../api/types.ts';
 import { addMonths } from '../../market/dates.ts';
 import { BLANK, formatCount, formatDate, formatPrice } from '../format.ts';
-import { cn } from '../kit/cn.ts';
+import { Toggle } from '../shadcn/toggle.tsx';
+import { ToggleGroup, ToggleGroupItem } from '../shadcn/toggle-group.tsx';
 import { useIsDark } from '../theme.tsx';
 import { aboutLongAverage, marksOf, stretches, type LineKey, type Mark, type Point } from './chart-data.ts';
 
@@ -86,13 +87,13 @@ export function PriceChart({ history }: { history: HistoryAnswer }) {
         <p data-testid="chart-event">
           <span className="font-semibold">{event ? event.text : 'Closing price'}</span> <span className="text-ink-2">{event ? `on ${formatDate(event.date)}` : 'in rupees, adjusted for splits and bonuses'}</span>
         </p>
-        <span className="flex shrink-0 overflow-hidden rounded-md border border-line-2" role="group" aria-label="Range">
-          {RANGES.map((one) => (
-            <button key={one.name} type="button" aria-pressed={one === range} onClick={() => setRange(one)} className={cn('px-2.5 py-1 text-ink-2 hover:bg-hover', one === range && 'bg-hover font-medium text-ink')}>
-              {one.name}
-            </button>
+        <ToggleGroup type="single" variant="outline" size="sm" aria-label="Range" value={range.name} onValueChange={(chosen) => chosen && setRange(RANGES.find(({ name }) => name === chosen)!)}>
+          {RANGES.map(({ name }) => (
+            <ToggleGroupItem key={name} value={name} className="data-[state=on]:bg-line">
+              {name}
+            </ToggleGroupItem>
           ))}
-        </span>
+        </ToggleGroup>
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] tabular-nums">
         <span className="w-[5.5rem] text-ink-2" data-testid="chart-date">{formatDate(point.date)}</span>
@@ -107,9 +108,9 @@ export function PriceChart({ history }: { history: HistoryAnswer }) {
           if (key === 'close') return <span key={key} className="flex items-center gap-1.5">{text}</span>;
           const isHidden = hidden.includes(key);
           return (
-            <button key={key} type="button" aria-pressed={!isHidden} title={isHidden ? `Show ${name}` : `Hide ${name}`} onClick={() => setHidden(isHidden ? hidden.filter((other) => other !== key) : [...hidden, key])} className={cn('flex items-center gap-1.5 rounded-md border border-line-2 px-2 py-0.5 hover:bg-hover', isHidden && 'opacity-45')}>
+            <Toggle key={key} variant="outline" size="sm" pressed={!isHidden} title={isHidden ? `Show ${name}` : `Hide ${name}`} onPressedChange={() => setHidden(isHidden ? hidden.filter((other) => other !== key) : [...hidden, key])} className="h-7 gap-1.5 px-2 data-[state=off]:opacity-45 data-[state=on]:bg-transparent">
               {text}
-            </button>
+            </Toggle>
           );
         })}
       </div>

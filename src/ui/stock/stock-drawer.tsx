@@ -5,7 +5,7 @@ import type { HistoryAnswer, Row } from '../../api/types.ts';
 import { errorsOf, useFields, useHistory, useScreen } from '../api.ts';
 import { formatDate, formatMoment, formatPercent, formatPrice, formatValue, withReadableDates } from '../format.ts';
 import { cn } from '../kit/cn.ts';
-import { Badge, Banner, Button, buttonLook } from '../kit/controls.tsx';
+import { Badge, Banner, Button } from '../kit/controls.tsx';
 import { CopyButton } from '../kit/copy-button.tsx';
 import { Drawer } from '../kit/overlays.tsx';
 import { indexLabel, sectorLabel } from '../labels.ts';
@@ -29,7 +29,7 @@ function Stock({ symbol }: { symbol: string }) {
   if (error) {
     const [first] = errorsOf(error);
     return (
-      <div role="alert" className="p-4 sm:p-5">
+      <div className="p-4 sm:p-5">
         <Banner tone="bad" title={first!.message}>
           {first!.suggestion && <p>{first!.suggestion}.</p>}
         </Banner>
@@ -73,9 +73,11 @@ function Details({ history }: { history: HistoryAnswer }) {
       <div className="flex flex-wrap gap-2">
         <CopyButton text={() => symbol}>Copy symbol</CopyButton>
         {sector && (
-          <Link href={similarTo(sector)} title={`All stocks with ${sectorLabel(sector)}`} className={buttonLook('outline')}>
-            <ListFilter aria-hidden /> Screen similar
-          </Link>
+          <Button asChild>
+            <Link href={similarTo(sector)} title={`All stocks with ${sectorLabel(sector)}`}>
+              <ListFilter aria-hidden /> Screen similar
+            </Link>
+          </Button>
         )}
         <Button disabled title="Watchlists come in phase 6">
           <Star aria-hidden /> Add to watchlist (Phase 6)

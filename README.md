@@ -131,6 +131,7 @@ nse-bhavcopy (end of day)   cm-market (live, 1-3 min late)        NSE's index li
          src/cli      src/api, src/app      answers in JSON
          prints            |
                        src/ui               the pages; they read only what the API answers
+                                            (src/ui/shadcn is copied with `npx shadcn add`)
 ```
 
 - **Raw prices never change.** Database triggers refuse every update and delete. Split and bonus adjustments are derived

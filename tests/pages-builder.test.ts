@@ -26,6 +26,8 @@ describe('the builder', () => {
     await page.getByRole('combobox', { name: 'How the lines are joined' }).selectOption('or');
     await lines(page).nth(1).getByRole('button', { name: 'NOT' }).click();
     await text(page).toBe('RSI 14 BETWEEN 55.5 AND 70 OR NOT Close > DMA 200');
+    expect(await page.getByRole('button', { name: 'NOT', pressed: true }).count()).toBe(1);
+    expect(await lines(page).nth(1).getByRole('button', { name: 'NOT' }).count()).toBe(0); // Only the one in front of the line.
 
     await queryBox(page).fill('RSI > 1 AND (Volume > 2 * Avg Volume 20D OR Return 3M > 10) AND Sector IN (Healthcare, Pharma)');
     await expect.poll(() => lines(page).count()).toBe(4);

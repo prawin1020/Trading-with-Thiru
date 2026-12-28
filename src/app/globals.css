@@ -14,13 +14,13 @@
   --ink-2: light-dark(#5c5c59, #a3a3a0);
   --line: light-dark(#e5e5e1, #303030);
   --line-2: light-dark(#c8c8c3, #4a4a4a);
-  --accent: light-dark(#1b64be, #6aabf1);
-  --accent-wash: light-dark(#e9f1fc, #15263a);
-  --on-accent: light-dark(#ffffff, #0b1a2b);
+  --link: light-dark(#1b64be, #6aabf1);
+  --link-wash: light-dark(#e9f1fc, #15263a);
   --warn: light-dark(#6b4700, #f6cf74);
   --warn-wash: light-dark(#fff5da, #2c2310);
   --warn-line: light-dark(#ecca74, #5f4a17);
   --bad: light-dark(#a3201f, #f5a09d);
+  --bad-solid: light-dark(#b3261e, #c4413a); /* Under white letters. */
   --bad-wash: light-dark(#fdeeed, #331817);
   --bad-line: light-dark(#efb8b5, #6b2f2d);
   --up: light-dark(#006c10, #53c556);
@@ -36,6 +36,42 @@
   color-scheme: dark;
 }
 
+/* The dark: of Tailwind follows the choice at the top of the page as well. */
+@custom-variant dark {
+  :root[data-theme='dark'] & {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) & {
+      @slot;
+    }
+  }
+}
+
+/* The names that the parts of shadcn/ui use. So their files can stay as they were copied. */
+@theme inline {
+  --color-background: var(--surface);
+  --color-foreground: var(--ink);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--ink);
+  --color-popover: var(--raised);
+  --color-popover-foreground: var(--ink);
+  --color-primary: var(--ink);
+  --color-primary-foreground: var(--page);
+  --color-secondary: var(--hover);
+  --color-secondary-foreground: var(--ink);
+  --color-muted: var(--hover);
+  --color-muted-foreground: var(--ink-2);
+  --color-accent: var(--hover);
+  --color-accent-foreground: var(--ink);
+  --color-destructive: var(--bad-solid);
+  --color-border: var(--line-2);
+  --color-input: var(--line-2);
+  --color-ring: var(--link);
+  --text-sm: 0.8125rem; /* 13px, so that more fits on the screen. */
+  --text-sm--line-height: 1.45;
+}
+
 @theme inline {
   --color-page: var(--page);
   --color-surface: var(--surface);
@@ -45,9 +81,8 @@
   --color-ink-2: var(--ink-2);
   --color-line: var(--line);
   --color-line-2: var(--line-2);
-  --color-accent: var(--accent);
-  --color-accent-wash: var(--accent-wash);
-  --color-on-accent: var(--on-accent);
+  --color-link: var(--link);
+  --color-link-wash: var(--link-wash);
   --color-warn: var(--warn);
   --color-warn-wash: var(--warn-wash);
   --color-warn-line: var(--warn-line);
@@ -64,6 +99,11 @@
 }
 
 @layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--line-2);
+  }
   html {
     -webkit-text-size-adjust: 100%;
   }
@@ -81,7 +121,7 @@
     cursor: pointer;
   }
   :focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--link);
     outline-offset: 1px;
   }
 }

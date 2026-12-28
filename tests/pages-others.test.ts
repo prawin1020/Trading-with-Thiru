@@ -28,9 +28,9 @@ describe('an index and a sector label of the same name', () => {
   it('the drill-down of Sector Leaders says which it shows, and switches between them', async (context) => {
     const page = await open(context, '/sector-leaders');
     await page.getByRole('button', { name: `Index: Nifty Healthcare (${HEALTHCARE.index})` }).click();
-    const [members, stocks] = [page.getByRole('button', { name: `Index members (${HEALTHCARE.index})` }), page.getByRole('button', { name: `All sector stocks in Nifty 500 (${HEALTHCARE.label})` })];
+    const [members, stocks] = [page.getByRole('radio', { name: `Index members (${HEALTHCARE.index})` }), page.getByRole('radio', { name: `All sector stocks in Nifty 500 (${HEALTHCARE.label})` })];
     await stocks.waitFor();
-    expect([await members.getAttribute('aria-pressed'), await stocks.getAttribute('aria-pressed')]).toEqual(['true', 'false']);
+    expect([await members.isChecked(), await stocks.isChecked()]).toEqual([true, false]);
     await lists(page, 'ALPHA', 'DELTA', 'ECHO');
     await expect.poll(() => page.getByTestId('which-stocks').textContent()).toBe('Showing 3 of the 4 members of Index: Nifty Healthcare, the index that this ranking uses.');
     expect(await count(page, 'drill-universe')).toBe('Index: Nifty Healthcare (4)');
@@ -39,7 +39,7 @@ describe('an index and a sector label of the same name', () => {
     await stocks.click();
     await lists(page, 'ALPHA', 'HOTEL', 'DELTA', 'ECHO', 'FOXTROT', 'GOLF');
     await expect.poll(() => page.getByTestId('which-stocks').textContent()).toBe('Showing 6 of the 7 stocks of the Nifty 500 with Sector label: Healthcare, whether in the index or not.');
-    expect([await members.getAttribute('aria-pressed'), await stocks.getAttribute('aria-pressed')]).toEqual(['false', 'true']);
+    expect([await members.isChecked(), await stocks.isChecked()]).toEqual([false, true]);
     expect(await count(page, 'drill-universe')).toBe(`Nifty 500 (${12 + FILLERS})`);
     expect(await count(page, 'drill-query')).toBe('Sector = Healthcare');
     expect(await count(page, 'total-matched')).toBe('6');
@@ -92,7 +92,7 @@ describe('the stock drawer', () => {
 
     await page.getByRole('button', { name: 'DMA 50' }).click();
     expect(await page.getByRole('button', { name: 'DMA 50' }).getAttribute('aria-pressed')).toBe('false');
-    await page.getByRole('button', { name: '6M', exact: true }).click();
+    await page.getByRole('radio', { name: '6M', exact: true }).click();
     await page.getByText('Show as a table').click();
     const table = page.getByRole('region', { name: 'Prices as a table' });
     await expect.poll(() => table.locator('tbody tr').last().textContent()).toMatch(/^24 Jun 2026/);

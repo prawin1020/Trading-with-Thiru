@@ -74,8 +74,6 @@ export function FieldsPage() {
   );
 }
 
-const SMALL = 'h-7 px-2 text-xs [&_svg]:size-3.5';
-
 function FieldRow({ field }: { field: FieldInfo }) {
   const router = useRouter();
   const example = exampleOf(field);
@@ -93,10 +91,10 @@ function FieldRow({ field }: { field: FieldInfo }) {
       <td className={`${cell} font-mono text-xs leading-5`}>{example}</td>
       <td className={`${cell} w-44`}>
         <span className="flex justify-end gap-1">
-          <CopyButton look="ghost" className={SMALL} aria-label={`Copy ${field.name}`} text={() => field.name}>
+          <CopyButton variant="ghost" size="xs" aria-label={`Copy ${field.name}`} text={() => field.name}>
             Copy
           </CopyButton>
-          <Button look="ghost" className={SMALL} aria-label={`Insert ${example} into the query`} onClick={() => router.push(insertCondition(example))}>
+          <Button variant="ghost" size="xs" aria-label={`Insert ${example} into the query`} onClick={() => router.push(insertCondition(example))}>
             Insert
           </Button>
         </span>

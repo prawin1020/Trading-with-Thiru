@@ -1,6 +1,7 @@
 'use client';
 import { Monitor, Moon, Sun } from 'lucide-react';
 import { useEffect } from 'react';
+import { Button } from './kit/controls.tsx';
 import { useMedia } from './kit/use-media.ts';
 import { readStored, useStored } from './kit/use-stored.ts';
 
@@ -34,8 +35,8 @@ export function ThemeToggle() {
   }, [theme]);
   const Sign = SIGN[theme];
   return (
-    <button type="button" onClick={() => setTheme(NEXT[theme])} aria-label={`Colours: ${NAME[theme]}. Change to ${NAME[NEXT[theme]]}`} title={`Colours: ${NAME[theme]}`} className="rounded-md p-1.5 text-ink-2 hover:bg-hover hover:text-ink">
-      <Sign className="size-4" />
-    </button>
+    <Button variant="ghost" size="icon-sm" onClick={() => setTheme(NEXT[theme])} aria-label={`Colours: ${NAME[theme]}. Change to ${NAME[NEXT[theme]]}`} title={`Colours: ${NAME[theme]}`} className="text-muted-foreground">
+      <Sign />
+    </Button>
   );
 }

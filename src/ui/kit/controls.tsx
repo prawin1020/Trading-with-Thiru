@@ -1,69 +1,48 @@
 'use client';
-import { Check, ChevronDown, TriangleAlert } from 'lucide-react';
-import { Checkbox as RadixCheckbox } from 'radix-ui';
+import { TriangleAlert } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
+import { Alert, AlertDescription, AlertTitle } from '../shadcn/alert.tsx';
+import { Badge as OriginalBadge } from '../shadcn/badge.tsx';
+import { Button as OriginalButton } from '../shadcn/button.tsx';
+import { Input as OriginalInput } from '../shadcn/input.tsx';
+import { NativeSelect } from '../shadcn/native-select.tsx';
 import { cn } from './cn.ts';
 
-const LOOKS = {
-  primary: 'bg-ink text-page hover:opacity-85 border border-transparent',
-  outline: 'bg-surface text-ink border border-line-2 hover:bg-hover',
-  ghost: 'text-ink-2 hover:bg-hover hover:text-ink border border-transparent',
-  danger: 'bg-surface text-bad border border-bad-line hover:bg-bad-wash',
-};
+/**
+ * The parts of shadcn/ui as these pages use them, a little smaller so that more
+ * fits on the screen. The originals in ../shadcn stay as they were copied.
+ */
 
-/** For a link that looks like a button too. */
-export const buttonLook = (look: keyof typeof LOOKS, className?: string): string =>
-  cn('inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-3 text-[13px] font-medium whitespace-nowrap transition-colors disabled:opacity-45 [&_svg]:size-4', LOOKS[look], className);
+export const Button = ({ variant = 'outline', size = 'sm', type = 'button', asChild, ...props }: ComponentProps<typeof OriginalButton>) => (
+  // Without a type it would send the form around it. A link, which `asChild` can make of it, has none.
+  <OriginalButton variant={variant} size={size} asChild={asChild} {...(!asChild && { type })} {...props} />
+);
 
-export function Button({ look = 'outline', className, type = 'button', ...props }: ComponentProps<'button'> & { look?: keyof typeof LOOKS }) {
-  return <button type={type} className={buttonLook(look, className)} {...props} />;
-}
+export const Input = ({ className, ...props }: ComponentProps<typeof OriginalInput>) => <OriginalInput className={cn('h-8 bg-surface px-2.5', className)} {...props} />;
 
-export const inputLook = 'h-8 rounded-md border border-line-2 bg-surface px-2.5 text-[13px] text-ink placeholder:text-ink-2 disabled:opacity-60';
-
-export const Input = ({ className, ...props }: ComponentProps<'input'>) => <input className={cn(inputLook, className)} {...props} />;
-
-/** The browser's own list, which works with every keyboard, screen reader and phone. */
-export function Select({ className, children, ...props }: ComponentProps<'select'>) {
-  return (
-    <span className={cn('relative inline-flex min-w-0', className)}>
-      <select className={cn(inputLook, 'w-full min-w-0 appearance-none truncate pr-7 hover:bg-hover')} {...props}>
-        {children}
-      </select>
-      <ChevronDown aria-hidden className="pointer-events-none absolute top-2 right-2 size-4 text-ink-2" />
-    </span>
-  );
-}
-
-export function Checkbox({ className, ...props }: ComponentProps<typeof RadixCheckbox.Root>) {
-  return (
-    <RadixCheckbox.Root className={cn('flex size-4 shrink-0 items-center justify-center rounded border border-line-2 bg-surface text-on-accent disabled:opacity-50 data-[state=checked]:border-accent data-[state=checked]:bg-accent', className)} {...props}>
-      <RadixCheckbox.Indicator>
-        <Check className="size-3" strokeWidth={3} />
-      </RadixCheckbox.Indicator>
-    </RadixCheckbox.Root>
-  );
-}
+/** The browser's own list, which works with every keyboard, screen reader and phone. `className` gives the width. */
+export const Select = ({ className, ...props }: Omit<ComponentProps<typeof NativeSelect>, 'size'>) => (
+  <span className={cn('inline-flex min-w-0 *:w-full [&_svg]:right-2', className)}>
+    <NativeSelect size="sm" className="truncate bg-surface pr-7 pl-2.5" {...props} />
+  </span>
+);
 
 const TONES = {
   plain: 'border-line bg-hover text-ink-2',
   warn: 'border-warn-line bg-warn-wash text-warn',
-  accent: 'border-transparent bg-accent-wash text-accent',
 };
 
-export const Badge = ({ tone = 'plain', className, ...props }: ComponentProps<'span'> & { tone?: keyof typeof TONES }) => (
-  <span className={cn('inline-flex items-center rounded border px-1.5 py-px text-[11px] leading-4 font-medium', TONES[tone], className)} {...props} />
+export const Badge = ({ tone = 'plain', className, ...props }: Omit<ComponentProps<typeof OriginalBadge>, 'variant'> & { tone?: keyof typeof TONES }) => (
+  <OriginalBadge variant="outline" className={cn('shrink rounded px-1.5 py-px text-left text-[11px] leading-4 whitespace-normal', TONES[tone], className)} {...props} />
 );
 
 /** A message that must not be missed. Colour never carries it alone, so there is a sign and a title. */
-export function Banner({ tone, title, children, className, ...props }: { tone: 'warn' | 'bad'; title: ReactNode } & Omit<ComponentProps<'div'>, 'title'>) {
+export function Banner({ tone, title, children, className, ...props }: { tone: 'warn' | 'bad'; title: ReactNode } & Omit<ComponentProps<typeof Alert>, 'title' | 'variant'>) {
   return (
-    <div className={cn('flex gap-2.5 rounded-md border px-3 py-2.5 text-[13px]', tone === 'warn' ? 'border-warn-line bg-warn-wash text-warn' : 'border-bad-line bg-bad-wash text-bad', className)} {...props}>
-      <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-      <div className="min-w-0 space-y-1 break-words">
-        <p className="font-semibold">{title}</p>
-        {children}
-      </div>
-    </div>
+    <Alert className={cn('gap-y-1 rounded-md px-3 py-2.5 break-words', tone === 'warn' ? 'border-warn-line bg-warn-wash text-warn' : 'border-bad-line bg-bad-wash text-bad', className)} {...props}>
+      <TriangleAlert aria-hidden />
+      <AlertTitle className="line-clamp-none font-semibold tracking-normal">{title}</AlertTitle>
+      {children && <AlertDescription className="text-current">{children}</AlertDescription>}
+    </Alert>
   );
 }

@@ -1,39 +1,34 @@
 'use client';
-import { X } from 'lucide-react';
-import { Dialog as RadixDialog, DropdownMenu, Popover as RadixPopover, Tooltip as RadixTooltip } from 'radix-ui';
 import { useRef, type ComponentProps, type ReactElement, type ReactNode } from 'react';
+import { Dialog as OriginalDialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../shadcn/dialog.tsx';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../shadcn/dropdown-menu.tsx';
+import { Popover as OriginalPopover, PopoverContent, PopoverTrigger } from '../shadcn/popover.tsx';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '../shadcn/sheet.tsx';
+import { Tooltip as OriginalTooltip, TooltipContent, TooltipTrigger } from '../shadcn/tooltip.tsx';
 import { cn } from './cn.ts';
 
-const panel = 'z-40 rounded-lg border border-line-2 bg-raised text-ink shadow-xl shadow-black/10';
+/** What opens above the page, put together from the parts of shadcn/ui. */
 
-export function Popover({ trigger, label, children, className, ...props }: { trigger: ReactElement; label: string; children: ReactNode; className?: string } & Pick<ComponentProps<typeof RadixPopover.Root>, 'open' | 'onOpenChange'>) {
+export function Popover({ trigger, label, children, className, ...props }: { trigger: ReactElement; label: string; children: ReactNode; className?: string } & Pick<ComponentProps<typeof OriginalPopover>, 'open' | 'onOpenChange'>) {
   return (
-    <RadixPopover.Root {...props}>
-      <RadixPopover.Trigger asChild>{trigger}</RadixPopover.Trigger>
-      <RadixPopover.Portal>
-        <RadixPopover.Content aria-label={label} align="start" sideOffset={6} collisionPadding={12} className={cn(panel, 'max-w-[calc(100vw-24px)]', className)}>
-          {children}
-        </RadixPopover.Content>
-      </RadixPopover.Portal>
-    </RadixPopover.Root>
+    <OriginalPopover {...props}>
+      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+      <PopoverContent aria-label={label} align="start" sideOffset={6} collisionPadding={12} className={cn('w-auto max-w-[calc(100vw-24px)] p-0', className)}>
+        {children}
+      </PopoverContent>
+    </OriginalPopover>
   );
 }
-
-export const TooltipProvider = RadixTooltip.Provider;
 
 /** Opens beside its line and not over the next one, so that a list stays readable. */
-export function Tooltip({ children, text }: { children: ReactElement; text: ReactNode }) {
-  return (
-    <RadixTooltip.Root>
-      <RadixTooltip.Trigger asChild>{children}</RadixTooltip.Trigger>
-      <RadixTooltip.Portal>
-        <RadixTooltip.Content side="right" sideOffset={10} collisionPadding={12} className="z-50 max-w-72 rounded-md bg-ink px-2.5 py-1.5 text-xs text-page">
-          {text}
-        </RadixTooltip.Content>
-      </RadixTooltip.Portal>
-    </RadixTooltip.Root>
-  );
-}
+export const Tooltip = ({ children, text }: { children: ReactElement; text: ReactNode }) => (
+  <OriginalTooltip>
+    <TooltipTrigger asChild>{children}</TooltipTrigger>
+    <TooltipContent side="right" sideOffset={4} collisionPadding={12} className="max-w-72">
+      {text}
+    </TooltipContent>
+  </OriginalTooltip>
+);
 
 interface DialogProps {
   open: boolean;
@@ -41,7 +36,6 @@ interface DialogProps {
   title: ReactNode;
   description?: ReactNode;
   children: ReactNode;
-  className?: string;
 }
 
 /** Gives the focus back to where it was. Radix does so only for a dialog with a button of its own, and ours open from the address or a row. */
@@ -58,63 +52,44 @@ function useFocusReturn() {
   };
 }
 
-export function Dialog({ open, onOpenChange, title, description, children, className }: DialogProps) {
+export function Dialog({ open, onOpenChange, title, description, children }: DialogProps) {
   const focus = useFocusReturn();
   return (
-    <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
-      <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-black/30" />
-        <RadixDialog.Content {...focus} {...(!description && { 'aria-describedby': undefined })} className={cn(panel, 'fixed top-1/2 left-1/2 w-[min(28rem,calc(100vw-24px))] -translate-1/2 p-5', className)}>
-          <RadixDialog.Title className="text-base font-semibold">{title}</RadixDialog.Title>
-          {description && <RadixDialog.Description className="mt-1 text-[13px] text-ink-2">{description}</RadixDialog.Description>}
-          {children}
-        </RadixDialog.Content>
-      </RadixDialog.Portal>
-    </RadixDialog.Root>
+    <OriginalDialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent {...focus} {...(!description && { 'aria-describedby': undefined })} className="p-5 sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="text-base">{title}</DialogTitle>
+          {description && <DialogDescription>{description}</DialogDescription>}
+        </DialogHeader>
+        {children}
+      </DialogContent>
+    </OriginalDialog>
   );
 }
 
-/** A panel at the edge of the window. On a phone it covers it. */
-export function Drawer({ open, onOpenChange, title, description, children, side = 'right', className }: DialogProps & { side?: 'left' | 'right' }) {
+/** A panel at the edge of the window. On a phone it covers it. Its heading and the button to close it stay in sight. */
+export function Drawer({ open, onOpenChange, title, description, children, side = 'right' }: DialogProps & { side?: 'left' | 'right' }) {
   const focus = useFocusReturn();
   return (
-    <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
-      <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-30 bg-black/30" />
-        <RadixDialog.Content
-          {...focus}
-          {...(!description && { 'aria-describedby': undefined })}
-          className={cn('fixed inset-y-0 z-30 flex w-full flex-col overflow-y-auto border-line-2 bg-surface text-ink shadow-xl shadow-black/20', side === 'right' ? 'right-0 border-l sm:max-w-[640px]' : 'left-0 border-r sm:max-w-[340px]', className)}
-        >
-          <div className="sticky top-0 z-10 flex items-start gap-3 border-b border-line bg-surface px-4 py-3 sm:px-5">
-            <div className="min-w-0 flex-1">
-              <RadixDialog.Title className="text-base font-semibold">{title}</RadixDialog.Title>
-              {description && <RadixDialog.Description className="text-[13px] text-ink-2">{description}</RadixDialog.Description>}
-            </div>
-            <RadixDialog.Close aria-label="Close" className="-mr-1 rounded-md p-1.5 text-ink-2 hover:bg-hover hover:text-ink">
-              <X className="size-4" />
-            </RadixDialog.Close>
-          </div>
-          {children}
-        </RadixDialog.Content>
-      </RadixDialog.Portal>
-    </RadixDialog.Root>
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side={side} {...focus} {...(!description && { 'aria-describedby': undefined })} className={cn('w-full gap-0', side === 'right' ? 'sm:max-w-[640px]' : 'sm:max-w-[340px]')}>
+        <SheetHeader className="border-b py-3 pr-12 sm:pl-5">
+          <SheetTitle className="text-base">{title}</SheetTitle>
+          {description && <SheetDescription>{description}</SheetDescription>}
+        </SheetHeader>
+        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+      </SheetContent>
+    </Sheet>
   );
 }
 
-export function Menu({ trigger, children }: { trigger: ReactElement; children: ReactNode }) {
-  return (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content align="end" sideOffset={4} collisionPadding={12} className={cn(panel, 'min-w-36 p-1')}>
-          {children}
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
-  );
-}
-
-export const MenuItem = ({ className, ...props }: ComponentProps<typeof DropdownMenu.Item>) => (
-  <DropdownMenu.Item className={cn('flex cursor-pointer items-center rounded px-2.5 py-1.5 text-[13px] outline-none data-[highlighted]:bg-hover', className)} {...props} />
+export const Menu = ({ trigger, children }: { trigger: ReactElement; children: ReactNode }) => (
+  <DropdownMenu>
+    <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
+    <DropdownMenuContent align="end" collisionPadding={12}>
+      {children}
+    </DropdownMenuContent>
+  </DropdownMenu>
 );
+
+export const MenuItem = DropdownMenuItem;

@@ -5,13 +5,14 @@ import type { ApiError, FieldInfo, FieldValue, Labels, Row, ScreenAnswer, Sort }
 import { errorsOf, fetchAllRows, fieldNamed, useFields, useScreen, useUniverses, type ScreenRequest } from './api.ts';
 import { FIRST_COLUMNS } from './columns.ts';
 import { csvName, toCsv } from './csv.ts';
-import { DataTable, TableSkeleton, useDensity, type Column } from './data-table.tsx';
+import { DataTable, TableSkeleton, useDensity, type Column, type Density } from './data-table.tsx';
 import { formatCount, formatDate, formatMoment, formatValue, plural, sentence, withReadableDates } from './format.ts';
 import { cn } from './kit/cn.ts';
 import { Badge, Banner, Button } from './kit/controls.tsx';
 import { Popover } from './kit/overlays.tsx';
 import { useMedia } from './kit/use-media.ts';
 import { universeLabel } from './labels.ts';
+import { ToggleGroup, ToggleGroupItem } from './shadcn/toggle-group.tsx';
 
 interface Props {
   /** Undefined while it is not yet clear which columns are needed. */
@@ -97,13 +98,10 @@ function Empty({ answer }: { answer: ScreenAnswer }) {
 function DensityToggle() {
   const [density, setDensity] = useDensity();
   return (
-    <span className="ml-auto flex overflow-hidden rounded-md border border-line-2 text-[13px]" role="group" aria-label="Density">
-      {(['compact', 'comfortable'] as const).map((one) => (
-        <button key={one} type="button" aria-pressed={one === density} onClick={() => setDensity(one)} className={cn('h-[30px] px-2.5 text-ink-2 capitalize hover:bg-hover', one === density && 'bg-hover font-medium text-ink')}>
-          {one}
-        </button>
-      ))}
-    </span>
+    <ToggleGroup type="single" variant="outline" size="sm" aria-label="Density" value={density} onValueChange={(chosen) => chosen && setDensity(chosen as Density)} className="ml-auto">
+      <ToggleGroupItem value="compact" className="data-[state=on]:bg-line">Compact</ToggleGroupItem>
+      <ToggleGroupItem value="comfortable" className="data-[state=on]:bg-line">Comfortable</ToggleGroupItem>
+    </ToggleGroup>
   );
 }
 
@@ -138,7 +136,7 @@ export function Refusal({ errors }: { errors: ApiError[] }) {
   const { data: labels } = useUniverses(); // A refusal has none of its own.
   return (
     <section aria-label="Results">
-      <div role="alert" className="p-4 pb-3">
+      <div className="p-4 pb-3">
         <Banner tone={noData ? 'warn' : 'bad'} title={noData ? 'The query did not run: it needs data that is not loaded' : 'The query did not run'} data-testid="refusal">
           <ul className="space-y-1">
             {errors.map((error, i) => (
@@ -285,7 +283,7 @@ function ValueCell({ value, field }: { value: FieldValue; field: Pick<FieldInfo,
 function SymbolCell({ row, onOpen }: { row: Row; onOpen: (symbol: string) => void }) {
   return (
     <span className="flex items-center gap-1.5">
-      <button type="button" onClick={() => onOpen(row.symbol)} className="min-w-0 truncate rounded font-medium text-accent hover:underline">
+      <button type="button" onClick={() => onOpen(row.symbol)} className="min-w-0 truncate rounded font-medium text-link hover:underline">
         {row.symbol}
       </button>
       {row.stale && <Badge tone="warn" title={row.as_of_date ? `Its newest price is from ${formatDate(row.as_of_date)}` : undefined}>{row.as_of_date ? `Stale ${formatDate(row.as_of_date).replace(/ \d{4}$/, '')}` : 'No price'}</Badge>}

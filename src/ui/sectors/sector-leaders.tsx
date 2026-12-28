@@ -10,6 +10,7 @@ import { indexLabel, sectorLabel, universeLabel } from '../labels.ts';
 import { Refusal, Results } from '../results.tsx';
 import { FIRST_SCREEN, writeState } from '../screen-state.ts';
 import { textOf } from '../screener/edit-tree.ts';
+import { ToggleGroup, ToggleGroupItem } from '../shadcn/toggle-group.tsx';
 import { StockDrawer } from '../stock/stock-drawer.tsx';
 import { useAddress, type Go } from '../use-address.ts';
 
@@ -86,7 +87,7 @@ function Ranking({ leaders, universes, go }: { leaders: SectorLeadersAnswer; uni
         return (
           <span className={cn(!line.sector && 'pl-5')}>
             {universe ? (
-              <button type="button" className={cn('rounded text-accent hover:underline', line.sector && 'font-medium')} onClick={() => go({ sector: universe.id.slice('sector:'.length), stocks: 'index', sort: null })}>
+              <button type="button" className={cn('rounded text-link hover:underline', line.sector && 'font-medium')} onClick={() => go({ sector: universe.id.slice('sector:'.length), stocks: 'index', sort: null })}>
                 {name}
               </button>
             ) : (
@@ -188,13 +189,13 @@ function OneSector({ state, go, universe, leaders }: { state: State; go: Go<Stat
           )}
         </div>
         {hasLabel && (
-          <div className="inline-flex flex-wrap overflow-hidden rounded-md border border-line-2 bg-surface text-[13px]" role="group" aria-label="Which stocks">
+          <ToggleGroup type="single" variant="outline" size="sm" aria-label="Which stocks" value={which} onValueChange={(chosen) => chosen && go({ stocks: chosen as Which })} className="bg-surface">
             {choices.map((choice) => (
-              <button key={choice.which} type="button" aria-pressed={which === choice.which} onClick={() => go({ stocks: choice.which })} className={cn('px-3 py-1.5 text-ink-2 hover:bg-hover', which === choice.which && 'bg-ink font-medium text-page hover:bg-ink')}>
+              <ToggleGroupItem key={choice.which} value={choice.which} className="data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
                 {choice.name}
-              </button>
+              </ToggleGroupItem>
             ))}
-          </div>
+          </ToggleGroup>
         )}
         <p className="max-w-3xl text-[13px]" data-testid="which-stocks">
           {which === 'index' ? (
@@ -218,7 +219,7 @@ function OneSector({ state, go, universe, leaders }: { state: State; go: Go<Stat
               <dd className="font-mono text-xs leading-5" data-testid="drill-query">{screen.query}</dd>
             </div>
           </dl>
-          <Link href={`/screener${writeState({ ...FIRST_SCREEN, ...screen })}`} className="flex items-center gap-0.5 rounded text-accent hover:underline">
+          <Link href={`/screener${writeState({ ...FIRST_SCREEN, ...screen })}`} className="flex items-center gap-0.5 rounded text-link hover:underline">
             Open in the screener <ArrowUpRight aria-hidden className="size-3.5" />
           </Link>
         </div>

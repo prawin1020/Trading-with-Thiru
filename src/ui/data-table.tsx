@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import { cn } from './kit/cn.ts';
 import { useStored } from './kit/use-stored.ts';
+import { Skeleton } from './shadcn/skeleton.tsx';
 
 export interface Column<T> {
   id: string;
@@ -121,7 +122,7 @@ export function TableSkeleton({ label, rows = 14 }: { label: string; rows?: numb
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} aria-hidden className="flex items-center gap-6 border-b border-line px-3 last:border-b-0" style={{ height: ROW_HEIGHT[density] }}>
           {[96, 170, 120, 70, 60, 60, 70].map((width, k) => (
-            <span key={k} className="h-2.5 animate-pulse rounded bg-line motion-reduce:animate-none" style={{ width }} />
+            <Skeleton key={k} className="h-2.5 motion-reduce:animate-none" style={{ width }} />
           ))}
         </div>
       ))}

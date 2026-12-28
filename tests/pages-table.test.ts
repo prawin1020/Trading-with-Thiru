@@ -72,12 +72,12 @@ describe('the table', () => {
     await lists(page, ...PROOF_ROWS);
     const height = async () => Math.round((await table(page).locator('tbody tr').first().boundingBox())!.height);
     expect(await height()).toBe(26);
-    await page.getByRole('button', { name: 'comfortable' }).click();
+    await page.getByRole('radio', { name: 'Comfortable' }).click();
     expect(await height()).toBe(36);
     await page.reload();
     await lists(page, ...PROOF_ROWS);
     expect(await height()).toBe(36);
-    expect(await page.getByRole('button', { name: 'comfortable' }).getAttribute('aria-pressed')).toBe('true');
+    expect(await page.getByRole('radio', { name: 'Comfortable' }).isChecked()).toBe(true);
   });
 
   it('opens a stock with a click anywhere on its row, and Escape leads back to the row', async (context) => {

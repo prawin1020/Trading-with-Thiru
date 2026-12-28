@@ -1,9 +1,10 @@
 'use client';
 import { useState } from 'react';
 import type { ApiError, SavedScreenInfo } from '../../api/types.ts';
-import { Banner, Button, Input, inputLook } from '../kit/controls.tsx';
-import { cn } from '../kit/cn.ts';
+import { Banner, Button, Input } from '../kit/controls.tsx';
 import { Dialog } from '../kit/overlays.tsx';
+import { DialogFooter } from '../shadcn/dialog.tsx';
+import { Textarea } from '../shadcn/textarea.tsx';
 
 interface Details {
   name: string;
@@ -34,7 +35,7 @@ export function DetailsDialog({ title, action, start, screens, busy, errors, onS
   return (
     <Dialog open onOpenChange={onClose} title={title}>
       <form
-        className="mt-4 space-y-3"
+        className="space-y-3"
         onSubmit={(event) => {
           event.preventDefault();
           onSubmit({ name, description: description.trim() || null, ...(query !== undefined && { query }) });
@@ -51,12 +52,12 @@ export function DetailsDialog({ title, action, start, screens, busy, errors, onS
         )}
         <label className="block space-y-1 text-[13px]">
           <span className="font-medium">Description</span> <span className="text-ink-2">(optional)</span>
-          <textarea rows={2} maxLength={1000} value={description} onChange={(event) => setDescription(event.target.value)} className={cn(inputLook, 'h-auto w-full py-1.5')} />
+          <Textarea maxLength={1000} value={description} onChange={(event) => setDescription(event.target.value)} />
         </label>
         {query !== undefined && (
           <label className="block space-y-1 text-[13px]">
             <span className="font-medium">Query</span>
-            <textarea required rows={3} spellCheck={false} value={query} onChange={(event) => setQuery(event.target.value)} className={cn(inputLook, 'h-auto w-full py-1.5 font-mono text-xs')} />
+            <Textarea required spellCheck={false} value={query} onChange={(event) => setQuery(event.target.value)} className="font-mono md:text-xs" />
           </label>
         )}
         {errors.length > 0 && (
@@ -68,12 +69,12 @@ export function DetailsDialog({ title, action, start, screens, busy, errors, onS
             ))}
           </Banner>
         )}
-        <div className="flex justify-end gap-2">
+        <DialogFooter>
           <Button onClick={onClose}>Cancel</Button>
-          <Button type="submit" look="primary" disabled={busy || name.trim() === ''}>
+          <Button type="submit" variant="default" disabled={busy || name.trim() === ''}>
             {action}
           </Button>
-        </div>
+        </DialogFooter>
       </form>
     </Dialog>
   );

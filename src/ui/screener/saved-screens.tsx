@@ -6,6 +6,7 @@ import { errorsOf, useScreenChanges, useScreens, useUniverses } from '../api.ts'
 import { cn } from '../kit/cn.ts';
 import { Badge, Button } from '../kit/controls.tsx';
 import { Dialog, Menu, MenuItem } from '../kit/overlays.tsx';
+import { DialogFooter } from '../shadcn/dialog.tsx';
 import { universeLabel } from '../labels.ts';
 import { FIRST_SCREEN, type ScreenState } from '../screen-state.ts';
 import { DetailsDialog } from './save-dialog.tsx';
@@ -52,7 +53,7 @@ export function SavedScreens({ open, onOpen }: { open: string | null; onOpen: (s
         <MenuItem onSelect={() => clone.mutate(screen.id, { onSuccess: onOpen })}>Clone</MenuItem>
         {!screen.prebuilt && <MenuItem onSelect={() => setEditing(screen)}>Edit</MenuItem>}
         {!screen.prebuilt && (
-          <MenuItem className="text-bad" onSelect={() => setDeleting(screen)}>
+          <MenuItem variant="destructive" onSelect={() => setDeleting(screen)}>
             Delete
           </MenuItem>
         )}
@@ -91,12 +92,12 @@ export function DeleteDialog({ screen, onClose }: { screen: SavedScreenInfo; onC
   const { remove } = useScreenChanges();
   return (
     <Dialog open onOpenChange={onClose} title={`Delete "${screen.name}"?`} description="This cannot be undone. The stocks and prices stay as they are.">
-      <div className="mt-4 flex justify-end gap-2">
+      <DialogFooter>
         <Button onClick={onClose}>Keep it</Button>
-        <Button look="danger" disabled={remove.isPending} onClick={() => remove.mutate(screen.id, { onSuccess: onClose })}>
+        <Button variant="destructive" disabled={remove.isPending} onClick={() => remove.mutate(screen.id, { onSuccess: onClose })}>
           Delete
         </Button>
-      </div>
+      </DialogFooter>
     </Dialog>
   );
 }
