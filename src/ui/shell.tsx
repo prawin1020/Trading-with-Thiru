@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
+import type { FundamentalsInfo } from '../api/types.ts';
 import { ApiFailure, useUniverses } from './api.ts';
 import { formatDate } from './format.ts';
 import { Badge } from './kit/controls.tsx';
@@ -43,18 +44,33 @@ function Header() {
           </Link>
         ))}
       </nav>
-      <div className="ml-auto flex items-center gap-1.5">
-        {data && (
-          <p className="flex items-center gap-2 text-[13px] whitespace-nowrap text-ink-2">
-            <Badge className="hidden sm:inline-flex">EOD</Badge>
-            <span>
-              <span className="hidden sm:inline">Prices of </span>
-              <span className="font-medium text-ink">{formatDate(data.data_as_of)}</span>
-            </span>
-          </p>
-        )}
+      <div className="ml-auto sm:order-last sm:ml-0">
         <ThemeToggle />
       </div>
+      {data && (
+        <p data-testid="dates" className="order-last flex w-full flex-wrap items-center gap-x-4 gap-y-1 border-t border-line py-1.5 text-xs whitespace-nowrap text-ink-2 sm:order-none sm:ml-auto sm:w-auto sm:border-0 sm:py-0 sm:text-[13px]">
+          <span className="flex items-center gap-1.5">
+            <Badge>EOD</Badge>
+            <span>
+              Prices of <span className="font-medium text-ink">{formatDate(data.data_as_of)}</span>
+            </span>
+          </span>
+          <Fundamentals info={data.fundamentals} />
+        </p>
+      )}
     </header>
+  );
+}
+
+/** The second date. Fundamentals are as old as the last export, and prices as the last sync. */
+function Fundamentals({ info }: { info: FundamentalsInfo | null }) {
+  if (!info) return <span title="docs/FUNDAMENTALS.md says how to import them">No fundamentals yet</span>;
+  return (
+    <span className="flex items-center gap-1.5">
+      <Badge tone={info.synthetic ? 'warn' : 'plain'} className={cn(info.synthetic && 'font-semibold')} title={info.synthetic ? 'These figures are made up for tests' : `${info.source}. They stay as they are until the next one`}>{info.badge}</Badge>
+      <span>
+        Fundamentals of <span className="font-medium text-ink">{formatDate(info.as_of)}</span>
+      </span>
+    </span>
   );
 }

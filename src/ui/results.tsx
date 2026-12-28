@@ -11,7 +11,7 @@ import { cn } from './kit/cn.ts';
 import { Badge, Banner, Button } from './kit/controls.tsx';
 import { Popover } from './kit/overlays.tsx';
 import { useMedia } from './kit/use-media.ts';
-import { universeLabel } from './labels.ts';
+import { columnTitle, hintOf, universeLabel, usesFundamentals } from './labels.ts';
 import { ToggleGroup, ToggleGroupItem } from './shadcn/toggle-group.tsx';
 
 interface Props {
@@ -42,11 +42,11 @@ export function Results({ screen, onSort, onOpenStock, onShowAll, toolbar, child
   return (
     <section aria-label="Results" className="flex min-h-0 flex-1 flex-col">
       {children}
-      <Summary answer={answer} />
+      <Summary answer={answer} fields={known.fields} />
       <div className="flex flex-wrap items-center gap-2 border-t border-line bg-surface px-3 py-2">
         {toolbar}
         <DensityToggle />
-        <ExportCsv key={JSON.stringify(screen)} screen={screen} />
+        <ExportCsv key={JSON.stringify(screen)} screen={screen} fields={known.fields} />
       </div>
       {rows.length > 0 ? (
         <DataTable
@@ -106,7 +106,7 @@ function DensityToggle() {
 }
 
 /** Saves every matching row, not only those on the page. */
-function ExportCsv({ screen }: { screen: ScreenRequest | undefined }) {
+function ExportCsv({ screen, fields }: { screen: ScreenRequest | undefined; fields: FieldInfo[] }) {
   const [state, setState] = useState<'ready' | 'busy' | 'failed'>('ready');
   const save = async () => {
     if (!screen) return;
@@ -114,7 +114,7 @@ function ExportCsv({ screen }: { screen: ScreenRequest | undefined }) {
     try {
       const { first, rows } = await fetchAllRows(screen);
       const link = document.createElement('a');
-      link.href = URL.createObjectURL(new Blob([toCsv(rows, first)], { type: 'text/csv;charset=utf-8' }));
+      link.href = URL.createObjectURL(new Blob([toCsv(rows, first, fields)], { type: 'text/csv;charset=utf-8' }));
       link.download = csvName(new Date());
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 10_000); // Some browsers only then begin to save it.
@@ -161,10 +161,28 @@ const Figure = ({ name, children, className }: { name: string; children: ReactNo
   </div>
 );
 
+/**
+ * How many stocks lack what. A stock without a line in the export lacks every
+ * fundamental figure, so it counts once under that reason. Blank cells and
+ * figures from prices are counted field by field.
+ */
+function missingData({ missing_data, missing_data_reasons }: ScreenAnswer['excluded'], fields: FieldInfo[]): string[] {
+  const names = Object.keys(missing_data);
+  const [accounts, prices] = [true, false].map((wanted) => names.filter((name) => (fieldNamed(fields, name)?.source === 'Fundamental') === wanted)) as [string[], string[]];
+  const byReason = new Map<string, { field: string; count: number }[]>();
+  for (const field of accounts) for (const [reason, count] of Object.entries(missing_data_reasons[field]!)) byReason.set(reason, [...(byReason.get(reason) ?? []), { field, count }]);
+  const inWords = [...byReason].map(([reason, all]) => {
+    const what = reason.charAt(0).toUpperCase() + reason.slice(1);
+    return /export$/.test(reason) && !reason.includes('blank') ? `${what}: ${formatCount(Math.max(...all.map(({ count }) => count)))}` : `${what}: ${all.map(({ field, count }) => `${field} ${formatCount(count)}`).join(', ')}`;
+  });
+  return [...prices.map((field) => `${field}: ${formatCount(missing_data[field]!)}`), ...inWords];
+}
+
 /** The counts of the API, under its own names. */
-function Summary({ answer }: { answer: ScreenAnswer }) {
+function Summary({ answer, fields }: { answer: ScreenAnswer; fields: FieldInfo[] }) {
   const { excluded } = answer;
-  const missing = Object.entries(excluded.missing_data);
+  const missing = missingData(excluded, fields);
+  const fundamentals = usesFundamentals(answer, fields) ? answer.fundamentals : null;
   const untested = answer.universe.stocks - answer.total_tested;
   return (
     <div className="space-y-2 bg-surface px-4 py-3" data-testid="summary">
@@ -182,14 +200,22 @@ function Summary({ answer }: { answer: ScreenAnswer }) {
           <span className="text-base" data-testid="excluded-stale">{formatCount(excluded.stale)}</span>
         </Figure>
         <Figure name="Excluded: missing data">
-          <span className="leading-6" data-testid="excluded-missing">{missing.length === 0 ? 'None' : missing.map(([field, count]) => `${field}: ${formatCount(count)}`).join(' · ')}</span>
+          <span className="leading-6" data-testid="excluded-missing">{missing.length === 0 ? 'None' : missing.join(' · ')}</span>
         </Figure>
         <Figure name="Took">
           <span className="leading-6">{answer.took_ms} ms</span>
         </Figure>
-        <Figure name="Data as of" className="sm:ml-auto sm:text-right">
-          <span className="text-base font-semibold" data-testid="data-as-of">{formatDate(answer.data_as_of)}</span> <Badge className="align-[2px]">EOD</Badge>
-        </Figure>
+        <div className={cn('flex flex-wrap gap-x-6 gap-y-2', !fundamentals && 'sm:ml-auto sm:text-right')}>
+          <Figure name="Prices as of">
+            <span className="text-base font-semibold" data-testid="data-as-of">{formatDate(answer.data_as_of)}</span> <Badge className="align-[2px]">EOD</Badge>
+          </Figure>
+          {fundamentals && (
+            <Figure name="Fundamentals as of">
+              <span className="text-base font-semibold" data-testid="fundamentals-as-of">{formatDate(fundamentals.as_of)}</span>{' '}
+              <Badge tone={fundamentals.synthetic ? 'warn' : 'plain'} className="align-[2px] font-semibold">{fundamentals.badge}</Badge>
+            </Figure>
+          )}
+        </div>
       </dl>
       <div className="flex flex-wrap gap-x-6 gap-y-1">
       <details className="text-[13px] open:w-full">
@@ -226,6 +252,7 @@ function Summary({ answer }: { answer: ScreenAnswer }) {
 /** Where the numbers come from and what they must not be used for. Always in sight below the results. */
 export function SmallPrint({ labels, className }: { labels: Labels; className?: string }) {
   const { members_known_since, note } = labels.survivorship_bias;
+  const { fundamentals } = labels;
   return (
     <footer className={cn('space-y-1 px-4 py-3 text-xs text-ink-2', className)}>
       <p data-testid="survivorship">
@@ -236,13 +263,18 @@ export function SmallPrint({ labels, className }: { labels: Labels; className?: 
           Source: {provider}, end-of-day prices of {formatDate(as_of_date)}, fetched {formatMoment(first_fetched_at)} to {formatMoment(last_fetched_at)}.
         </p>
       ))}
+      {fundamentals && (
+        <p data-testid="fundamentals-source">
+          {fundamentals.synthetic ? <span className="font-medium text-warn">SYNTHETIC FIXTURE: the fundamentals are made up. Do not use them for decisions.</span> : `Fundamentals: ${fundamentals.source} of ${formatDate(fundamentals.as_of)}, ${plural(fundamentals.stocks, 'stock')}. They stay as they are until the next export.`}
+        </p>
+      )}
       <p>{labels.disclaimer}</p>
     </footer>
   );
 }
 
 /** Wide enough for the heading and for the longest number of its kind, such as 1,23,456.70 or 12,34,56,789. */
-const widthOf = (name: string, unit: string | undefined): number => Math.max({ text: 260, shares: 116, price: 104, 'Rs cr': 116 }[unit ?? 'text'] ?? 84, 34 + name.length * 6.7);
+const widthOf = (title: string, field: FieldInfo | undefined): number => Math.max(field?.name === 'Credit rating' ? 0 : ({ text: 260, shares: 116, price: 104, 'Rs cr': 116 }[field?.unit ?? 'text'] ?? 84), 34 + title.length * 6.7);
 
 function columnsOf(answer: ScreenAnswer, fields: FieldInfo[], isPhone: boolean, onSort: (sort: Sort) => void, onOpenStock: (symbol: string) => void): Column<Row>[] {
   const { sort } = answer;
@@ -259,24 +291,25 @@ function columnsOf(answer: ScreenAnswer, fields: FieldInfo[], isPhone: boolean, 
   const figures = answer.columns.filter((name) => !FIRST_COLUMNS.includes(name)).map((name): Column<Row> => {
       const field = fieldNamed(fields, name);
       const isText = field?.type === 'text';
+      const title = field ? columnTitle(field) : name;
       return {
         id: name,
-        title: name,
-        hint: [field?.meaning, field && !isText ? `Unit: ${field.unit}` : ''].filter(Boolean).join('. '),
-        width: widthOf(name, field?.unit),
+        title,
+        hint: field && hintOf(field),
+        width: widthOf(title, field),
         align: isText ? 'left' : 'right',
         ...(name !== 'Index' && sortable(name, isText ? 'asc' : 'desc')), // A list of names has no order.
-        cell: (row) => <ValueCell value={row.values[name] ?? null} field={field ?? { name, unit: 'text' }} />,
+        cell: (row) => <ValueCell value={row.values[name] ?? null} field={field ?? { unit: 'text' }} />,
       };
     });
   return isPhone ? [number, symbol, ...figures, ...about] : [number, symbol, ...about, ...figures]; // A phone has room for one more column, and that should be a figure.
 }
 
 /** Changes are green or red as well as signed. A distance from the high is not good or bad news. */
-function ValueCell({ value, field }: { value: FieldValue; field: Pick<FieldInfo, 'name' | 'unit'> }) {
+function ValueCell({ value, field }: { value: FieldValue; field: Pick<FieldInfo, 'unit' | 'sign'> }) {
   const shown = formatValue(value, field);
   if (value === null) return <span aria-label="No value" className="text-ink-2">{shown}</span>;
-  const isChange = /^(Return|RS) /.test(field.name) && typeof value === 'number';
+  const isChange = field.sign === 'change' && typeof value === 'number';
   return <span title={Array.isArray(value) ? shown : undefined} className={cn(isChange && value > 0 && 'text-up', isChange && value < 0 && 'text-down')}>{shown}</span>;
 }
 

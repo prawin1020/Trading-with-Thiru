@@ -18,10 +18,12 @@ export const findSaved = (screens: SavedScreenInfo[] | undefined, key: string | 
 
 /** Whether a screen is less than its name promises. Shown wherever the name is. */
 export function StateBadge({ screen }: { screen: SavedScreenInfo }) {
-  if (!screen.runnable) return <Badge tone="warn" title={`Needs ${screen.fields_without_data.join(', ')}`}>Pending Phase 5</Badge>;
+  const { data: labels } = useUniverses();
+  const { fields_without_data: missing } = screen;
+  if (!screen.runnable) return <Badge tone="warn" title={`Needs ${missing.join(', ')}`}>{labels && !labels.fundamentals ? 'Needs an import of fundamentals' : `No data for ${missing.join(', ')}`}</Badge>;
   if (screen.pending === null) return null;
   const field = /^[^<>=!]+/.exec(screen.pending)![0].trim(); // "Market Cap" of "Market Cap > 1000"
-  return <Badge tone="warn" title={`Left out for now: ${screen.pending}`}>Modified: {field} condition pending Phase 5</Badge>;
+  return <Badge tone="warn" title={`Left out for now: ${screen.pending}`}>Modified: {field} condition pending an import of fundamentals</Badge>;
 }
 
 export function SavedScreens({ open, onOpen }: { open: string | null; onOpen: (screen: SavedScreenInfo) => void }) {

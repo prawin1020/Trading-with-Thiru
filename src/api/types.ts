@@ -13,9 +13,27 @@ export type { FieldValue, IsoDate, Query, Sort };
 /** One thing that is wrong. A mistake in a query also has its position, what was expected and a suggestion. */
 export type ApiError = Problem | { code: string; in?: string; message: string; suggestion?: string };
 
+/** The export that all fundamental figures of an answer are from. */
+export interface FundamentalsInfo {
+  /** The day the export was made. The prices have a date of their own. */
+  as_of: IsoDate;
+  source: string;
+  /** SYNTHETIC FIXTURE: the figures are made up, for tests. */
+  badge: 'SNAPSHOT' | 'SYNTHETIC FIXTURE';
+  synthetic: boolean;
+  /** The index that the export is meant to cover, or null for every stock. */
+  scope: string | null;
+  /** How many stocks have figures from it. */
+  stocks: number;
+  imported_at: string;
+}
+
 /** Part of every answer with market data. */
 export interface Labels {
+  /** The day of the prices. */
   data_as_of: IsoDate;
+  /** Null: no export was imported yet. */
+  fundamentals: FundamentalsInfo | null;
   sources: { provider: string; badge: 'EOD'; as_of_date: IsoDate; first_fetched_at: string; last_fetched_at: string }[];
   survivorship_bias: { members_known_since: IsoDate; note: string };
   disclaimer: string;
@@ -35,6 +53,8 @@ export interface Row {
 export interface Excluded {
   stale: number;
   missing_data: Record<string, number>;
+  /** The same counts divided by reason. */
+  missing_data_reasons: Record<string, Record<string, number>>;
   no_result: number;
   details: { reason: string; stale: boolean; as_of_date: IsoDate | null; symbols: string[] }[];
 }
@@ -71,8 +91,14 @@ export interface FieldInfo {
   unit: string;
   source: string;
   available_now: boolean;
+  /** For a percentage that goes up or down. Only a change is good or bad news, and a distance is not. */
+  sign?: 'change' | 'distance';
   /** Set if a column of the field would be empty. */
   unavailable_because?: string;
+  /** What to know before using it: "snapshot", "period unknown" or "not verified". */
+  label?: string;
+  /** How it is worked out from other fields. */
+  formula?: string;
   meaning: string;
   /** Every value of a field with a fixed set of them. */
   values?: string[];

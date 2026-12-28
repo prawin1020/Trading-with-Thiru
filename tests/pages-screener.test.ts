@@ -103,14 +103,14 @@ describe('the screener', () => {
     await queryBox(page).fill('ROCE > 22 AND Close > DMA 200');
     const warning = page.getByTestId('no-data-warning');
     await warning.waitFor();
-    expect(await warning.textContent()).toBe('No data yet for ROCE (Phase 5 fundamentals)The query is right, but a run will answer FIELD_NOT_AVAILABLE and find no stocks. Leave out ROCE to get results now.');
+    expect(await warning.textContent()).toBe('No data yet for ROCE (No fundamentals imported yet)The query is right, but a run will answer FIELD_NOT_AVAILABLE and find no stocks. Leave out ROCE to get results now.');
     expect(await page.getByText('These are still the results of the last run.').isVisible()).toBe(true);
     expect(await symbols(page)).toHaveLength(4);
 
     await page.getByRole('button', { name: 'Run' }).click();
     const refusal = page.getByTestId('refusal');
     await refusal.waitFor();
-    expect(await refusal.textContent()).toContain('FIELD_NOT_AVAILABLE: ROCE (fundamentals not loaded, Phase 5)');
+    expect(await refusal.textContent()).toContain('FIELD_NOT_AVAILABLE: ROCE (no fundamentals imported yet)');
     expect(await page.getByRole('table').count()).toBe(0);
     expect(await page.getByText('No stock was tested, so there are no rows.').isVisible()).toBe(true);
     expect(await page.getByTestId('survivorship').isVisible()).toBe(true);

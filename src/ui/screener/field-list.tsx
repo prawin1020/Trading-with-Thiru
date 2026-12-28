@@ -5,6 +5,7 @@ import { grouped } from '../field-groups.ts';
 import { cn } from '../kit/cn.ts';
 import { Badge } from '../kit/controls.tsx';
 import { Tooltip } from '../kit/overlays.tsx';
+import { hintOf } from '../labels.ts';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '../shadcn/command.tsx';
 
 /** Low enough to open below its button on a usual screen, so that the table stays in sight. */
@@ -38,12 +39,19 @@ export function FieldList({ fields, selected, onSelect, multiple }: Props) {
         )}
         <span className="min-w-0 flex-1 truncate">{field.name}</span>
         {chosen && <span className="sr-only">, chosen</span>}
-        {reason ? <Badge>{reason}</Badge> : <span className="text-[11px] text-ink-2">{field.unit}</span>}
+        {reason ? (
+          <Badge>{reason}</Badge>
+        ) : (
+          <>
+            {field.label && <Badge>{field.label}</Badge>}
+            <span className="text-[11px] text-ink-2">{field.unit}</span>
+          </>
+        )}
       </span>
     );
     return (
       <CommandItem key={field.name} value={field.name} keywords={field.aliases} disabled={reason !== undefined} onSelect={() => onSelect(field.name)} className="p-0">
-        {reason ? <Tooltip text={`${reason}.${field.meaning ? ` ${field.meaning}.` : ''}`}>{content}</Tooltip> : content}
+        {reason || field.label || field.formula ? <Tooltip text={`${reason ? `${reason}. ` : ''}${hintOf(field)}.`}>{content}</Tooltip> : content}
       </CommandItem>
     );
   };

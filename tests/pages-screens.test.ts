@@ -14,24 +14,24 @@ describe('saved screens', () => {
     const page = await open(context);
     const momentum = entry(page, 'Momentum 6M');
     await momentum.waitFor();
-    expect(await momentum.textContent()).toBe('Momentum 6MModified: Market Cap condition pending Phase 5Return 6M > 20 AND Price > DMA 200');
-    for (const name of ['Quality Compounders', 'Value', 'Low Debt Growth', 'Quality Momentum']) expect(await entry(page, name).textContent()).toMatch(new RegExp(`^${name}Pending Phase 5.*(ROCE|Debt to equity)`));
+    expect(await momentum.textContent()).toBe('Momentum 6MModified: Market Cap condition pending an import of fundamentalsReturn 6M > 20 AND Price > DMA 200');
+    for (const name of ['Quality Compounders (available data)', 'Value Quality', 'High Dividend Quality', 'Promoter + FII Accumulation', 'Cash Generators']) expect(await entry(page, name).textContent()).toMatch(/Needs an import of fundamentals.*ROCE/);
     await expect.poll(() => entry(page, 'Sector Leaders: Healthcare').textContent()).toBe('Sector Leaders: Healthcare% from 52w High >= -100On Index: Nifty Healthcare (4)');
-    for (const name of ['Near 52W High Leaders', 'Golden Cross', 'Volume Breakout', 'Oversold Quality']) expect(await entry(page, name).textContent()).not.toContain('Phase 5');
+    for (const name of ['Near 52W High Leaders', 'Golden Cross', 'Volume Breakout', 'Oversold Quality']) expect(await entry(page, name).textContent()).not.toContain('fundamentals');
 
     await momentum.getByRole('button').first().click();
     await page.getByRole('main').getByRole('heading', { name: 'Momentum 6M' }).waitFor();
-    expect(await page.getByRole('main').getByText('Modified: Market Cap condition pending Phase 5').isVisible()).toBe(true);
+    expect(await page.getByRole('main').getByText('Modified: Market Cap condition pending an import of fundamentals').isVisible()).toBe(true);
     expect(await queryBox(page).inputValue()).toBe('Return 6M > 20 AND Price > DMA 200');
   });
 
   it('a pending one shows its query, an amber banner and no rows', async (context) => {
     const page = await open(context);
-    await entry(page, 'Value').getByRole('button').first().click();
+    await entry(page, 'Value Quality').getByRole('button').first().click();
     await page.getByTestId('refusal').waitFor();
-    expect(await queryBox(page).inputValue()).toBe('Price to Earning < 15 AND ROCE > 18 AND Debt to equity < 0.5 AND Market Capitalization > 500');
+    expect(await queryBox(page).inputValue()).toBe('Price to Earning < Industry PE AND Price to Earning > 0 AND ROCE > 18 AND Debt to Market Cap < 0.5 AND Market Capitalization > 500');
     expect(await page.getByTestId('refusal').textContent()).toContain('The query did not run: it needs data that is not loaded');
-    expect(await page.getByTestId('no-data-warning').textContent()).toContain('Price to Earning (Phase 5 fundamentals), ROCE (Phase 5 fundamentals), Debt to equity (Phase 5 fundamentals), Market Capitalization (Phase 5 fundamentals)');
+    expect(await page.getByTestId('no-data-warning').textContent()).toContain(['Price to Earning', 'Industry PE', 'ROCE', 'Debt to Market Cap', 'Market Capitalization'].map((name) => `${name} (No fundamentals imported yet)`).join(', '));
     expect(await page.getByRole('table').count()).toBe(0);
   });
 
@@ -99,13 +99,13 @@ describe('My Screens', () => {
   it('lists every screen with what it finds today, and leaves the pre-built ones alone', async (context) => {
     const page = await open(context, '/screens');
     const prebuilt = rows(page, 'Pre-built screens');
-    await expect.poll(() => prebuilt.count()).toBe(10);
+    await expect.poll(() => prebuilt.count()).toBe(11);
     expect(await page.getByRole('region', { name: 'Pre-built screens' }).getByRole('columnheader').allTextContents()).toEqual(['Name', 'Universe', 'Query', 'Matched', 'Updated', 'Actions']);
     const cells = async (name: string) => (await prebuilt.filter({ hasText: name }).getByRole('cell').allTextContents()).slice(0, 5);
     await expect.poll(() => cells('Oversold Quality')).toEqual(['Oversold Quality', `Nifty 500 (${12 + FILLERS})`, 'RSI < 35 AND Price > DMA 200', '1', '—']);
     await expect.poll(async () => (await cells('Sector Leaders: Healthcare')).slice(1, 4)).toEqual(['Index: Nifty Healthcare (4)', '% from 52w High >= -100', '3']);
-    expect((await cells('Momentum 6M'))[0]).toBe('Momentum 6MModified: Market Cap condition pending Phase 5');
-    expect((await cells('Low Debt Growth')).slice(0, 4)).toEqual(['Low Debt GrowthPending Phase 5', `Nifty 500 (${12 + FILLERS})`, 'Debt to equity < 0.3 AND Profit growth 3Years > 20 AND Promoter holding > 50 AND Pledged percentage < 5', '—']);
+    expect((await cells('Momentum 6M'))[0]).toBe('Momentum 6MModified: Market Cap condition pending an import of fundamentals');
+    expect((await cells('Cash Generators')).slice(0, 4)).toEqual(['Cash GeneratorsNeeds an import of fundamentals', `Nifty 500 (${12 + FILLERS})`, 'Cash from operations last year > 0 AND Free cash flow > 0 AND ROCE > 15 AND Debt to Market Cap < 1', '—']);
     expect(await page.getByRole('button', { name: /^(Edit|Delete) / }).count()).toBe(0);
     expect(await page.getByText('Not investment advice').isVisible()).toBe(true);
     await page.getByRole('link', { name: 'Run Oversold Quality' }).click();
@@ -142,8 +142,9 @@ describe('Fields', () => {
     await expect.poll(() => rows.count()).toBe(fields.length);
     expect(await page.getByRole('columnheader').allTextContents()).toEqual(['Field', 'Aliases', 'Unit', 'Source', 'Available', 'Example', 'Actions']);
     const search = page.getByRole('searchbox', { name: 'Search the fields' });
-    await search.fill('return on capital');
-    expect((await rows.locator('td').allTextContents()).slice(0, 6)).toEqual(['ROCE', 'Return on capital employed', '%', 'Company accounts', 'Phase 5 fundamentals', 'ROCE > 10']);
+    await search.fill('debt to');
+    expect((await rows.filter({ hasText: 'Debt to Market Cap= ' }).locator('td').allTextContents()).slice(0, 6)).toEqual(['Debt to Market Cap= Debt / Market CapitalizationDebt against what the stock market pays for the company', 'Debt to Mcap', 'x', 'Screener.in export', 'No fundamentals imported yet', 'Debt to Market Cap < 0.5']);
+    expect((await rows.filter({ has: page.getByText('Debt to equity', { exact: true }) }).locator('td').allTextContents())[4]).toBe('Not offered in Screener export columns');
     await search.fill('rsi');
     expect((await rows.first().locator('td').allTextContents()).slice(1, 6)).toEqual(['RSI', '0-100', 'Local database', 'Yes', 'RSI 14 BETWEEN 50 AND 70']);
     await search.fill('nothing like it');

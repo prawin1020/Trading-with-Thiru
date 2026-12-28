@@ -17,6 +17,9 @@ export function table(columns: Column[], rows: string[][]): string {
 
 export const price = (n: number | null) => n?.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) ?? 'n/a';
 
+/** What stands beside made-up fundamentals wherever they are shown. */
+export const SYNTHETIC = 'SYNTHETIC FIXTURE: these figures are made up. They are no fundamentals of any company.';
+
 /** Signed, without a % sign: column titles carry the unit. */
 export const pct = (n: number | null | undefined) => (n == null ? 'n/a' : `${n > 0 ? '+' : ''}${n.toFixed(2)}`);
 

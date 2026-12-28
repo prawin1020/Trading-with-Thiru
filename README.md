@@ -8,9 +8,10 @@ A stock screener for the Indian market, built on NSE's official MCP servers.
 any other use. Prices, index lists and the cache therefore stay on your computer, and git ignores them. Anything beyond
 private use needs a licensed source; see [Another price source](#another-price-source).
 
-**Status: phase 4 of 6.** A local database of prices, index members and indicators, kept up to date with few calls to
-NSE. Queries in the style of Screener.in run on it: on a web page, through an API or on the command line. There are no
-fundamentals yet.
+**Status: phase 5 of 6.** A local database of prices, index members and indicators, kept up to date with few calls to
+NSE. Queries in the style of Screener.in run on it: on a web page, through an API or on the command line. Company
+fundamentals can be imported from a Screener.in export and mixed with prices in one query. **So far only made-up figures were
+imported, for tests.** Real ones wait for an export, which needs Screener Premium.
 
 ## Setup
 
@@ -37,6 +38,16 @@ Do not skip a trading day if you can help it: catching up takes far more calls. 
 from 300 to 600 calls. Stocks that still miss the newest day are STALE, and screens leave them out unless you ask for them.
 [docs/SYNC_BUDGET.md](docs/SYNC_BUDGET.md) has the numbers and a cron schedule.
 
+For fundamentals, make an export on Screener.in as [described step by step](docs/FEATURE_COVERAGE.md#how-to-make-the-export),
+put it into `data/fundamentals/`, and import it with the day on which you made it:
+
+```sh
+npm run fundamentals -- import data/fundamentals/screen.csv --as-of 2026-12-29
+```
+
+[docs/FUNDAMENTALS.md](docs/FUNDAMENTALS.md) explains the report that follows, and what to do with companies it does not
+recognise. Fundamentals stay as they are until the next import, so import again after each round of quarterly results.
+
 After a `git pull`, run `npm install`, `npm run db:setup` and `npm run build` again. All three keep your data.
 
 ## The pages
@@ -55,7 +66,7 @@ npm start                             # http://127.0.0.1:3000, for this computer
 - **Fields** has every field with its other names, its unit and an example that you can put into your query.
 - **A click on a row** opens a year of adjusted prices with both long averages, splits and bonuses, and every figure.
 
-The pages show end-of-day prices only, always with their date. [docs/QA_PHASE4.md](docs/QA_PHASE4.md) lists what they do
+The pages show end-of-day prices only. Every page gives the date of the prices and that of the fundamentals. [docs/QA_PHASE4.md](docs/QA_PHASE4.md) lists what they do
 and how to check it.
 
 ## Queries on the command line
@@ -63,11 +74,12 @@ and how to check it.
 ```sh
 npm run screen -- query "Close > DMA 200 AND % from 52w High > -5 AND RSI between 50 and 70"
 npm run screen -- query "Volume > 2 * Avg Volume 20D AND Return 1M > 10" --universe midcap150 --sort "Return 1M" --limit 10
+npm run screen -- query "Price to Earning < Industry PE AND ROCE > 15 AND Close > DMA 200"      # needs fundamentals
 ```
 
 - [docs/FIELDS.md](docs/FIELDS.md) lists every field with its other names, its unit and whether it has data yet.
 - [docs/API.md](docs/API.md#the-query-language) explains the language.
-- [docs/PREBUILT_SCREENS.md](docs/PREBUILT_SCREENS.md) has ten ready-made queries. Four of them wait for fundamentals.
+- [docs/PREBUILT_SCREENS.md](docs/PREBUILT_SCREENS.md) has eleven ready-made queries. Five of them need fundamentals.
 
 Queries and all other screens read the local database and never call NSE. Each result says how many stocks could not be
 tested, and why. The other screens are:
@@ -106,6 +118,7 @@ npm run sync -- status                # how complete the database is
 npm run sync -- budget                # calls needed for each universe
 npm run sync -- crosscheck            # compare 52-week ranges with NSE's live feed (about 50 calls)
 npm run constituents -- status        # counts and overlaps of the index lists
+npm run fundamentals -- coverage      # how many stocks have fundamentals, for each field and universe
 npm run nse -- snapshot RELIANCE      # one stock straight from NSE, with a live price; also sector-rank, top-stocks "Nifty Bank"
 npm run discover                      # ask NSE for its tools again and rebuild docs/NSE_MCP_TOOLS.md
 ```
@@ -116,15 +129,16 @@ keep the database elsewhere.
 ## How it fits together
 
 ```
-nse-bhavcopy (end of day)   cm-market (live, 1-3 min late)        NSE's index lists (CSV)
-             \                 /                                            |
-              src/mcp         one call every 3 s, budget, retries, log      |
-                  |                                                         |
-              src/providers   PriceProvider: NseMcpProvider           src/universe
-                  |                                                         |
-              src/sync        backfill and daily update                     |
-                  |                                                         |
-              SQLite          raw prices, adjustments, indicators, members with history, saved screens, call log
+nse-bhavcopy (end of day)   cm-market (live, 1-3 min late)     NSE's index lists (CSV)     Screener.in export (CSV)
+             \                 /                                         |                          |
+              src/mcp         one call every 3 s, budget, retries, log   |                          |
+                  |                                                      |                          |
+              src/providers   PriceProvider: NseMcpProvider        src/universe      FundamentalProvider: ScreenerCsv
+                  |                                                      |                          |
+              src/sync        backfill and daily update                  |                   src/fundamentals
+                  |                                                      |                          |
+              SQLite          raw prices, adjustments, indicators, members with history, fundamentals as dated
+                  |           snapshots, saved screens, call log
                   |
               src/screen      queries, ranking and breadth; reads only the database  <--  src/query, from text to tree
                /      \
@@ -146,6 +160,8 @@ nse-bhavcopy (end of day)   cm-market (live, 1-3 min late)        NSE's index li
 - **Index members keep their history** from the first import on, and the database refuses to erase it. Stocks that leave
   are still kept up to date. For days before that import, only today's members are known, so any result for them is
   survivorship-biased. Every API answer with market data says so, with the date.
+- **Fundamentals keep their own date.** Every import is a snapshot beside the earlier ones. Screens use the newest alone and
+  say when it was made. A company that is not recognised with certainty is left out until someone has decided.
 - **What is wrong with the data is written down** in [docs/DATA_ISSUES.md](docs/DATA_ISSUES.md) after every sync.
   End-of-day prices are the source of truth; where the live feed disagrees, it is only noted.
 
@@ -177,5 +193,5 @@ claude mcp add --transport http cm-market https://mcp.nseindia.in/cmmkt/mcp
 - Stock prices go back to 27 December 2021, index values only to 7 October 2024.
 - Sessions held on a weekend are missing from NSE's history: seven since December 2021, the last two on 1 February and
   8 November 2026. A 52-week high or low set on such a day is not known.
-- No fundamentals. Those will come from a CSV you export from Screener.in; the import is planned for phase 5. Queries on
-  them are understood and can be saved, but running one gives the error FIELD_NOT_AVAILABLE.
+- NSE has no fundamentals. They come from the CSV that you export from Screener.in, and are as old as that. Before the first
+  import, queries on them are understood and can be saved, but running one gives the error FIELD_NOT_AVAILABLE.

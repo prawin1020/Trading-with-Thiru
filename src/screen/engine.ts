@@ -3,8 +3,11 @@ import { NotReadyError, snapshot, type Db, type Queries } from '../db/client.ts'
 import { Prisma } from '../db/generated/client.ts';
 import { addMonths, type IsoDate } from '../market/dates.ts';
 import { sectorOf } from '../market/sectors.ts';
+import { FIELDS } from '../query/fields.ts';
+import { partsOf } from '../query/formulas.ts';
 import type { ParsedQuery } from '../query/parser.ts';
-import { columnOf, compile, indicesIn, STOCKS, storedName } from './compile.ts';
+import { columnOf, compile, indicesIn, isMember, STOCKS, storedName } from './compile.ts';
+import { flagsOf, newestImport, whyNotInExport, type Imported } from './fundamentals.ts';
 import { describeAdjustment } from './history.ts';
 import { daysWithoutPrice, liveFeedNotes, whyNoFigures } from './members.ts';
 import { isInUniverse, membersKnownSince, type Universe } from './universe.ts';
@@ -64,11 +67,15 @@ export interface ScreenResult {
     stale: number;
     /** For each field of the query, how many stocks were left out because they lack it. One stock can count under several. */
     missing: Record<string, number>;
+    /** The same counts divided by reason, such as "not in Nifty 500 export" and "field blank in export". */
+    missingReasons: Record<string, Record<string, number>>;
     /** Stocks for which a formula in the query has no result, such as a division by zero. */
     noResult: number;
     details: Exclusion[];
   };
   membersKnownSince: IsoDate;
+  /** The export that all fundamental figures are from. Null: none was imported yet. */
+  fundamentals: Imported | null;
   warnings: string[];
 }
 
@@ -90,7 +97,9 @@ export async function screenStocks(db: Queries, { query, universe, columns, sort
   const knownSince = await membersKnownSince(db, universe);
 
   const needed = [...new Set(query.fields.map((use) => use.field.name))];
-  const stocks = await readStocks(db, query, universe, [...new Set([...needed, ...columns, sort.field])], day);
+  const shownFields = [...new Set([...columns, ...needed, sort.field])];
+  const imported = await newestImport(db);
+  const stocks = await readStocks(db, query, universe, [...new Set([...shownFields, ...needed.flatMap(partsOf)])], day, imported);
   const lacks = (stock: Stock) => needed.filter((name) => stock.values[name] === null);
 
   const staleOnes = includeStale ? [] : stocks.filter((stock) => stock.stale);
@@ -102,7 +111,9 @@ export async function screenStocks(db: Queries, { query, universe, columns, sort
   const matching = tested.filter((stock) => stock.matches).sort(comparing(sort));
   const shown = matching.slice(offset, offset + limit);
   const why = await whyNoFigures(db, day);
-  const notes = await findNotes(db, shown, [...new Set([...columns, ...needed, sort.field])], why);
+  const notes = await findNotes(db, shown, shownFields, why, imported);
+  const suspicious = await flagsOf(db, imported, matching.map(({ symbol }) => symbol), needed);
+  const whyBlank = (stock: Stock, field: string) => reasonFor(stock, field, imported);
 
   const staleMatches = matching.filter((stock) => stock.stale).length;
   return {
@@ -122,15 +133,22 @@ export async function screenStocks(db: Queries, { query, universe, columns, sort
     excluded: {
       stale: staleOnes.length,
       missing: Object.fromEntries(needed.map((name) => [name, incomplete.filter((stock) => lacks(stock).includes(name)).length] as const).filter(([, count]) => count > 0)),
+      missingReasons: Object.fromEntries(needed.flatMap((name) => {
+        const without = incomplete.filter((stock) => lacks(stock).includes(name));
+        return without.length > 0 ? [[name, Object.fromEntries([...Map.groupBy(without, (stock) => whyBlank(stock, name))].map(([reason, same]) => [reason, same.length]))]] : [];
+      })),
       noResult: withoutResult.length,
       details: grouped([
         ...staleOnes.map((stock) => ({ stock, reason: `STALE: ${why(stock.symbol)}` })),
-        ...incomplete.map((stock) => ({ stock, reason: whyMissing(stock, lacks(stock)) })),
+        ...incomplete.map((stock) => ({ stock, reason: whyMissing(lacks(stock), (field) => whyBlank(stock, field)) })),
         ...withoutResult.map((stock) => ({ stock, reason: 'A formula in the query has no result for it, such as a division by zero' })),
       ]),
     },
     membersKnownSince: knownSince,
+    fundamentals: imported,
     warnings: [
+      ...warnAboutFundamentals(imported, shownFields, day),
+      ...(suspicious.size > 0 ? [`${count(suspicious.size, 'row')} of ${matching.length} with a figure that looks wrong. The notes say which`] : []),
       ...warnAboutAge(day, now),
       ...(staleOnes.length > 0 ? [`${count(staleOnes.length, 'stock')} of ${stocks.length} left out as STALE. Include stale stocks to see them, each with its own date`] : []),
       ...(staleMatches > 0 ? [`${count(staleMatches, 'row')} of ${matching.length} STALE. Their figures are from older days, so this order compares prices of different days`] : []),
@@ -148,23 +166,30 @@ interface Stock {
   historyFrom: IsoDate | null;
   unadjustedFields: string[];
   unadjustedReason: string | null;
+  /** Whether the newest export has figures for it, and whether it is meant to. */
+  hasRow: boolean;
+  inScope: boolean;
   /** Null if that depends on a figure the stock lacks. */
   matches: boolean | null;
   values: Record<string, FieldValue>;
 }
 
 /** Every stock of the universe, in the order of the symbols. */
-async function readStocks(db: Queries, query: ParsedQuery, universe: Universe, fields: string[], day: IsoDate): Promise<Stock[]> {
+async function readStocks(db: Queries, query: ParsedQuery, universe: Universe, fields: string[], day: IsoDate, imported: Imported | null): Promise<Stock[]> {
   const columns = fields.map((name, i) => Prisma.sql`${columnOf(name)} AS ${Prisma.raw(`value_${i}`)}`);
-  type Row = Omit<Stock, 'stale' | 'unadjustedFields' | 'matches' | 'values'> & { unadjustedFields: string | null; matches: bigint | null } & Record<`value_${number}`, number | string | null>;
+  type Row = Omit<Stock, 'stale' | 'unadjustedFields' | 'hasRow' | 'inScope' | 'matches' | 'values'> & { unadjustedFields: string | null; hasRow: bigint; inScope: bigint; matches: bigint | null } & Record<`value_${number}`, number | string | null>;
   const rows = await db.$queryRaw<Row[]>`
     SELECT s.symbol, s.name AS company, s.industry, i.date AS asOf, i.history_from AS historyFrom, i.unadjusted_fields AS unadjustedFields,
-      i.unadjusted_reason AS unadjustedReason, ${compile(query.ast)} AS matches, ${Prisma.join(columns)}
+      i.unadjusted_reason AS unadjustedReason, ${compile(query.ast)} AS matches, ${Prisma.join(columns)},
+      EXISTS (SELECT 1 FROM fundamental_rows r WHERE r.snapshot_id = ${imported?.id ?? null} AND r.symbol = s.symbol AND r.status = 'matched') AS hasRow,
+      ${imported?.scope ? isMember([imported.scope]) : Prisma.sql`1`} AS inScope
     ${STOCKS}
     WHERE ${isInUniverse(universe)}
     ORDER BY s.symbol`;
-  return rows.map(({ symbol, company, industry, asOf, historyFrom, unadjustedFields, unadjustedReason, matches, ...rest }) => ({
+  return rows.map(({ symbol, company, industry, asOf, historyFrom, unadjustedFields, unadjustedReason, hasRow, inScope, matches, ...rest }) => ({
     symbol, company, industry, asOf, historyFrom, unadjustedReason,
+    hasRow: hasRow === 1n,
+    inScope: inScope === 1n,
     stale: asOf === null || asOf < day,
     unadjustedFields: unadjustedFields?.split(',') ?? [],
     matches: matches === null ? null : Number(matches) === 1,
@@ -198,15 +223,21 @@ function comparing({ field, direction }: Sort): (a: Stock, b: Stock) => number {
   };
 }
 
-const isUnadjusted = ({ unadjustedFields }: Stock) => (field: string) => unadjustedFields.includes(storedName(field)!);
+const isUnadjusted = ({ unadjustedFields }: Stock) => (field: string) => partsOf(field).some((part) => unadjustedFields.includes(storedName(part)!));
+const fundamental = new Set(FIELDS.filter(({ source }) => source === 'Fundamental').map(({ name }) => name));
 
-function whyMissing(stock: Stock, fields: string[]): string {
-  const unadjusted = fields.filter(isUnadjusted(stock));
-  const others = fields.filter((field) => !unadjusted.includes(field));
-  return [
-    ...(unadjusted.length > 0 ? [`UNADJUSTED: ${stock.unadjustedReason}, so there is no ${unadjusted.join(', ')}`] : []),
-    ...(others.length > 0 ? [`No ${others.join(', ')}: ${stock.asOf === null ? 'there are no prices for it' : 'the stock or the database has too little history for it'}`] : []),
-  ].join('. ');
+/** Why a stock has no value for a field. */
+function reasonFor(stock: Stock, field: string, imported: Imported | null): string {
+  if (isUnadjusted(stock)(field)) return `UNADJUSTED: ${stock.unadjustedReason}`;
+  const blank = partsOf(field).filter((part) => stock.values[part] === null);
+  if (blank.length === 0) return 'its formula divides by zero';
+  if (imported && blank.some((part) => fundamental.has(part))) return whyNotInExport(stock, imported.scope);
+  return stock.asOf === null ? 'there are no prices for it' : 'the stock or the database has too little history for it';
+}
+
+/** The same for all that it lacks, in one sentence for each reason. */
+function whyMissing(fields: string[], why: (field: string) => string): string {
+  return [...Map.groupBy(fields, why)].map(([reason, names]) => (reason.startsWith('UNADJUSTED') ? `${reason}, so there is no ${names.join(', ')}` : `No ${names.join(', ')}: ${reason}`)).join('. ');
 }
 
 function grouped(entries: { stock: Stock; reason: string }[]): Exclusion[] {
@@ -217,8 +248,9 @@ function grouped(entries: { stock: Stock; reason: string }[]): Exclusion[] {
 }
 
 /** What limits the figures of each stock, for the fields in question. */
-async function findNotes(db: Queries, stocks: Stock[], fields: string[], why: (symbol: string) => string): Promise<Map<Stock, string[]>> {
-  const notes = new Map(stocks.map((stock) => [stock, stock.stale ? [`STALE: ${why(stock.symbol)}`] : []]));
+async function findNotes(db: Queries, stocks: Stock[], fields: string[], why: (symbol: string) => string, imported: Imported | null): Promise<Map<Stock, string[]>> {
+  const flags = await flagsOf(db, imported, stocks.map(({ symbol }) => symbol), fields);
+  const notes = new Map(stocks.map((stock) => [stock, [...(stock.stale ? [`STALE: ${why(stock.symbol)}`] : []), ...(flags.get(stock.symbol) ?? [])]]));
   if (fields.some((name) => name.includes('52w'))) {
     const disagreements = await liveFeedNotes(db, stocks.map(({ symbol }) => symbol));
     for (const [asOf, sameDay] of Map.groupBy(stocks, (stock) => stock.asOf)) {
@@ -243,6 +275,17 @@ async function findNotes(db: Queries, stocks: Stock[], fields: string[], why: (s
     if (blank.length > 0) notes.get(stock)!.push(`UNADJUSTED: ${stock.unadjustedReason}, so there is no ${blank.join(', ')}`);
   }
   return notes;
+}
+
+/** What to know about the export behind the figures, if any of them is from it. */
+function warnAboutFundamentals(imported: Imported | null, fields: string[], day: IsoDate): string[] {
+  if (!imported || !fields.some((name) => fundamental.has(name))) return [];
+  const unverified = fields.filter((name) => FIELDS.some((field) => field.name === name && field.label === 'not verified'));
+  return [
+    ...(imported.synthetic ? ['SYNTHETIC FIXTURE: the fundamentals are made up. Do not use them for decisions'] : []),
+    ...(imported.asOf < addMonths(day, -3) ? [`The fundamentals are from ${imported.asOf}, more than three months before the prices. Companies have reported a quarter since`] : []),
+    ...(unverified.length > 0 ? [`What Screener means by ${unverified.join(' and ')} is not verified`] : []),
+  ];
 }
 
 /** A holiday also looks like a day that is missing, since NSE's tools have no calendar. */

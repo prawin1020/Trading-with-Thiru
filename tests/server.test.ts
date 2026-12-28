@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it, onTestFinished } from 'vitest';
+import { FIELDS } from '../src/query/fields.ts';
 import { addStocks, addTradingDays, TODAY, YESTERDAY } from './screen-fixture.ts';
 import { temporaryDirectory, testDatabase } from './test-database.ts';
 import { startServer } from './web-server.ts';
@@ -24,7 +25,7 @@ it('the built server has every endpoint, and needs no network for them', { timeo
   expect(await send('POST', '/api/screen?include_stale=true', { query: 'Close > DMA 200' })).toMatchObject({ status: 200, json: { total_matched: 2, rows: [{ stale: false }, { symbol: 'BEHIND', stale: true, as_of_date: YESTERDAY }] } });
   expect(await send('POST', '/api/screen', { query: 'ROCE > 22' })).toMatchObject({ status: 422, json: { errors: [{ code: 'FIELD_NOT_AVAILABLE' }] } });
   expect(await send('POST', '/api/screen/validate', { query: 'ROCEE > 22' })).toMatchObject({ status: 200, json: { valid: false, errors: [{ suggestion: 'Did you mean ROCE?' }] } });
-  expect(await send('GET', '/api/fields')).toMatchObject({ status: 200, json: { fields: { length: 61 } } });
+  expect(await send('GET', '/api/fields')).toMatchObject({ status: 200, json: { fields: { length: FIELDS.length } } });
   expect(await send('GET', '/api/universes')).toMatchObject({ status: 200, json: { universes: { 3: { id: 'nifty500', stocks: 4, stale: 1 } } } });
   expect(await send('GET', '/api/sector-leaders?top=3')).toMatchObject({ status: 200, json: { top: 3, sectors: [], not_ranked: { length: 11 } } });
 

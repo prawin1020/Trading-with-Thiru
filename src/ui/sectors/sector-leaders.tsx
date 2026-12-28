@@ -104,7 +104,7 @@ function Ranking({ leaders, universes, go }: { leaders: SectorLeadersAnswer; uni
     },
     percent('distance', '% from 52w High', 132),
     { id: 'high', title: '52w High on', width: 108, align: 'right', cell: ({ high_52w_on }) => formatDate(high_52w_on) },
-    { id: 'close', title: 'Close', width: 104, align: 'right', cell: ({ values }) => formatValue(values.Close ?? null, { name: 'Close', unit: 'price' }) },
+    { id: 'close', title: 'Close', width: 104, align: 'right', cell: ({ values }) => formatValue(values.Close ?? null, { unit: 'price' }) },
     percent('1d', 'Return 1D'),
     percent('1m', 'Return 1M'),
     percent('3m', 'Return 3M'),

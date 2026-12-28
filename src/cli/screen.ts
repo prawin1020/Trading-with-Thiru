@@ -14,14 +14,14 @@ import { newestDay } from '../db/calendar.ts';
 import { openDatabase, type Db } from '../db/client.ts';
 import { addMonths, type IsoDate } from '../market/dates.ts';
 import { findSector, LEADER_SECTORS } from '../market/sectors.ts';
-import { FIELDS, type Field } from '../query/fields.ts';
+import { FIELDS, signOf, type FieldDefinition } from '../query/fields.ts';
 import { DEFAULT_SORT, runScreen, type FieldValue } from '../screen/engine.ts';
 import { daysWithoutPrice, membersByDistanceFromHigh, whyNoFigures, type LeftOut, type Members } from '../screen/members.ts';
 import { readScreen, type Problem, type ScreenTexts } from '../screen/request.ts';
 import { breadth, rankSectors, sectorLeaders, type IndexStanding, type SectorView } from '../screen/sectors.ts';
 import { priceSources } from '../screen/sources.ts';
 import { loadVocabulary } from '../screen/vocabulary.ts';
-import { day, DISCLAIMER, moment, pct, price, table } from './format.ts';
+import { day, DISCLAIMER, moment, pct, price, SYNTHETIC, table } from './format.ts';
 import { run, UsageError } from './run.ts';
 
 const { values: options, positionals } = parseArgs({
@@ -130,9 +130,12 @@ async function printQuery(db: Db, today: IsoDate, texts: ScreenTexts, limit: num
   const problems = read.ok ? read.screen.unavailable : read.problems;
   if (!read.ok || problems.length > 0) throw new Error(problems.map((problem) => explain(problem, texts.query)).join('\n'));
   const { query, universe, columns, sort } = read.screen;
-  const { rows, matched, tested, stocks, excluded, warnings } = await runScreen(db, { query, universe, columns, sort, limit, offset: 0, includeStale }, Date.now());
+  const { rows, matched, tested, stocks, excluded, fundamentals, warnings } = await runScreen(db, { query, universe, columns, sort, limit, offset: 0, includeStale }, Date.now());
 
   console.log(`Query: ${query.canonical}\nUniverse: ${universe.name}, ${stocks} stocks   [EOD ${day(today)}]\n`);
+  if (fundamentals && [...query.fields.map((use) => use.field.name), ...columns].some((name) => FIELDS.some((field) => field.name === name && field.source === 'Fundamental'))) {
+    console.log(`Fundamentals: ${fundamentals.source} of ${day(fundamentals.asOf)}, ${fundamentals.stocks} stocks${fundamentals.synthetic ? `\n${SYNTHETIC}` : ''}\n`);
+  }
   const order = `by ${sort.field}, ${sort.direction === 'desc' ? 'highest' : 'lowest'} first`;
   console.log(`${matched} of ${tested} stocks tested match${matched > rows.length ? `. The first ${rows.length} ${order}` : matched > 0 ? `, ${order}` : ''}${matched > 0 ? ':\n' : '.'}`);
   if (rows.length > 0) {
@@ -143,7 +146,7 @@ async function printQuery(db: Db, today: IsoDate, texts: ScreenTexts, limit: num
       rows.map((row, i) => [
         String(i + 1), row.symbol, row.sector ?? '',
         ...(includeStale ? [`${row.asOf ? day(row.asOf) : 'n/a'}${row.stale ? ' STALE' : ''}`] : []),
-        ...fields.map((field) => show(row.values[field.name]!, field.unit)),
+        ...fields.map((field) => show(row.values[field.name]!, field)),
       ]),
     ));
   }
@@ -159,11 +162,11 @@ function explain({ in: part, message, position, length, suggestion }: Problem, q
   return `${message}\n  ${query.replace(/\s/g, ' ')}\n  ${' '.repeat(position)}${'^'.repeat(Math.max(length, 1))}\n  ${suggestion}`;
 }
 
-function show(value: FieldValue, unit: Field['unit']): string {
+function show(value: FieldValue, field: FieldDefinition): string {
   if (typeof value !== 'number') return value === null ? 'n/a' : [value].flat().join(', ');
-  if (unit === '%') return pct(value);
-  if (unit === 'shares') return value.toLocaleString('en-IN', { maximumFractionDigits: 0 });
-  return unit === 'price' ? price(value) : value.toFixed(unit === 'x' ? 2 : 1);
+  if (field.unit === '%') return signOf(field) ? pct(value) : value.toFixed(2);
+  if (field.unit === 'shares') return value.toLocaleString('en-IN', { maximumFractionDigits: 0 });
+  return field.unit === '0-100' ? value.toFixed(1) : price(value);
 }
 
 async function printStock(db: Db, today: IsoDate): Promise<OneStock> {

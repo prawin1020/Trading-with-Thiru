@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { copyFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
@@ -9,6 +9,7 @@ import { runBackfill } from '../src/sync/backfill.ts';
 import { indicesWithHistory } from '../src/sync/config.ts';
 import { planBackfill, type WorkItem } from '../src/sync/plan.ts';
 import { extendCoverage, recordIssues, saveIndexBars } from '../src/sync/store.ts';
+import { importLists } from '../src/universe/constituents.ts';
 import { fakeProvider, indexBars, stockBars, weekdays } from './fake-provider.ts';
 import { setMembers } from './test-database.ts';
 
@@ -16,14 +17,20 @@ import { setMembers } from './test-database.ts';
 const TODAY = '2026-12-24';
 const DAYS = weekdays(addMonths(TODAY, -14), TODAY);
 const dir = mkdtempSync(join(tmpdir(), 'india-screener-cli-'));
-const [filled, empty, forgotten] = [join(dir, 'filled.db'), join(dir, 'empty.db'), join(dir, 'forgotten.db')];
+const [filled, empty, forgotten, named] = [join(dir, 'filled.db'), join(dir, 'empty.db'), join(dir, 'forgotten.db'), join(dir, 'named.db')];
 afterAll(() => rmSync(dir, { recursive: true }));
 
 beforeAll(async () => {
-  for (const file of [filled, empty, forgotten]) copyFileSync(inject('emptyDatabase'), file);
+  for (const file of [filled, empty, forgotten, named]) copyFileSync(inject('emptyDatabase'), file);
   const old = await openDatabase(`file:${forgotten}`);
   await saveIndexBars(old, indexBars('Nifty 50', ['2024-10-07'], () => 25_000), 'fake', { from: '2024-10-07', to: '2024-10-07' });
   await old.$disconnect();
+
+  const withNames = await openDatabase(`file:${named}`);
+  const members = Object.entries({ COALINDIA: 'Coal India Ltd.', CHAMBLFERT: 'Chambal Fertilizers & Chemicals Ltd.', SUNTV: 'Sun TV Network Ltd.', TCS: 'Tata Consultancy Services Ltd.', TECHM: 'Tech Mahindra Ltd.' }).map(([symbol, name]) => ({ symbol, name, industry: 'Testing', isin: `INE${symbol}` }));
+  await importLists(withNames, [{ index: 'Nifty 500', asOf: TODAY, members }]);
+  await saveIndexBars(withNames, indexBars('Nifty 50', [TODAY], () => 25_000), 'fake', { from: TODAY, to: TODAY });
+  await withNames.$disconnect();
 
   const db = await openDatabase(`file:${filled}`);
   await setMembers(db, { 'Nifty Media': ['LEFT', 'TINY'] }, '2026-12-01');
@@ -121,7 +128,7 @@ describe.concurrent('npm run screen', () => {
 
   it('query: points at the mistake', async ({ expect }) => {
     expect(await command('screen', ['query', 'Close > 5 AND ROCEE > 22'])).toEqual({ code: 1, output: 'Error: Unknown field "ROCEE".\n  Close > 5 AND ROCEE > 22\n                ^^^^^\n  Did you mean ROCE?\n' });
-    expect(await command('screen', ['query', 'ROCE > 22'])).toEqual({ code: 1, output: expect.stringContaining('FIELD_NOT_AVAILABLE: ROCE (fundamentals not loaded, Phase 5)') });
+    expect(await command('screen', ['query', 'ROCE > 22'])).toEqual({ code: 1, output: expect.stringContaining('FIELD_NOT_AVAILABLE: ROCE (no fundamentals imported yet)') });
     expect(await command('screen', ['query', 'Close > 5', '--universe', 'nifty5', '--sort', 'Clse'])).toEqual({ code: 1, output: 'Error: Unknown universe "nifty5". Did you mean nifty50 or nifty500?\nUnknown field "Clse". Did you mean Close?\n' });
     expect(await command('screen', ['query', 'Close > 5', '--limit', '0'])).toEqual({ code: 2, output: expect.stringContaining('Usage:') });
   });
@@ -185,6 +192,64 @@ describe.concurrent('npm run sync', () => {
 
   it('backfill: wants index lists first', async ({ expect }) => {
     expect(await command('sync', ['backfill'], empty)).toEqual({ code: 1, output: expect.stringContaining('npm run constituents -- import') });
+  });
+});
+
+describe('npm run fundamentals', () => {
+  const fixture = (name: string) => `data/fundamentals/fixtures/${name}`;
+  const map = join(dir, 'symbol_map.csv'); // unmatched.csv is written beside it, and not into the real folder.
+  const importing = (file: string, ...more: string[]) => command('fundamentals', ['import', fixture(file), '--map', map, ...more], named);
+
+  it('import: wants to be told the day, and refuses made-up figures', async () => {
+    const [noDay, wrongDay, madeUp, noFile, noUniverse] = await Promise.all([
+      importing('screener_sample_10.csv'), importing('screener_sample_10.csv', '--as-of', '2999-01-01'), importing('synthetic_30.csv', '--as-of', TODAY), command('fundamentals', ['import', 'nothing.csv', '--as-of', TODAY], named), importing('screener_sample_10.csv', '--as-of', TODAY, '--scope', 'nifty5'),
+    ]);
+    for (const answer of [noDay, wrongDay]) expect(answer).toEqual({ code: 2, output: expect.stringContaining('--as-of takes the day on which the file was exported') });
+    expect(madeUp).toEqual({ code: 1, output: 'Error: synthetic_30.csv says that its figures are SYNTHETIC, so it is not imported. For a test, repeat the command with --allow-synthetic, on a copy of the database\n' });
+    expect(noFile).toEqual({ code: 1, output: expect.stringContaining('nothing.csv cannot be used: ENOENT') });
+    expect(noUniverse).toEqual({ code: 2, output: expect.stringContaining('Unknown universe "nifty5" for --scope') });
+    expect(await command('fundamentals', ['status'], named)).toEqual({ code: 0, output: expect.stringMatching(/^No fundamentals have been imported yet/) });
+  });
+
+  it('import: reports each of the ten real rows, and stores nothing in a dry run', async () => {
+    const { code, output } = await importing('screener_sample_10.csv', '--as-of', TODAY, '--dry-run');
+    expect(code).toBe(0);
+    expect(output).toContain('screener_sample_10.csv, exported on 24 Dec 2026: 10 companies, 12 columns\nCompanies are found by: name only, since the file has no NSE code and no ISIN');
+    expect(output).toMatch(/\nQtr Profit Var +YOY Quarterly profit growth\n/);
+    expect(output).toMatch(/\nMatched +3 +Their figures are used\nNeeds review +0 .*\nUnmatched +7 +Nothing fits\nOutside +0 /);
+    for (const [name, result] of [['Coal India', 'matched +COALINDIA +same name'], ['Chambal Fert\\.', 'matched +CHAMBLFERT +shortened name'], ['Sun TV Network', 'matched +SUNTV +same name'], ['Taparia Tools', "unmatched +no company of NSE's index lists"]]) expect(output).toMatch(new RegExp(`\\n +\\d+ +${name} +${result}`));
+    expect(output).toContain('Taparia Tools: Price to Earning is 0.1, and below 1 is hardly possible');
+    expect(output).toContain('Taparia Tools: Dividend yield is 415.9, and above 20 is hardly possible');
+    expect(output).toContain('Without a line in the file: 2 of 5 stocks of the Nifty 500\n  TCS, TECHM');
+    expect(output).toContain('7 to look at are in ');
+    expect(readFileSync(join(dir, 'unmatched.csv'), 'utf8').split('\n')).toContain("Taparia Tools,,unmatched,11,,no company of NSE's index lists has a name like this");
+    expect(output).toContain('Nothing was stored, because of --dry-run.');
+    expect((await command('fundamentals', ['status'], named)).output).toContain('No fundamentals have been imported yet');
+  });
+
+  it('import, coverage, a query, status and remove: every one says that the figures are made up', async () => {
+    const imported = await importing('synthetic_30.csv', '--as-of', TODAY, '--allow-synthetic');
+    expect(imported.code).toBe(0);
+    expect(imported.output).toMatch(/^SYNTHETIC FIXTURE: these figures are made up/);
+    expect(imported.output).toContain('Companies are found by: NSE code (column "NSE Code"), then ISIN (column "ISIN Code")');
+    expect(imported.output).toContain('TECHM: The export calls it "Wipro", but TECHM is Tech Mahindra Ltd.');
+    expect(imported.output).toContain('Stored as import 1. Screens use it from now on.\nPre-built screens that can run in full: 11 of 11');
+
+    const [coverage, status, query] = await Promise.all([command('fundamentals', ['coverage'], named), command('fundamentals', ['status'], named), command('screen', ['query', 'Price to Earning < 1 AND ROCE > 5', '--columns', 'PE, ROCE'], named)]);
+    expect(coverage.output).toMatch(/^SYNTHETIC FIXTURE.*\nWhat follows shows how the report works\. It is not the coverage of real fundamentals\./);
+    expect(coverage.output).toMatch(/\nROCE +3 of 5 +60\.0 +below 80%, so screens on it leave out many stocks\n/);
+    expect(coverage.output).toMatch(/\nNifty 500 +5 +3 +60\.0 +CHAMBLFERT, SUNTV\n/);
+    expect(status.output).toMatch(/\n +1 +24 Dec 2026 +3 +Nifty 500 +synthetic_30\.csv .* used by the screens, SYNTHETIC FIXTURE\n/);
+    expect(query.output).toContain('Fundamentals: Screener.in CSV export of 24 Dec 2026, 3 stocks\nSYNTHETIC FIXTURE: these figures are made up.');
+
+    expect(await command('fundamentals', ['remove', '1'], named)).toEqual({ code: 0, output: expect.stringContaining('Import 1 is gone. There are no fundamentals left') });
+    expect(await command('fundamentals', ['remove', '1'], named)).toEqual({ code: 1, output: expect.stringContaining('There is no import 1.') });
+    expect(await command('fundamentals', ['coverage'], named)).toEqual({ code: 1, output: expect.stringContaining('No fundamentals have been imported yet') });
+  });
+
+  it('shows how to use it', async () => {
+    const answers = await Promise.all([[], ['import'], ['status', 'x'], ['delete', '1']].map((args) => command('fundamentals', args, named)));
+    for (const answer of answers) expect(answer).toEqual({ code: 2, output: expect.stringMatching(/^Usage:\n {2}npm run fundamentals -- import <file> --as-of/) });
   });
 });
 

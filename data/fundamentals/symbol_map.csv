@@ -1,0 +1,3 @@
+# What a person decided about companies that the importer could not place. Lines from unmatched.csv can be copied here as they are.
+# The first column is the name or the NSE code as it stands in the export. The second is the NSE symbol, or - to leave the company out.
+In the export,NSE symbol

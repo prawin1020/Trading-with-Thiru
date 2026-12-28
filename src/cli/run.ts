@@ -5,6 +5,10 @@ export class UsageError extends Error {
 
 /** Runs a command and turns whatever it throws into one readable line and a failing exit code. */
 export async function run(command: () => Promise<void>): Promise<void> {
+  // With `| head` the reader leaves early. The command still has to finish what it is doing.
+  process.stdout.on('error', (error: NodeJS.ErrnoException) => {
+    if (error.code !== 'EPIPE') throw error;
+  });
   try {
     await command();
   } catch (error) {

@@ -38,9 +38,12 @@ export function useColumns({ query, columns, sort }: Pick<ScreenState, 'query' |
   const isRead = query.trim() === '' || isUnread || answer?.query === query; // If it cannot be read, the screen itself will say why.
   const tested = [...(answer?.ast ? fieldsIn(answer.ast) : []), ...(sort ? [sort.field] : [])];
   // A field without data would only repeat the refusal that the query gets anyway.
-  const usable = (name: string) => !FIRST_COLUMNS.includes(name) && known?.fields.some((field) => field.name === name && field.available_now);
+  const usable = tested.flatMap((name) => known?.fields.find((field) => field.name === name && field.available_now && !FIRST_COLUMNS.includes(name)) ?? []);
+  // What a query asks of a company comes first, or it would stand beyond the edge of the screen.
+  const [close, ...others] = DEFAULT_COLUMNS as [string, ...string[]];
+  const usual = [close, ...usable.filter(({ source }) => source === 'Fundamental').map(({ name }) => name), ...others];
   return {
-    shown: columns ?? (isRead && (known || hasNoFields) ? [...new Set([...(own ?? DEFAULT_COLUMNS), ...tested.filter(usable)])] : undefined),
+    shown: columns ?? (isRead && (known || hasNoFields) ? [...new Set([...(own ?? usual), ...usable.map(({ name }) => name)])] : undefined),
     areChosen: columns !== null || own !== null,
     remember: (chosen) => store(chosen && chosen.join(',')),
   };

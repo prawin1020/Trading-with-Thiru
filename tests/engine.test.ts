@@ -12,7 +12,7 @@ import { compare, field, isIn, num, randomNumbers, randomQueries, text, vocabula
 import { addStocks, addTradingDays, evaluate, parse, PROPERTIES, screen, symbols, TODAY, trendOfPhase2, YESTERDAY, type Figures, type TestStock } from './screen-fixture.ts';
 import { setMembers, testDatabase } from './test-database.ts';
 
-const available = FIELDS.filter(({ availableNow }) => availableNow);
+const available = FIELDS.filter(({ available }) => available === 'true');
 
 async function database(stocks: Record<string, TestStock>): Promise<Db> {
   const db = await testDatabase();
@@ -73,7 +73,7 @@ describe('the meaning of a query', () => {
       const ast = next();
       const used = fieldsOf(ast);
       if (print(ast).depth > LIMITS.depth || used.length === 0) continue;
-      const uses = used.map((name) => ({ field: FIELDS.find((one) => one.name === name)!, position: 0, length: 0 }));
+      const uses = used.map((name) => ({ field: vocabulary.fields.get(name)!, position: 0, length: 0 }));
       const needsUnloadedList = JSON.stringify(ast).includes('Nifty Financial Services 25/50');
       if (needsUnloadedList) continue;
       const result = await screen(db, { ast, canonical: '', fields: uses }, { sort: { field: 'Symbol', direction: 'asc' } });
@@ -225,6 +225,10 @@ describe('stocks that are left out', () => {
     expect(result.excluded).toEqual({
       stale: 2,
       missing: { 'DMA 200': 2, '% from 52w High': 1 },
+      missingReasons: {
+        'DMA 200': { 'UNADJUSTED: Demerger on 2026-04-30': 1, 'the stock or the database has too little history for it': 1 },
+        '% from 52w High': { 'UNADJUSTED: Demerger on 2026-04-30': 1 },
+      },
       noResult: 0,
       details: [
         { reason: 'STALE: prices complete only up to 2026-12-23', stale: true, asOf: YESTERDAY, symbols: ['BEHIND'] },
@@ -423,7 +427,7 @@ describe('the SQL', () => {
   it('has no place for a field that is not in the list', async () => {
     const db = await database({ ONE: { figures: {} } });
     const query = await parse(db, 'Close > 5');
-    for (const name of ['close; DROP TABLE symbols', 'i.close', 'ROCE', 'constructor', '']) {
+    for (const name of ['close; DROP TABLE symbols', 'i.close', 'Turnover', 'constructor', '']) {
       expect(() => compile(compare(field(name), '>', num(1)))).toThrow(`There is no column for the field ${name}`);
       await expect(screen(db, query, { sort: { field: name, direction: 'desc' } })).rejects.toThrow('There is no column');
       await expect(screen(db, query, { columns: [name] })).rejects.toThrow('There is no column');

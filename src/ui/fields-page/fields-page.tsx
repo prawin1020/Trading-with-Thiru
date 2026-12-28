@@ -11,7 +11,7 @@ import { Badge, Button, Input } from '../kit/controls.tsx';
 import { CopyButton } from '../kit/copy-button.tsx';
 import { Refusal, SmallPrint } from '../results.tsx';
 
-const SOURCES: Record<string, string> = { DB: 'Local database', MCP: 'NSE, not stored', Fundamental: 'Company accounts' };
+const SOURCES: Record<string, string> = { DB: 'Local database', MCP: 'NSE, not stored', Fundamental: 'Screener.in export' };
 
 /** Everything a query can use, with an example for each. */
 export function FieldsPage() {
@@ -21,7 +21,7 @@ export function FieldsPage() {
   if (error) return <Refusal errors={errorsOf(error)} />;
   if (!data) return <TableSkeleton label="Loading the fields" />;
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
-  const found = data.fields.filter((field) => words.every((word) => [field.name, ...field.aliases, field.meaning].join(' ').toLowerCase().includes(word)));
+  const found = data.fields.filter((field) => words.every((word) => [field.name, ...field.aliases, field.meaning, field.formula, field.label].join(' ').toLowerCase().includes(word)));
   const available = data.fields.filter((field) => !field.unavailable_because).length;
   const head = 'sticky top-0 bg-surface px-3 py-2 font-medium border-b border-line-2';
   return (
@@ -82,6 +82,8 @@ function FieldRow({ field }: { field: FieldInfo }) {
     <tr>
       <td className={`${cell} w-64`}>
         <span className="font-medium">{field.name}</span>
+        {field.label && <Badge className="ml-1.5">{field.label}</Badge>}
+        {field.formula && <span className="block font-mono text-xs leading-5">= {field.formula}</span>}
         {field.meaning && <span className="block text-xs text-ink-2">{field.meaning.replaceAll('`', '')}</span>}
       </td>
       <td className={`${cell} w-60 text-ink-2`}>{field.aliases.join(', ')}</td>

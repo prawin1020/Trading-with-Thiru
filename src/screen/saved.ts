@@ -1,7 +1,7 @@
 import type { Db } from '../db/client.ts';
 import { Prisma, type SavedScreen } from '../db/generated/client.ts';
 import { fieldsIn, type Query } from '../query/ast.ts';
-import { FIELDS } from '../query/fields.ts';
+import type { Vocabulary } from '../query/parser.ts';
 import type { Sort } from './engine.ts';
 import type { Screen, ScreenTexts } from './request.ts';
 
@@ -33,10 +33,10 @@ export function toStore(texts: ScreenTexts, screen: Screen) {
   };
 }
 
-/** The fields of a stored screen that have no data yet, because of which it cannot run. */
-export function fieldsWithoutData({ ast, columns, sort }: StoredScreen): string[] {
+/** The fields of a stored screen that have no data at the moment, because of which it cannot run. */
+export function fieldsWithoutData({ ast, columns, sort }: StoredScreen, { fields }: Pick<Vocabulary, 'fields'>): string[] {
   const used = new Set([...fieldsIn(ast), ...(columns ?? []), ...(sort ? [sort.field] : [])]);
-  return [...used].filter((name) => !FIELDS.find((field) => field.name === name)?.availableNow);
+  return [...used].filter((name) => fields.get(name)?.missing !== null);
 }
 
 export const createScreen = async (db: Db, data: Prisma.SavedScreenCreateInput): Promise<StoredScreen> => typed(await db.savedScreen.create({ data }));

@@ -63,7 +63,7 @@ describe('the builder', () => {
     await build(page, 'Close > 1');
     await lines(page).getByRole('button', { name: 'Left side: Close' }).click();
     const list = page.getByRole('listbox', { name: 'Fields' });
-    expect(await list.getByRole('option', { name: 'ROCE Phase 5 fundamentals' }).getAttribute('aria-disabled')).toBe('true');
+    expect(await list.getByRole('option', { name: 'ROCE No fundamentals imported yet' }).getAttribute('aria-disabled')).toBe('true');
     await list.getByRole('option', { name: /^Sector/ }).click();
     const value = lines(page).getByRole('combobox', { name: 'Sector' });
     await value.selectOption({ label: 'Sector label: Healthcare' });

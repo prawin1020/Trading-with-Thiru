@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BrowserContextOptions, Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, type TestContext } from 'vitest';
+import { openDatabase, type Db } from '../src/db/client.ts';
 import { closeBrowser, openPage } from './browser.ts';
 import { demoMarket } from './demo-market.ts';
 import { temporaryDirectory } from './test-database.ts';
@@ -14,12 +15,17 @@ let address: string;
 export const at = (path = '/screener'): string => address + path;
 
 /** Starts the real server on the made-up market. All tests of a file share it, and one browser. */
-export function serveDemoMarket(): void {
+export function serveDemoMarket(prepare?: (db: Db) => Promise<unknown>): void {
   const cleanUps: (() => unknown)[] = []; // Done in reverse.
   beforeAll(async () => {
     const later = (task: () => unknown) => void cleanUps.unshift(task);
     const dir = temporaryDirectory(later);
     await demoMarket(join(dir, 'demo.db'), later);
+    if (prepare) {
+      const db = await openDatabase(`file:${join(dir, 'demo.db')}`);
+      await prepare(db);
+      await db.$disconnect();
+    }
     const networkLog = join(dir, 'network.log');
     const server = await startServer(join(dir, 'demo.db'), networkLog);
     address = server.address;

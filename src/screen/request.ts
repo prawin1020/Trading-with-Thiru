@@ -1,8 +1,8 @@
 import type { QueryErrorCode } from '../query/errors.ts';
 import { either } from '../query/errors.ts';
-import { whyNotAvailable, type Field } from '../query/fields.ts';
+import type { Field } from '../query/fields.ts';
 import { Names } from '../query/names.ts';
-import { parseQuery, unavailableFields, type ParsedQuery, type Vocabulary } from '../query/parser.ts';
+import { notAvailable, parseQuery, unavailableFields, type ParsedQuery, type Vocabulary } from '../query/parser.ts';
 import { DEFAULT_SORT, type Sort } from './engine.ts';
 import { findUniverse, UNIVERSES, type Universe } from './universe.ts';
 
@@ -32,7 +32,7 @@ export interface Screen {
   universe: Universe;
   columns: string[];
   sort: Sort;
-  /** The fields without data yet. The screen is understood and can be saved, but it cannot run. */
+  /** The fields without data at the moment. The screen is understood and can be saved, but it cannot run. */
   unavailable: Problem[];
 }
 
@@ -56,12 +56,7 @@ export function readScreen(texts: ScreenTexts, vocabulary: Vocabulary): { ok: tr
   const findField = (text: string, place: string): Field | undefined => {
     const field = vocabulary.fields.get(text);
     if (!field) problems.push(unknownField(text, place, vocabulary));
-    else if (!field.availableNow) {
-      unavailable.push({
-        ...{ code: 'FIELD_NOT_AVAILABLE', in: place, message: `FIELD_NOT_AVAILABLE: ${field.name} (${whyNotAvailable(field).reason})`, position: 0, length: text.length },
-        ...{ expected: 'a field that is available now', suggestion: 'docs/FIELDS.md shows what is available' },
-      });
-    }
+    else if (field.missing) unavailable.push({ in: place, ...notAvailable(field), position: 0, length: text.length });
     return field;
   };
   const sortField = findField(texts.sort?.field ?? DEFAULT_SORT.field, 'sort.field');

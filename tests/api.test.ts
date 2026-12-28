@@ -29,6 +29,7 @@ const TREND = 'Price > DMA 200 AND RSI between 50 and 70';
 
 const LABELS = {
   data_as_of: TODAY,
+  fundamentals: null,
   sources: [{ provider: 'test', badge: 'EOD', as_of_date: TODAY, first_fetched_at: '2026-12-24T13:30:00.000Z', last_fetched_at: '2026-12-24T13:30:00.000Z' }],
   survivorship_bias: { members_known_since: TODAY, note: expect.stringMatching(/^Index members are known only from 2026-12-24 on\..*\(survivorship bias\)\.$/) },
   disclaimer: DISCLAIMER.replace('\n', ' '),
@@ -60,6 +61,7 @@ describe('POST /api/screen', () => {
       excluded: {
         stale: 1,
         missing_data: { 'DMA 200': 1 },
+        missing_data_reasons: { 'DMA 200': { 'the stock or the database has too little history for it': 1 } },
         no_result: 0,
         details: [
           { reason: 'STALE: prices complete only up to 2026-12-23', stale: true, as_of_date: YESTERDAY, symbols: ['BEHIND'] },
@@ -131,7 +133,7 @@ describe('POST /api/screen', () => {
   ])('%j is an error and not an empty result', async (body, place, field) => {
     expect(await call((await apiWith(STOCKS)).runScreen, { body })).toMatchObject({
       status: 422,
-      json: { errors: [{ code: 'FIELD_NOT_AVAILABLE', in: place, message: `FIELD_NOT_AVAILABLE: ${field} (fundamentals not loaded, Phase 5)` }] },
+      json: { errors: [{ code: 'FIELD_NOT_AVAILABLE', in: place, message: `FIELD_NOT_AVAILABLE: ${field} (no fundamentals imported yet)` }] },
     });
   });
 
@@ -172,7 +174,7 @@ describe('POST /api/screen', () => {
     [{ body: { query: 'Close > 5', sort: { field: 'Close', dir: 'asc' } } }, 400, 'sort.dir', 'Unknown name "dir"'],
     [{ body: { query: 'Close > 5', sort: 'Close' } }, 400, 'sort', 'Write it like {"field": "Return 6M", "direction": "desc"}'],
     [{ body: { query: 'Close > 5', columns: ['Close', 7] } }, 400, 'columns[1]', 'Write the name of a field'],
-    [{ body: { query: 'Close > 5', columns: Array(61).fill('Close') } }, 400, 'columns', 'At most 60 columns'],
+    [{ body: { query: 'Close > 5', columns: Array(121).fill('Close') } }, 400, 'columns', 'At most 120 columns'],
     [{ body: { query: 'Close > 5', limit: 0 } }, 400, 'limit', 'At least 1'],
     [{ body: { query: 'Close > 5', offset: -1 } }, 400, 'offset', 'At least 0'],
     [{ body: { query: 'Close > 5', limit: 2.5 } }, 400, 'limit', 'Write a whole number'],
@@ -235,7 +237,7 @@ describe('POST /api/screen/validate', () => {
   it('understands a query that cannot run yet, and says so', async () => {
     const { json } = await call((await apiWith(STOCKS)).validateQuery, { body: { query: 'ROCE > 15 AND ROE > 15 AND ROCE < 90' } });
     expect(json).toMatchObject({ valid: true, runnable: false, query_canonical: 'ROCE > 15 AND ROE > 15 AND ROCE < 90', ast: { type: 'and' } });
-    expect(json.errors.map((error: { message: string; position: number }) => [error.message, error.position])).toEqual([['FIELD_NOT_AVAILABLE: ROCE (fundamentals not loaded, Phase 5)', 0], ['FIELD_NOT_AVAILABLE: ROE (fundamentals not loaded, Phase 5)', 14]]);
+    expect(json.errors.map((error: { message: string; position: number }) => [error.message, error.position])).toEqual([['FIELD_NOT_AVAILABLE: ROCE (no fundamentals imported yet)', 0], ['FIELD_NOT_AVAILABLE: ROE (not offered in Screener export columns)', 14]]);
   });
 
   it('works before any price is loaded', async () => {
@@ -246,9 +248,13 @@ describe('POST /api/screen/validate', () => {
 
 it('GET /api/fields: the same as docs/FIELDS.md, with what a query builder needs', async () => {
   const { json } = await call((await apiWith(STOCKS)).listFields);
-  expect(json.fields.map(({ name, aliases, unit, source, available_now, meaning }: Record<string, unknown>) => ({ name, aliases, unit, source, availableNow: available_now, meaning }))).toEqual(FIELDS);
+  expect(json.fields.map(({ name, aliases, unit, source, available_now, label = '', formula, meaning }: Record<string, unknown>) => ({ name, aliases, unit, source, now: available_now, label, formula, meaning }))).toEqual(FIELDS.map(({ available, formula, ...field }) => ({ ...field, now: available === 'true', formula })));
   const byName = new Map<string, Record<string, unknown>>(json.fields.map((field: { name: string }) => [field.name, field]));
-  expect(byName.get('ROCE')).toEqual({ name: 'ROCE', aliases: ['Return on capital employed'], type: 'number', unit: '%', source: 'Fundamental', available_now: false, unavailable_because: 'Phase 5 fundamentals', meaning: '' });
+  expect(byName.get('ROCE')).toEqual({ name: 'ROCE', aliases: ['Return on capital employed'], type: 'number', unit: '%', source: 'Fundamental', available_now: false, unavailable_because: 'No fundamentals imported yet', meaning: '' });
+  expect(byName.get('ROE')).toMatchObject({ available_now: false, unavailable_because: 'Not offered in Screener export columns' });
+  expect(byName.get('Debt to Market Cap')).toMatchObject({ formula: 'Debt / Market Capitalization', unavailable_because: 'No fundamentals imported yet' });
+  expect(byName.get('Delivery % 1M')).toMatchObject({ label: 'snapshot' });
+  expect(['Return 1M', '% from 52w High', 'ROCE', 'Sales growth', 'Close'].map((name) => byName.get(name)!.sign)).toEqual(['change', 'distance', undefined, 'change', undefined]);
   expect(byName.get('Turnover')).toMatchObject({ available_now: false, unavailable_because: 'Not in nightly feed' });
   expect(byName.get('Close')).not.toHaveProperty('unavailable_because');
   expect(byName.get('Sector')).toMatchObject({ type: 'text', values: expect.arrayContaining(['Healthcare', 'Financials', 'Pharma', 'Power']) });

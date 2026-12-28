@@ -1,5 +1,5 @@
-import type { UniverseInfo } from '../api/types.ts';
-import type { Condition } from '../query/ast.ts';
+import type { FieldInfo, FundamentalsInfo, ScreenAnswer, UniverseInfo } from '../api/types.ts';
+import { fieldsIn, type Condition } from '../query/ast.ts';
 import { formatCount } from './format.ts';
 
 /**
@@ -25,6 +25,30 @@ export function valueLabel(field: string, value: string): string {
   if (field === 'Industry') return `Industry label: ${value}`;
   return value;
 }
+
+/** What a label in docs/FIELDS.md means. */
+const CAUTIONS: Record<string, string> = {
+  snapshot: "A snapshot of the export's day, not a daily series",
+  'period unknown': 'The export does not say which years or months it covers',
+  'not verified': "Screener's definition is not verified",
+};
+
+/** All there is to know about a field, for a tooltip. */
+export const hintOf = ({ meaning, formula, label, type, unit }: FieldInfo): string =>
+  [meaning.replaceAll('`', ''), formula && `Formula: ${formula}`, label && CAUTIONS[label], type === 'number' && `Unit: ${unit}`].filter(Boolean).join('. ');
+
+/** The name over a column. A snapshot must never pass for a daily figure, nor an unclear one for a clear one. */
+export const columnTitle = ({ name, label }: Pick<FieldInfo, 'name' | 'label'>): string => (label === 'snapshot' || label === 'not verified' ? `${name} (${label})` : name);
+
+/** Whether anything in an answer comes from the export of fundamentals. */
+export function usesFundamentals({ columns, ast, sort }: Pick<ScreenAnswer, 'columns' | 'ast' | 'sort'>, fields: FieldInfo[]): boolean {
+  const used = new Set([...columns, ...fieldsIn(ast), sort.field]);
+  return fields.some(({ name, source }) => source === 'Fundamental' && used.has(name));
+}
+
+/** What made-up figures have to carry wherever they go. */
+export const NOT_REAL = 'NOT REAL FUNDAMENTALS - DO NOT USE FOR DECISIONS';
+export const isSynthetic = (fundamentals: FundamentalsInfo | null): boolean => fundamentals?.synthetic ?? false;
 
 /** The sector labels that a query asks for, each once. */
 export function sectorsIn(node: Condition): string[] {

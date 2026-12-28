@@ -1,14 +1,14 @@
 'use client';
 import { ListFilter, SlidersHorizontal, Star } from 'lucide-react';
 import Link from 'next/link';
-import type { HistoryAnswer, Row } from '../../api/types.ts';
+import type { FieldInfo, FundamentalsInfo, HistoryAnswer, Row } from '../../api/types.ts';
 import { errorsOf, useFields, useHistory, useScreen } from '../api.ts';
-import { formatDate, formatMoment, formatPercent, formatPrice, formatValue, withReadableDates } from '../format.ts';
+import { formatDate, formatMoment, formatPercent, formatPrice, formatValue, plural, withReadableDates } from '../format.ts';
 import { cn } from '../kit/cn.ts';
 import { Badge, Banner, Button } from '../kit/controls.tsx';
 import { CopyButton } from '../kit/copy-button.tsx';
 import { Drawer } from '../kit/overlays.tsx';
-import { indexLabel, sectorLabel } from '../labels.ts';
+import { columnTitle, hintOf, indexLabel, sectorLabel } from '../labels.ts';
 import { FIRST_SCREEN, writeState } from '../screen-state.ts';
 import { textOf } from '../screener/edit-tree.ts';
 import { PriceChart } from './price-chart.tsx';
@@ -53,6 +53,8 @@ function Details({ history }: { history: HistoryAnswer }) {
   });
   const row = data?.pages[0]?.rows.find((one) => one.symbol === symbol);
   const [source] = history.sources;
+  // What the import of fundamentals found suspicious. The history knows only the prices.
+  const remarks = [...notes, ...(row?.notes.filter((note) => note.startsWith('CHECK: ')) ?? [])];
   return (
     <div className="space-y-5 p-4 sm:p-5">
       <div className="space-y-1">
@@ -84,9 +86,9 @@ function Details({ history }: { history: HistoryAnswer }) {
         </Button>
       </div>
 
-      {notes.length > 0 && (
+      {remarks.length > 0 && (
         <ul className="space-y-2" data-testid="stock-notes">
-          {notes.map((note) => (
+          {remarks.map((note) => (
             <Note key={note} note={withReadableDates(note)} />
           ))}
         </ul>
@@ -94,7 +96,8 @@ function Details({ history }: { history: HistoryAnswer }) {
 
       {prices.length > 1 && <PriceChart history={history} />}
 
-      {row && known && <Figures row={row} fields={known.fields} />}
+      {row && known && <Figures row={row} fields={known.fields.filter(({ source }) => source !== 'Fundamental')} />}
+      {row && known && <Fundamentals row={row} fields={known.fields.filter(({ source }) => source === 'Fundamental')} info={history.fundamentals} />}
 
       {corporate_actions.length > 0 && (
         <section aria-labelledby="actions" className="space-y-1.5">
@@ -148,8 +151,48 @@ function Note({ note }: { note: string }) {
   );
 }
 
+/** Names and values side by side. Longer names need wider columns. */
+function Values({ row, fields, className }: { row: Row; fields: FieldInfo[]; className: string }) {
+  return (
+    <dl className={cn('grid gap-x-5 text-[13px] tabular-nums', className)}>
+      {fields.map((field) => (
+        <div key={field.name} className="flex justify-between gap-2 border-b border-line py-1">
+          <dt className="truncate text-ink-2" title={`${columnTitle(field)}. ${hintOf(field)}`}>
+            {columnTitle(field)}
+            {field.unit === '%' && !field.name.includes('%') && ' %'}
+          </dt>
+          <dd>{formatValue(row.values[field.name]!, field)}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** What the newest export says about the company. It has a date of its own, and is never mixed with the prices. */
+function Fundamentals({ row, fields, info }: { row: Row; fields: FieldInfo[]; info: FundamentalsInfo | null }) {
+  const shown = fields.filter(({ name }) => name in row.values);
+  const has = shown.some(({ name }) => row.values[name] !== null);
+  return (
+    <section aria-labelledby="fundamentals" className="space-y-1.5" data-testid="fundamentals">
+      <h3 id="fundamentals" className="flex flex-wrap items-center gap-x-2 text-[13px] font-semibold">
+        Fundamentals {info && <span className="font-normal text-ink-2">of {formatDate(info.as_of)}</span>}
+        {info && (
+          <Badge tone={info.synthetic ? 'warn' : 'plain'} className="font-semibold">
+            {info.badge}
+          </Badge>
+        )}
+      </h3>
+      {has ? (
+        <Values row={row} fields={shown} className="sm:grid-cols-2" />
+      ) : (
+        <p className="text-[13px] text-ink-2">{info ? `The export has no figures for this stock. It covers ${plural(info.stocks, 'stock')}${info.scope ? ` of the ${info.scope}` : ''}.` : 'None have been imported yet.'}</p>
+      )}
+    </section>
+  );
+}
+
 /** Everything the screens know about the stock, from the same answer that a screen gives. */
-function Figures({ row, fields }: { row: Row; fields: Parameters<typeof formatValue>[1][] }) {
+function Figures({ row, fields }: { row: Row; fields: FieldInfo[] }) {
   const { Index: indices, ...values } = row.values;
   const shown = fields.filter(({ name, unit }) => name in values && unit !== 'text');
   return (
@@ -157,17 +200,7 @@ function Figures({ row, fields }: { row: Row; fields: Parameters<typeof formatVa
       <h3 id="figures" className="text-[13px] font-semibold">
         Figures {row.as_of_date && <span className="font-normal text-ink-2">of {formatDate(row.as_of_date)}</span>}
       </h3>
-      <dl className="grid grid-cols-2 gap-x-5 text-[13px] tabular-nums sm:grid-cols-3">
-        {shown.map((field) => (
-          <div key={field.name} className="flex justify-between gap-2 border-b border-line py-1">
-            <dt className="truncate text-ink-2" title={field.unit === '%' ? `${field.name}, in %` : field.name}>
-              {field.name}
-              {field.unit === '%' && !field.name.startsWith('%') && ' %'}
-            </dt>
-            <dd>{formatValue(row.values[field.name]!, field)}</dd>
-          </div>
-        ))}
-      </dl>
+      <Values row={row} fields={shown} className="grid-cols-2 sm:grid-cols-3" />
       {Array.isArray(indices) && indices.length > 0 && <p className="pt-1 text-[13px] text-ink-2">In the lists of {indices.map((index) => indexLabel(index).replace('Index: ', '')).join(', ')}</p>}
     </section>
   );

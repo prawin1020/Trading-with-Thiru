@@ -12,6 +12,7 @@
     "db:setup": "prisma migrate deploy && tsx src/cli/seed.ts",
     "constituents": "tsx src/cli/constituents.ts",
     "sync": "tsx src/cli/sync.ts",
+    "fundamentals": "tsx src/cli/fundamentals.ts",
     "screen": "tsx src/cli/screen.ts",
     "dev": "node src/cli/next.ts dev -H 127.0.0.1",
     "build": "node src/cli/next.ts build",

@@ -48,34 +48,43 @@
     "limit": 10
   },
   {
-    "slug": "quality-compounders",
-    "name": "Quality Compounders",
-    "description": "High returns on capital, little debt and five years of growth",
-    "query": "ROCE > 15 AND ROE > 15 AND Debt to equity < 0.5 AND Sales growth 5Years > 12 AND Profit growth 5Years > 15",
+    "slug": "quality-compounders-available-data",
+    "name": "Quality Compounders (available data)",
+    "description": "High returns on capital, little debt, and growing sales and earnings",
+    "query": "ROCE > 15 AND Avg ROE > 15 AND Debt to Market Cap < 0.5 AND Sales growth > 10 AND EPS growth 5Y > 10 AND Market Capitalization > 500",
     "universe": "nifty500",
     "sort": { "field": "ROCE", "direction": "desc" }
   },
   {
-    "slug": "value",
-    "name": "Value",
-    "description": "A low price for the profit, with high returns on capital and little debt",
-    "query": "Price to Earning < 15 AND ROCE > 18 AND Debt to equity < 0.5 AND Market Capitalization > 500",
+    "slug": "value-quality",
+    "name": "Value Quality",
+    "description": "Cheaper than their industry for the profit they make, with high returns on capital and little debt",
+    "query": "Price to Earning < Industry PE AND Price to Earning > 0 AND ROCE > 18 AND Debt to Market Cap < 0.5 AND Market Capitalization > 500",
     "universe": "nifty500",
     "sort": { "field": "Price to Earning", "direction": "asc" }
   },
   {
-    "slug": "low-debt-growth",
-    "name": "Low Debt Growth",
-    "description": "Fast profit growth with hardly any debt, and promoters who hold more than half and have pledged little of it",
-    "query": "Debt to equity < 0.3 AND Profit growth 3Years > 20 AND Promoter holding > 50 AND Pledged percentage < 5",
+    "slug": "high-dividend-quality",
+    "name": "High Dividend Quality",
+    "description": "A high dividend that the profit covers, from companies with good returns on capital and no sign of trouble",
+    "query": "Dividend yield > 3 AND ROCE > 15 AND Dividend Payout Ratio < 80 AND Altman Z Score > 1.8",
     "universe": "nifty500",
-    "sort": { "field": "Profit growth 3Years", "direction": "desc" }
+    "sort": { "field": "Dividend yield", "direction": "desc" }
   },
   {
-    "slug": "quality-momentum",
-    "name": "Quality Momentum",
-    "description": "Good returns on capital and moderate debt, in an uptrend near the 52-week high",
-    "query": "ROCE > 15 AND Debt to equity < 1 AND % from 52w High > -10 AND Price > DMA 200 AND Return 3M > 10",
-    "universe": "nifty500"
+    "slug": "promoter-fii-accumulation",
+    "name": "Promoter + FII Accumulation",
+    "description": "Promoters hold more than half, foreign institutions have bought, and the price is above its 200-day average",
+    "query": "Promoter holding > 50 AND Change in FII holding > 0 AND ROCE > 15 AND Close > DMA 200",
+    "universe": "nifty500",
+    "sort": { "field": "Change in FII holding", "direction": "desc" }
+  },
+  {
+    "slug": "cash-generators",
+    "name": "Cash Generators",
+    "description": "Cash comes in from the business and is left after investments, with good returns on capital and moderate debt",
+    "query": "Cash from operations last year > 0 AND Free cash flow > 0 AND ROCE > 15 AND Debt to Market Cap < 1",
+    "universe": "nifty500",
+    "sort": { "field": "Free cash flow", "direction": "desc" }
   }
 ]

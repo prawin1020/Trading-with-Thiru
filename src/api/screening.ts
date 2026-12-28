@@ -5,9 +5,10 @@ import { DISCLAIMER, survivorshipNote } from '../labels.ts';
 import type { IsoDate } from '../market/dates.ts';
 import { sectorOf } from '../market/sectors.ts';
 import { COMPARATORS } from '../query/ast.ts';
-import { FIELDS, whyNotAvailable } from '../query/fields.ts';
+import { signOf, type Field } from '../query/fields.ts';
 import { parseQuery, unavailableFields, type Vocabulary } from '../query/parser.ts';
 import { fieldsWithoutValues } from '../screen/compile.ts';
+import { newestImport } from '../screen/fundamentals.ts';
 import { DEFAULT_SORT, runScreen, screenStocks, warnAboutAge, type FieldValue, type ScreenResult, type ScreenRow } from '../screen/engine.ts';
 import { describeAdjustment, stockHistory } from '../screen/history.ts';
 import { liveFeedNotes, whyNoFigures } from '../screen/members.ts';
@@ -17,13 +18,13 @@ import { priceSources } from '../screen/sources.ts';
 import { describeUniverses, findUniverse, membersKnownSince, type Universe } from '../screen/universe.ts';
 import { loadVocabulary } from '../screen/vocabulary.ts';
 import { endpoint, HttpError, readBody, readSearch, reply } from './http.ts';
-import type { Excluded, FieldInfo, FieldsAnswer, HistoryAnswer, IndexInfo, Labels, Row, ScreenAnswer, SectorInfo, SectorLeadersAnswer, UniversesAnswer, ValidationAnswer } from './types.ts';
+import type { Excluded, FieldInfo, FundamentalsInfo, FieldsAnswer, HistoryAnswer, IndexInfo, Labels, Row, ScreenAnswer, SectorInfo, SectorLeadersAnswer, UniversesAnswer, ValidationAnswer } from './types.ts';
 
 /** What the parts of a screen look like in a request. Null means the same as leaving a part out. */
 export const screenParts = {
   query: z.string('Write the query as a text'),
   universe: z.string('Write the id of a universe, such as nifty500').nullish(),
-  columns: z.array(z.string('Write the name of a field'), 'Write a list of field names').max(60, 'At most 60 columns').nullish(),
+  columns: z.array(z.string('Write the name of a field'), 'Write a list of field names').max(120, 'At most 120 columns').nullish(),
   sort: z.strictObject({ field: z.string('Write the name of a field'), direction: z.enum(['asc', 'desc'], 'Write asc or desc').default('desc') }, 'Write it like {"field": "Return 6M", "direction": "desc"}').nullish(),
   limit: z.int('Write a whole number').min(1, 'At least 1').max(500, 'At most 500. Use offset for the rows after them').nullish(),
 };
@@ -94,9 +95,9 @@ export function screeningApi(open: () => Promise<Db>, now: () => number) {
     /** GET /api/fields */
     listFields: endpoint(async () => {
       const db = await open();
-      const { values } = await loadVocabulary(db);
+      const { fields, values } = await loadVocabulary(db);
       const empty = await fieldsWithoutValues(db);
-      return reply<FieldsAnswer>({ fields: FIELDS.map((field) => presentField(field, values, empty)), operators: OPERATORS });
+      return reply<FieldsAnswer>({ fields: fields.entries.map((field) => presentField(field, values, empty)), operators: OPERATORS });
     }),
 
     /** GET /api/universes */
@@ -187,9 +188,8 @@ function decoded(part: string): string {
 const TEXT_OPERATORS = ['=', '!=', 'IN', 'NOT IN'];
 const OPERATORS = { number: [...COMPARATORS, 'BETWEEN', 'NOT BETWEEN', 'IN', 'NOT IN'], text: TEXT_OPERATORS, arithmetic: ['+', '-', '*', '/'], logic: ['AND', 'OR', 'NOT'] };
 
-function presentField(field: (typeof FIELDS)[number], values: Vocabulary['values'], empty: string[]): FieldInfo {
-  const { name, aliases, unit, source, availableNow, meaning } = field;
-  const reason = !availableNow ? whyNotAvailable(field).label : empty.includes(name) ? 'History not loaded yet' : undefined;
+function presentField({ name, aliases, unit, source, missing, label, formula, meaning }: Field, values: Vocabulary['values'], empty: string[]): FieldInfo {
+  const reason = missing?.label ?? (empty.includes(name) ? 'History not loaded yet' : undefined);
   const known = values[name]?.entries.map((entry) => entry.name);
   return {
     name,
@@ -197,10 +197,13 @@ function presentField(field: (typeof FIELDS)[number], values: Vocabulary['values
     type: unit === 'text' ? 'text' : 'number',
     unit,
     source,
-    available_now: availableNow,
+    ...(signOf({ name, unit }) && { sign: signOf({ name, unit }) }),
+    available_now: missing === null,
     ...(reason && { unavailable_because: reason }),
+    ...(label && { label }),
+    ...(formula && { formula }),
     meaning,
-    ...(known && !['Symbol', 'Company Name'].includes(name) && { values: known }), // Those two would be a list of every stock.
+    ...(known && known.length > 0 && !['Symbol', 'Company Name'].includes(name) && { values: known }), // Those two would be a list of every stock.
   };
 }
 
@@ -211,9 +214,10 @@ const presentValues = (values: Record<string, FieldValue>) => Object.fromEntries
 
 const presentRow = ({ symbol, company, sector, asOf, stale, values, notes }: ScreenRow): Row => ({ symbol, company, sector, as_of_date: asOf, stale, values: presentValues(values), notes });
 
-const presentExcluded = ({ excluded: { stale, missing, noResult, details } }: ScreenResult): Excluded => ({
+const presentExcluded = ({ excluded: { stale, missing, missingReasons, noResult, details } }: ScreenResult): Excluded => ({
   stale,
   missing_data: missing,
+  missing_data_reasons: missingReasons,
   no_result: noResult,
   details: details.map(({ reason, stale, asOf, symbols }) => ({ reason, stale, as_of_date: asOf, symbols })),
 });
@@ -226,11 +230,19 @@ const presentIndex = ({ index, close, pctFromHigh, high, highOn, ret1d, ret1m, r
   notes: notes.has(index) ? [notes.get(index)!] : [],
 });
 
+async function fundamentalsInfo(db: Queries): Promise<FundamentalsInfo | null> {
+  const imported = await newestImport(db);
+  if (!imported) return null;
+  const { asOf, source, synthetic, scope, stocks, importedAt } = imported;
+  return { as_of: asOf, source, badge: synthetic ? 'SYNTHETIC FIXTURE' : 'SNAPSHOT', synthetic, scope, stocks, imported_at: importedAt.toISOString() };
+}
+
 /** Where the numbers come from, how old they are, and what they must not be used for. Part of every answer with market data. */
 async function labels(db: Queries, day: IsoDate, since: IsoDate): Promise<Labels> {
   const sources = await priceSources(db, day);
   return {
     data_as_of: day,
+    fundamentals: await fundamentalsInfo(db),
     sources: sources.map(({ provider, firstFetched, lastFetched }) => ({ provider, badge: 'EOD', as_of_date: day, first_fetched_at: firstFetched.toISOString(), last_fetched_at: lastFetched.toISOString() })),
     survivorship_bias: { members_known_since: since, note: survivorshipNote(since) },
     disclaimer: DISCLAIMER.replace('\n', ' '),

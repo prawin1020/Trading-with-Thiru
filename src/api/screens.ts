@@ -1,6 +1,7 @@
 import * as z from 'zod';
 import type { Db } from '../db/client.ts';
 import { Prisma } from '../db/generated/client.ts';
+import type { Vocabulary } from '../query/parser.ts';
 import { print } from '../query/print.ts';
 import { readScreen, type ScreenTexts } from '../screen/request.ts';
 import { createScreen, deleteScreen, fieldsWithoutData, findScreen, listScreens, toStore, updateScreen, type StoredScreen } from '../screen/saved.ts';
@@ -16,7 +17,7 @@ const copy = z.strictObject({ name: name.optional() });
 
 type One = { id: string };
 
-/** Saved screens. One with a field that has no data yet can be saved too, and says that it cannot run. */
+/** Saved screens. One with a field that has no data at the moment can be saved too, and says that it cannot run. */
 export function savedScreensApi(open: () => Promise<Db>) {
   const find = async (db: Db, key: string): Promise<StoredScreen> => {
     const screen = await findScreen(db, key);
@@ -36,18 +37,25 @@ export function savedScreensApi(open: () => Promise<Db>) {
 
   return {
     /** GET /api/screens */
-    listScreens: endpoint(async () => reply<ScreensAnswer>({ screens: (await listScreens(await open())).map(present) })),
+    listScreens: endpoint(async () => {
+      const db = await open();
+      const vocabulary = await loadVocabulary(db);
+      return reply<ScreensAnswer>({ screens: (await listScreens(db)).map((screen) => present(screen, vocabulary)) });
+    }),
 
     /** POST /api/screens */
     createScreen: endpoint(async (request) => {
       const { name, description, limit, ...parts } = await readBody(request, newScreen);
       const db = await open();
       const screen = await createScreen(db, { name, description: description ?? null, limit: limit ?? null, ...(await check(db, given(parts))) });
-      return created(screen);
+      return created(db, screen);
     }),
 
     /** GET /api/screens/:id */
-    getScreen: endpoint<One>(async (_, { id }) => reply(present(await find(await open(), id)))),
+    getScreen: endpoint<One>(async (_, { id }) => {
+      const db = await open();
+      return reply(present(await find(db, id), await loadVocabulary(db)));
+    }),
 
     /** PATCH /api/screens/:id. What is left out stays, and null brings back the default. */
     updateScreen: endpoint<One>(async (request, { id }) => {
@@ -57,7 +65,7 @@ export function savedScreensApi(open: () => Promise<Db>) {
       const { query, universe, columns, sort } = screen;
       // A new name must not fail because of an old query, so that is only read again when a part of it changes.
       const changed = Object.keys(parts).length > 0 ? await check(db, given({ query, universe, columns, sort, ...parts })) : {};
-      return reply(present(await updateScreen(db, screen.id, { name, description, limit, ...changed })));
+      return reply(present(await updateScreen(db, screen.id, { name, description, limit, ...changed }), await loadVocabulary(db)));
     }),
 
     /** DELETE /api/screens/:id */
@@ -73,7 +81,7 @@ export function savedScreensApi(open: () => Promise<Db>) {
       const db = await open();
       const { name, description, query, ast, universe, columns, sort, limit } = await find(db, id); // Not `pending`, which is about the original only.
       const data = { description, query, ast: json(ast), universe, columns: columns ? json(columns) : Prisma.DbNull, sort: sort ? json(sort) : Prisma.DbNull, limit };
-      return created(await createScreen(db, { name: body.name ?? `${name} (copy)`, ...data }));
+      return created(db, await createScreen(db, { name: body.name ?? `${name} (copy)`, ...data }));
     }),
   };
 }
@@ -88,12 +96,12 @@ const given = ({ query, universe, columns, sort }: { query?: string; universe?: 
   sort: sort ?? undefined,
 });
 
-const created = (screen: StoredScreen) => reply(present(screen), 201, { Location: `/api/screens/${screen.id}` });
+const created = async (db: Db, screen: StoredScreen) => reply(present(screen, await loadVocabulary(db)), 201, { Location: `/api/screens/${screen.id}` });
 
 /** `query`, `universe`, `columns`, `sort` and `limit` can be sent to POST /api/screen as they are. */
-function present(screen: StoredScreen): SavedScreenInfo {
+function present(screen: StoredScreen, vocabulary: Vocabulary): SavedScreenInfo {
   const { id, slug, name, description, query, ast, universe, columns, sort, limit, pending, createdAt, updatedAt } = screen;
-  const missing = fieldsWithoutData(screen);
+  const missing = fieldsWithoutData(screen, vocabulary);
   return {
     id,
     slug,

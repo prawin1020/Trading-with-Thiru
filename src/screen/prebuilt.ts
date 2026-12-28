@@ -12,7 +12,7 @@ const schema = z.array(
     name: z.string(),
     description: z.string(),
     query: z.string(),
-    /** A condition that is left out of the query until its field has data. */
+    /** A condition that joins the query with AND as soon as its field has data. */
     pending: z.string().optional(),
     universe: z.string(),
     columns: z.array(z.string()).optional(),
@@ -24,13 +24,22 @@ const schema = z.array(
 /** docs/PREBUILT_SCREENS.md describes them. */
 export const PREBUILT_SCREENS = schema.parse(config);
 
-/** Brings the pre-built screens in the database up to date with this list. The user's own screens stay as they are. */
+/**
+ * Brings the pre-built screens in the database up to date with this list, and
+ * with the fields that have data now. The user's own screens stay as they are.
+ */
 export async function seedScreens(db: Db, screens = PREBUILT_SCREENS): Promise<StoredScreen[]> {
   const vocabulary = await loadVocabulary(db);
   const rows = screens.map(({ slug, name, description, pending = null, limit = null, ...texts }) => {
-    const read = readScreen(texts, vocabulary);
-    if (!read.ok) throw new Error(`config/screens.json, ${name}: ${read.problems[0]!.message}`);
-    return { slug, name, description, pending, limit, ...toStore(texts, read.screen) };
+    const read = (query: string) => {
+      const result = readScreen({ ...texts, query }, vocabulary);
+      if (!result.ok) throw new Error(`config/screens.json, ${name}: ${result.problems[0]!.message}`);
+      return { query, screen: result.screen };
+    };
+    const whole = pending === null ? undefined : read(`${texts.query} AND ${pending}`);
+    const isWhole = whole?.screen.unavailable.length === 0;
+    const { query, screen } = isWhole ? whole : read(texts.query);
+    return { slug, name, description, pending: isWhole ? null : pending, limit, ...toStore({ ...texts, query }, screen) };
   });
   await db.$transaction(async (queries) => {
     await queries.savedScreen.deleteMany({ where: { slug: { not: null, notIn: rows.map(({ slug }) => slug) } } });

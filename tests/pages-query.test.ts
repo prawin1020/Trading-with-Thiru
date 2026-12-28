@@ -83,9 +83,9 @@ describe('the query box', () => {
     expect(await list.count()).toBe(0);
 
     await queryBox(page).pressSequentially('AND roc');
-    expect(await list.getByRole('option').textContent()).toBe('ROCEPhase 5 fundamentals');
-    expect(await list.getByRole('option').getAttribute('aria-disabled')).toBe('true');
-    await list.getByRole('option').click({ force: true });
+    expect(await list.getByRole('option').allTextContents()).toEqual(['ROCENo fundamentals imported yet', 'Avg ROCE 10YearsNo fundamentals imported yet']);
+    expect(await list.getByRole('option').first().getAttribute('aria-disabled')).toBe('true');
+    await list.getByRole('option').first().click({ force: true });
     expect(await queryBox(page).inputValue()).toBe('close > DMA 50 AND roc');
     await queryBox(page).press('Escape');
     expect(await list.count()).toBe(0);

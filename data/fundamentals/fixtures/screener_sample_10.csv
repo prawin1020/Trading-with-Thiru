@@ -1,0 +1,13 @@
+# REAL ROWS, copied by hand from a table on Screener.in. The date is unknown, so only tests import them, each with a date of its own.
+# INCOMPLETE: only the ten names and two figures of Taparia Tools have reached this project so far. A blank cell means "not received" and not "no value".
+Company,CMP,P/E,Mar Cap,Div Yld,NP Qtr,Qtr Profit Var,Sales Qtr,Qtr Sales Var,ROCE,Avg PAT 10Yrs,Avg Div Payout 3Yrs
+Coal India,,,,,,,,,,,
+Chambal Fert.,,,,,,,,,,,
+Route Mobile,,,,,,,,,,,
+Sun TV Network,,,,,,,,,,,
+KSE,,,,,,,,,,,
+Manali Petrochem,,,,,,,,,,,
+TCI Express,,,,,,,,,,,
+Taparia Tools,,0.1,,415.90,,,,,,,
+VST Industries,,,,,,,,,,,
+Accelya Solution,,,,,,,,,,,

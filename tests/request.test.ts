@@ -43,9 +43,9 @@ describe('a screen request', () => {
     const { unavailable, ...rest } = accepted({ query: 'ROCE > 22 AND Close > 5', columns: ['PE', 'Turnover'], sort: { field: 'ROE' } });
     expect(rest).toMatchObject({ query: 'ROCE > 22 AND Close > 5', columns: ['Price to Earning', 'Turnover'], sort: { field: 'ROE' } });
     expect(unavailable.map((problem) => [problem.in, problem.message])).toEqual([
-      ['query', 'FIELD_NOT_AVAILABLE: ROCE (fundamentals not loaded, Phase 5)'],
-      ['sort.field', 'FIELD_NOT_AVAILABLE: ROE (fundamentals not loaded, Phase 5)'],
-      ['columns[0]', 'FIELD_NOT_AVAILABLE: Price to Earning (fundamentals not loaded, Phase 5)'],
+      ['query', 'FIELD_NOT_AVAILABLE: ROCE (no fundamentals imported yet)'],
+      ['sort.field', 'FIELD_NOT_AVAILABLE: ROE (not offered in Screener export columns)'],
+      ['columns[0]', 'FIELD_NOT_AVAILABLE: Price to Earning (no fundamentals imported yet)'],
       ['columns[1]', "FIELD_NOT_AVAILABLE: Turnover (not stored, because NSE's nightly bulk quote leaves it out)"],
     ]);
   });

@@ -3,6 +3,8 @@ import { Prisma } from '../db/generated/client.ts';
 import { industryOf, NARROWER_SECTORS } from '../market/sectors.ts';
 import type { ArithmeticOperator, Comparator, Condition, Value } from '../query/ast.ts';
 import { FIELDS } from '../query/fields.ts';
+import { formulaOf } from '../query/formulas.ts';
+import { NEWEST_IMPORT } from './fundamentals.ts';
 
 /** The tables that every screen reads: each stock with its newest figures and the bar of the same day. */
 export const STOCKS = Prisma.sql`
@@ -10,7 +12,7 @@ export const STOCKS = Prisma.sql`
   LEFT JOIN indicators i ON i.symbol = s.symbol AND i.date = (SELECT max(newest.date) FROM indicators newest WHERE newest.symbol = s.symbol)
   LEFT JOIN daily_bars b ON b.symbol = i.symbol AND b.date = i.date`;
 
-/** Where each field of docs/FIELDS.md is stored. */
+/** Where the fields of docs/FIELDS.md that come from prices and index lists are stored. */
 const COLUMNS = new Map([
   ['Symbol', 's.symbol'],
   ['Company Name', 's.name'],
@@ -28,7 +30,6 @@ const COLUMNS = new Map([
   ['DMA 50', 'i.dma_50'],
   ['DMA 100', 'i.dma_100'],
   ['DMA 200', 'i.dma_200'],
-  ['% from DMA 200', '((i.close / i.dma_200 - 1) * 100)'],
   ['EMA 20', 'i.ema_20'],
   ['EMA 50', 'i.ema_50'],
   ['RSI 14', 'i.rsi_14'],
@@ -51,27 +52,32 @@ const COLUMNS = new Map([
   ['RS vs Nifty 6M', 'i.rs_nifty_6m'],
 ]);
 
-const promised = FIELDS.filter((field) => field.availableNow).map((field) => field.name);
+const promised = FIELDS.filter(({ available, formula }) => available === 'true' && !formula).map(({ name }) => name);
 const mismatch = [...promised.filter((name) => !COLUMNS.has(name)), ...[...COLUMNS.keys()].filter((name) => !promised.includes(name))];
 if (mismatch.length > 0) throw new Error(`docs/FIELDS.md and src/screen/compile.ts disagree about what is available: ${mismatch.join(', ')}`);
 
-/** A field's column. The text comes from the table above and never from a query. */
+/** A field's value as SQL. Its text comes from this file and from docs/FIELDS.md, never from a query. */
 export function columnOf(name: string): Prisma.Sql {
+  const formula = formulaOf(name);
+  if (formula) return compute(formula);
   const column = COLUMNS.get(name);
-  if (!column) throw new Error(`There is no column for the field ${name}`);
-  return Prisma.raw(column);
+  if (column) return Prisma.raw(column);
+  const field = FIELDS.find((one) => one.name === name && one.source === 'Fundamental');
+  if (!field) throw new Error(`There is no column for the field ${name}`);
+  const value = Prisma.raw(field.unit === 'text' ? 'v.text' : 'v.number');
+  return Prisma.sql`(SELECT ${value} FROM fundamental_values v WHERE v.snapshot_id = ${NEWEST_IMPORT} AND v.symbol = s.symbol AND v.field = ${name})`;
 }
 
-/** The fields that no stock has a value for yet, such as Return 5Y before five years are loaded. */
+/** The fields from prices that no stock has a value for yet, such as Return 5Y before five years are loaded. */
 export async function fieldsWithoutValues(db: Queries): Promise<string[]> {
-  const names = FIELDS.filter((field) => field.availableNow && field.unit !== 'text').map((field) => field.name);
+  const names = FIELDS.filter(({ available, unit }) => available === 'true' && unit !== 'text').map(({ name }) => name);
   const counts = names.map((name, i) => Prisma.sql`count(${columnOf(name)}) AS ${Prisma.raw(`count_${i}`)}`);
   const [row] = await db.$queryRaw<Record<string, bigint>[]>`SELECT ${Prisma.join(counts)} ${STOCKS}`;
   return names.filter((_, i) => row![`count_${i}`] === 0n);
 }
 
-/** The name under which `indicators.unadjusted_fields` lists a field, or the figure that a calculated one depends on. */
-export const storedName = (field: string): string | undefined => /i\.(\w+)(?!.*i\.)/.exec(COLUMNS.get(field) ?? '')?.[1];
+/** The name under which `indicators.unadjusted_fields` lists a stored field. */
+export const storedName = (field: string): string | undefined => /^i\.(\w+)$/.exec(COLUMNS.get(field) ?? '')?.[1];
 
 const COMPARE: Record<Comparator, Prisma.Sql> = { '>': Prisma.raw('>'), '<': Prisma.raw('<'), '>=': Prisma.raw('>='), '<=': Prisma.raw('<='), '=': Prisma.raw('='), '!=': Prisma.raw('<>') };
 const CALCULATE: Record<ArithmeticOperator, Prisma.Sql> = { '+': Prisma.raw('+'), '-': Prisma.raw('-'), '*': Prisma.raw('*'), '/': Prisma.raw('/') };
@@ -114,7 +120,7 @@ function compute(node: Value): Prisma.Sql {
     case 'negate':
       return Prisma.sql`(-${compute(node.value)})`;
     case 'arithmetic':
-      return Prisma.sql`(${compute(node.left)} ${CALCULATE[node.operator]} ${compute(node.right)})`;
+      return Prisma.sql`(${compute(node.left)} ${CALCULATE[node.operator]} ${compute(node.right)})`; // Dividing by zero gives null.
     case 'text':
       throw new Error('A text cannot be calculated with');
   }

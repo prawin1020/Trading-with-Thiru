@@ -1,6 +1,6 @@
 import { COMPARATORS, KEYWORDS, type ArithmeticOperator, type Comparator, type Condition, type Keyword, type Query, type Value } from './ast.ts';
 import { either, type QueryError, type QueryErrorCode } from './errors.ts';
-import { whyNotAvailable, type Field } from './fields.ts';
+import type { Field } from './fields.ts';
 import { lex, type Token } from './lexer.ts';
 import type { Names } from './names.ts';
 import { decimal, print } from './print.ts';
@@ -55,18 +55,24 @@ export function parseQuery(text: string, vocabulary: Vocabulary): ParseResult {
   }
 }
 
-/** One error for each field in the query that has no data yet. */
+/** One error for each field in the query that has no data at the moment. */
 export function unavailableFields(uses: FieldUse[]): QueryError[] {
   const first = new Map(uses.toReversed().map((use) => [use.field.name, use]));
-  return uses.filter((use) => !use.field.availableNow && first.get(use.field.name) === use).map(({ field, position, length }) => ({
-    code: 'FIELD_NOT_AVAILABLE',
-    message: `FIELD_NOT_AVAILABLE: ${field.name} (${whyNotAvailable(field).reason})`,
+  return uses.filter((use) => use.field.missing && first.get(use.field.name) === use).map(({ field, position, length }) => ({
+    ...notAvailable(field),
     position,
     length,
-    expected: 'a field that is available now',
-    suggestion: `Leave out the condition on ${field.name} for now. docs/FIELDS.md shows what is available`,
+    suggestion: `Leave out the condition on ${field.name} for now. ${field.missing!.help}`,
   }));
 }
+
+/** The refusal of a field without data, wherever a request names it. */
+export const notAvailable = ({ name, missing }: Field) => ({
+  code: 'FIELD_NOT_AVAILABLE' as const,
+  message: `FIELD_NOT_AVAILABLE: ${name} (${missing!.reason})`,
+  expected: 'a field that is available now',
+  suggestion: missing!.help,
+});
 
 class ParseFailure extends Error {
   readonly details: QueryError;
@@ -227,7 +233,7 @@ class Parser {
     }
   }
 
-  // --- Text fields: Sector, Industry, Symbol, Company Name, Index ------------------------------------------------------
+  // --- Text fields: Sector, Industry, Symbol, Company Name, Index, Credit rating ---------------------------------------
 
   private textCondition(left: Node, field: Field): Node {
     const negated = this.isKeyword('not') && this.isKeyword('in', this.next + 1);
@@ -247,7 +253,7 @@ class Parser {
       return { kind: 'condition', start: left.start, end: right.end, node: { type: 'compare', operator: operator.text, left: value, right: right.node } };
     }
     const allowed = '=, !=, IN or NOT IN';
-    const known = this.vocabulary.values[field.name]?.entries[0]?.name ?? '...';
+    const known = this.exampleOf(field);
     if (this.isComparator(operator) || this.isKeyword('between') || '+-*/'.includes(operator.text || ' ')) {
       this.fail('TYPE_MISMATCH', operator, `${field.name} is text, so ${operator.text.toUpperCase()} does not work with it.`, allowed, `Write ${field.name} = ${known}`);
     }
@@ -256,9 +262,9 @@ class Parser {
 
   private textValue(field: Field): ValueNode {
     const first = this.peek();
-    const names = this.vocabulary.values[field.name]!;
+    const names = this.vocabulary.values[field.name];
     const quoted = first.type === 'text';
-    const found = quoted ? undefined : names.at(this.tokens, this.next);
+    const found = quoted ? undefined : names?.at(this.tokens, this.next);
     // What was typed: up to the next AND, OR, comma or bracket.
     let end = this.next;
     if (quoted) end++;
@@ -268,15 +274,21 @@ class Parser {
 
     const span = { start: first.start, end: this.tokens[end - 1]!.end };
     const typed = quoted ? first.text : this.source(span);
-    const entry = found?.end === end ? found.entry : names.get(typed);
-    if (!entry) {
+    const entry = found?.end === end ? found.entry : names?.get(typed);
+    // Without data nobody can say what is a wrong value, so the query waits with whatever was typed.
+    if (!entry && names && !field.missing) {
       const closest = names.closest(typed);
       const suggestion = closest.length > 0 ? `Did you mean ${either(closest)}?` : names.entries.length <= 30 ? `Known are ${names.entries.map(({ name }) => name).join(', ')}` : "The database holds only the stocks of NSE's index lists";
       this.fail('UNKNOWN_VALUE', span, `Unknown ${field.name} "${typed}".`, `a value of ${field.name}`, suggestion);
     }
     this.next = end;
     this.countOperand(span);
-    return { kind: 'value', ...span, node: { type: 'text', value: entry.name } };
+    return { kind: 'value', ...span, node: { type: 'text', value: entry?.name ?? typed } };
+  }
+
+  /** A value to show how a condition on this text field looks. Only a credit rating can have none yet. */
+  private exampleOf(field: Field): string {
+    return this.vocabulary.values[field.name]?.entries[0]?.name ?? 'AAA';
   }
 
   private isPartOfText(token: Token): boolean {
@@ -372,7 +384,7 @@ class Parser {
     const closest = this.definesRatio(end) ? [] : fields.closest(typed);
     const isValueOf = Object.keys(values).find((name) => values[name]!.get(typed));
     let suggestion = 'docs/FIELDS.md lists every field';
-    if (this.definesRatio(end)) suggestion = 'Ratios of your own come in Phase 5. Until then write the formula itself, such as 100 / Price to Earning > 5';
+    if (this.definesRatio(end)) suggestion = 'Write the formula itself, such as 100 / Price to Earning > 5. To give a ratio a name, add it to docs/FIELDS.md';
     else if (closest.length > 0) suggestion = `Did you mean ${either(closest)}?`;
     else if (isValueOf) suggestion = `Did you mean ${isValueOf} = ${values[isValueOf]!.get(typed)!.name}?`;
     this.fail('UNKNOWN_FIELD', span, `Unknown field "${typed}".`, 'a field name', suggestion);
@@ -472,7 +484,7 @@ class Parser {
   private numeric(node: Node): ValueNode {
     if (node.kind === 'condition') this.fail('TYPE_MISMATCH', node, `"${this.source(node)}" is a condition, not a number.`, A_VALUE, 'Join conditions with AND or OR');
     const field = this.textField(node);
-    if (field) this.fail('TYPE_MISMATCH', node, `${field.name} is text, not a number.`, 'a number, or a field that holds one', `Compare it on its own, like ${field.name} = ${this.vocabulary.values[field.name]?.entries[0]?.name ?? '...'}`);
+    if (field) this.fail('TYPE_MISMATCH', node, `${field.name} is text, not a number.`, 'a number, or a field that holds one', `Compare it on its own, like ${field.name} = ${this.exampleOf(field)}`);
     return node;
   }
 

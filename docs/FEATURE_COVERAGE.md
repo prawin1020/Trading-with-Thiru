@@ -24,7 +24,7 @@ Checked against live replies on 27 December 2026 (prices of 24 December). NSE's 
 | Relative strength against Nifty 50, 3M and 6M | Ready | |
 | MACD, Bollinger %B, ADX, beta, 90-day volatility, 20-day breakout, gap up or down | Possible | From the same daily prices |
 | Company name, industry | Ready for the 522 stocks in an index list | NSE's index lists. No tool returns them for other stocks |
-| Delivery % | **BLOCKED** | `deliveryQty` exists but was 0 in every daily bar checked |
+| Delivery % | **BLOCKED** day by day | `deliveryQty` exists but was 0 in every daily bar checked. A Screener.in export has the figure of one month, as a snapshot |
 | Circuit hit, circuit count | **BLOCKED** | No tool returns price bands |
 
 How each figure is worked out. All of them use prices adjusted for splits and bonuses, and leave dividends out.
@@ -65,8 +65,66 @@ volatility is 18.08 and the app's 18.05, because `get_volatility` takes 29 logar
 
 ### Fundamentals
 
-NSE's tools have none, and no market capitalisation per stock either. All of it waits for the CSV import in Phase 5. Until
-then, queries on fundamentals are understood but answered with the error FIELD_NOT_AVAILABLE.
+**BLOCKED: real fundamentals pending your Screener Premium export.** NSE's tools have none, and no market capitalisation
+per stock either. The import from a Screener.in file is ready and tested, but only with made-up figures. Until a real file is
+imported, queries on fundamentals are understood and answered with the error FIELD_NOT_AVAILABLE.
+
+| Feature | Status |
+|---|---|
+| Import of a Screener.in CSV, by NSE code, ISIN or shortened name | Ready. [FUNDAMENTALS.md](FUNDAMENTALS.md) |
+| Real figures | **BLOCKED** until you have made the export below |
+| Screens that mix prices and fundamentals, and compare one field with another | Ready, tried on made-up figures |
+| Debt to equity, ROE, pledged shares, DII holding, price to book, growth over 3 and 5 years | Not in the list of export columns, says the owner of this project. The import knows them all, should a file have them |
+| Ratios of your own | A line in [FIELDS.md](FIELDS.md#worked-out-from-other-fields). A form for it on the page is not built |
+| Excel files | Save them as CSV first |
+| Quarterly results, profit and loss, balance sheet and shareholding over the years | **BLOCKED**: an export has one figure for each column and no history |
+
+#### How to make the export
+
+You need Screener Premium. Its help says that only Premium has the button Export, and up to 50 columns
+([help page](https://support.screener.in/article/28-export-screen-results)).
+
+1. **Create a new screen** on Screener.in with this query, and run it:
+
+   ```
+   Market Capitalization > 1000
+   ```
+
+   **Screener has no condition for "in the Nifty 500".** Its help and public screens show none, on any plan. This query is the
+   nearest: every company above Rs 1,000 crore. That is far more than 500, which does no harm. The import takes the stocks of
+   the Nifty 500, reports how many other lines it left out, and names each stock of the Nifty 500 that has no line. Should any
+   be missing, lower the number.
+2. **Clear the tick box that shows only companies with the latest results**, if there is one. It would leave out companies that
+   have not reported yet.
+3. **Choose Edit columns**, tick these 39, and save:
+
+   | | |
+   |---|---|
+   | Price and size | CMP, P/E, Industry PE, Mar Cap, Market Cap to Sales, Traded value, Delivery percentage 1M |
+   | Results | Sales Qtr, Qtr Sales Var, NP Qtr, Qtr Profit Var, Sales growth, Profit growth, Profit after tax, Avg PAT 10Yrs, OPM, EPS growth 3 Years, EPS growth 5 Years |
+   | Returns | ROCE, Average return on capital employed 10 Years, Average return on equity, Return on assets |
+   | Debt, cash, safety | Debt, Current ratio, Altman Z Score, Credit rating, Cash from operations last year, Free cash flow, Leverage, Financial leverage |
+   | Dividend and shares | Div Yld, Dividend Payout Ratio, Avg Div Payout 3Yrs, Face value, Equity capital, Number of equity shares |
+   | Owners | Promoter holding, FII holding, Change in FII holding |
+
+   The short names have a long form in the list, such as Net Profit latest quarter for NP Qtr. Qtr Profit Var is the short
+   form of YOY Quarterly profit growth, so tick only one of the two. The import knows both forms of every column.
+4. **Search the list for ten more**, since 50 are allowed: Debt to equity, Return on equity, Pledged percentage, DII holding,
+   Price to book value, Book value, Sales growth 3Years and 5Years, Profit growth 3Years and 5Years. Public screens and guides
+   use most of them, so they may stand under another heading than expected. If you find some, tick them. The import knows them.
+5. **Choose Export**, beside Edit columns above the results. You get a CSV file with every result. It has a column with NSE
+   codes and, according to [Screener's list of changes](https://www.screener.in/docs/changelog/ISIN-Code/), one with ISINs,
+   so each line finds its stock without guessing.
+6. **Attach that CSV file to a session**, or import it yourself with the day of the export:
+
+   ```sh
+   npm run fundamentals -- import data/fundamentals/screen.csv --as-of 2026-12-29
+   ```
+
+   Do not commit the file. This repository is public, and the figures are for your own use.
+
+The names of the buttons come from Screener's help. The site itself was not opened while this was written, so a name or a
+place on the page may differ.
 
 ### Pre-built screens
 
@@ -76,8 +134,9 @@ then, queries on fundamentals are understood but answered with the error FIELD_N
 |---|---|
 | Near 52W High Leaders, Golden Cross, Volume Breakout, Oversold Quality | Ready |
 | Sector Leaders | Ready: `npm run screen -- leaders`, `GET /api/sector-leaders`, and a saved screen for Healthcare |
-| Momentum 6M | Ready but for its condition on market cap, which waits for the CSV import |
-| Quality Compounders, Value, Low Debt Growth, Quality Momentum | With the CSV import |
+| Momentum 6M | Ready. Its condition on market cap joins with the first real export, and until then it is marked Modified |
+| Quality Compounders (available data), Value Quality, High Dividend Quality, Promoter + FII Accumulation, Cash Generators | Ready, tried on made-up figures. They wait for a real export |
+| Quality Compounders, Value, Low Debt Growth, Quality Momentum | **Removed**, since they need columns that the export is said not to have. [Why, and what stands in their place](PREBUILT_SCREENS.md#removed) |
 
 ### The pages
 
@@ -92,6 +151,7 @@ What the plan for phase 4 had, and what became of it. [QA_PHASE4.md](QA_PHASE4.m
 | All fields with their other names, units and an example | Ready, at `/fields` |
 | Stock with price chart, DMA 50 and 200, corporate actions, 52-week figures | Ready, as a drawer over the list. `/screener?stock=KOTAKBANK` links to it. There is no page `/stock/...` |
 | Export | CSV only, which Excel opens. **Dropped:** an Excel file of its own |
+| Date of the fundamentals beside that of the prices | Ready, at the top of every page |
 | Sector heatmap and a chart of rank changes | **Dropped:** Sector Leaders is a table by decision |
 | RSI in the price chart | **Dropped** for now. The newest RSI stands among the figures |
 | Peers of a stock | Ready, as "Screen similar" in the drawer: all stocks with the same sector label |

@@ -98,7 +98,7 @@ describe('the table', () => {
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export CSV' }).click()]);
     expect(download.suggestedFilename()).toMatch(/^screen-\d{8}-\d{4}\.csv$/);
     const text = readFileSync(await download.path(), 'utf8');
-    expect(text.split('\r\n').slice(0, 4)).toEqual(['\uFEFF# Query: Close > DMA 200 AND % from 52w High > -5 AND RSI 14 BETWEEN 50 AND 70', `# Universe: Nifty 500 (${12 + FILLERS} stocks)`, `# Result: 4 matched of ${9 + FILLERS} tested, 1 stale left out`, '# Data as of: 2026-12-24, end of day, from test']);
+    expect(text.split('\r\n').slice(0, 4)).toEqual(['\uFEFF# Query: Close > DMA 200 AND % from 52w High > -5 AND RSI 14 BETWEEN 50 AND 70', `# Universe: Nifty 500 (${12 + FILLERS} stocks)`, `# Result: 4 matched of ${9 + FILLERS} tested, 1 stale left out`, '# Prices as of: 2026-12-24, end of day, from test']);
     const rows = parse<Record<string, string>>(text, { bom: true, columns: true, comment: '#', comment_no_infix: true });
     expect(rows.map((row) => row.Symbol)).toEqual(PROOF_ROWS);
     expect(Object.keys(rows[0]!)).toEqual(['Symbol', 'Company', 'Sector label', 'As of', 'Stale', ...(await page.getByRole('columnheader').allTextContents()).slice(FIRST.length), 'Notes']);
@@ -145,7 +145,7 @@ describe('the columns', () => {
   it('are listed in groups, and found by any of their names', async (context) => {
     const page = await open(context);
     await page.getByRole('button', { name: 'Columns (9)' }).click();
-    expect(await page.locator('[cmdk-group-heading]').allTextContents()).toEqual(['The stock', 'Price', 'Volume', 'Averages', 'Momentum and volatility', '52 weeks', 'Returns', 'Fundamentals']);
+    expect(await page.locator('[cmdk-group-heading]').allTextContents()).toEqual(['The stock', 'Price', 'Volume', 'Averages', 'Momentum and volatility', '52 weeks', 'Returns', 'Valuation and dividend', 'Sales and profit', 'Returns on capital', 'Debt, cash and shares', 'Shareholders and trading']);
     await page.getByPlaceholder(/Search fields/).fill('sma 50');
     await page.getByRole('listbox', { name: 'Fields' }).getByRole('option', { name: /^DMA 50/ }).click();
     await heading(page, 'DMA 50').waitFor();

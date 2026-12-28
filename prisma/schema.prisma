@@ -23,11 +23,13 @@ model Stock {
   industrySource String? @map("industry_source")
   isin           String?
 
-  memberships ConstituentMembership[]
-  bars        DailyBar[]
-  actions     CorporateAction[]
-  adjustments PriceAdjustment[]
-  indicators  Indicator[]
+  memberships  ConstituentMembership[]
+  bars         DailyBar[]
+  actions      CorporateAction[]
+  adjustments  PriceAdjustment[]
+  indicators   Indicator[]
+  exportRows   FundamentalRow[]
+  fundamentals FundamentalValue[]
 
   @@map("symbols")
 }
@@ -194,6 +196,89 @@ model Indicator {
   @@id([symbol, date])
   @@index([date])
   @@map("indicators")
+}
+
+/// One export of company fundamentals. A newer one is added beside it, so what was known on a day stays known.
+/// Screens use the newest one alone, and never fill its gaps from an older one.
+model FundamentalSnapshot {
+  id         Int      @id @default(autoincrement())
+  /// The day the export was made, as told at the import. The file itself has no date.
+  asOf       String   @map("as_of")
+  /// Who provided it, such as "Screener.in CSV export".
+  source     String
+  /// Made-up figures for tests. Everything that shows them has to say so.
+  synthetic  Boolean
+  /// The index that the export is meant to cover. Null: every stock in the database.
+  scope      String?
+  file       String
+  sha256     String
+  /// How many stocks have figures from it.
+  stocks     Int
+  /// What each column of the file was taken for, and how many stocks have a value from it:
+  /// [{"heading": "Mar Cap", "field": "Market Capitalization", "values": 498}].
+  columns    Json
+  importedAt DateTime @map("imported_at")
+
+  rows   FundamentalRow[]
+  values FundamentalValue[]
+  flags  FundamentalFlag[]
+
+  @@unique([asOf, sha256])
+  @@map("fundamental_snapshots")
+}
+
+/// One line of an export, word for word, with the stock it was matched to.
+model FundamentalRow {
+  snapshotId Int     @map("snapshot_id")
+  /// In the file, counted from 1.
+  line       Int
+  company    String
+  /// The cells as text, by their headings.
+  cells      Json
+  /// matched: its figures are used. outside: a company that the export's index does not have.
+  /// review: probably the symbol in `reason`, but nobody has confirmed it. unmatched: no idea.
+  status     String
+  symbol     String?
+  reason     String
+
+  snapshot FundamentalSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+  stock    Stock?              @relation(fields: [symbol], references: [symbol])
+
+  @@id([snapshotId, line])
+  @@index([snapshotId, symbol])
+  @@map("fundamental_rows")
+}
+
+/// One figure of one stock, under the name of its field in docs/FIELDS.md. A blank cell has no row here.
+model FundamentalValue {
+  snapshotId Int     @map("snapshot_id")
+  symbol     String
+  field      String
+  number     Float?
+  /// For a field that is not a number, such as a credit rating.
+  text       String?
+
+  snapshot FundamentalSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+  stock    Stock               @relation(fields: [symbol], references: [symbol])
+
+  @@id([snapshotId, symbol, field])
+  @@map("fundamental_values")
+}
+
+/// A figure to look at before trusting it, such as a dividend yield of 415%. It stays in use all the same.
+model FundamentalFlag {
+  id         Int     @id @default(autoincrement())
+  snapshotId Int     @map("snapshot_id")
+  line       Int
+  symbol     String?
+  /// Null: the flag is about the whole line.
+  field      String?
+  detail     String
+
+  snapshot FundamentalSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+
+  @@index([snapshotId, symbol])
+  @@map("fundamental_flags")
 }
 
 /// How far the data goes for each stock and index, so that a stopped job carries on where it was.

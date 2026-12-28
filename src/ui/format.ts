@@ -8,22 +8,20 @@ const whole = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 });
 export const formatPrice = (value: number): string => twoDecimals.format(value);
 export const formatCount = (value: number): string => whole.format(value);
 
-/** With its sign, and without a "-0.00". The % stands in the heading of the column. */
-export function formatPercent(value: number): string {
-  const text = value.toFixed(2);
-  if (Number(text) === 0) return '0.00';
-  return value > 0 ? `+${text}` : text;
-}
+/** Without a "-0.00". The % stands in the heading of the column. */
+const share = (value: number): string => (Number(value.toFixed(2)) === 0 ? '0.00' : value.toFixed(2));
+
+/** The same with a plus sign, for a change or a distance. */
+export const formatPercent = (value: number): string => (Number(share(value)) > 0 ? `+${share(value)}` : share(value));
 
 /** How a value looks in the table. The unit of the field decides. */
-export function formatValue(value: FieldValue, { name, unit }: Pick<FieldInfo, 'name' | 'unit'>): string {
+export function formatValue(value: FieldValue, { unit, sign }: Pick<FieldInfo, 'unit' | 'sign'>): string {
   if (value === null) return BLANK;
   if (Array.isArray(value)) return value.join(', ');
   if (typeof value === 'string') return value;
-  if (name === 'Volatility 30D') return value.toFixed(2); // How far a price swings has no direction, so no sign.
   switch (unit) {
     case '%':
-      return formatPercent(value);
+      return sign ? formatPercent(value) : share(value); // A share of something, such as ROCE, has no direction.
     case 'x':
       return `${value.toFixed(2)}x`;
     case '0-100':

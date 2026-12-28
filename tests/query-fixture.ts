@@ -1,13 +1,13 @@
 import type { ArithmeticOperator, Comparator, Condition, Query, Value } from '../src/query/ast.ts';
-import { FIELDS } from '../src/query/fields.ts';
 import { Names } from '../src/query/names.ts';
 import { parseQuery, type ParsedQuery, type Vocabulary } from '../src/query/parser.ts';
+import { fieldsNow } from '../src/screen/fundamentals.ts';
 
 const names = (...list: string[]) => new Names(list.map((name) => ({ name })));
 
-/** The real fields, and a few values of the kinds that the real lists contain. */
+/** The real fields before any import of fundamentals, and a few values of the kinds that the real lists contain. */
 export const vocabulary: Vocabulary = {
-  fields: new Names(FIELDS),
+  fields: new Names(fieldsNow(null)),
   values: {
     Symbol: names('RELIANCE', 'M&M', 'M&MFIN', 'BAJAJ-AUTO', '360ONE', 'HDFCBANK', 'HDFCLIFE'),
     'Company Name': new Names([{ name: "Divi's Laboratories Ltd.", aliases: ["Divi's Laboratories"] }, { name: 'E.I.D. Parry (India) Ltd.' }, { name: 'Transformers And Rectifiers (India) Ltd.' }]),

@@ -252,7 +252,7 @@ describe('errors', () => {
     ['% from 52w Hi > 5', '% from 52w Hi', 'Did you mean % from 52w High?'],
     ['MACD > 0', 'MACD', 'docs/FIELDS.md lists every field'],
     ['constructor > 0', 'constructor', 'docs/FIELDS.md lists every field'],
-    ['Earnings Yield = 100 / Price to Earning', 'Earnings Yield', 'Ratios of your own come in Phase 5. Until then write the formula itself, such as 100 / Price to Earning > 5'],
+    ['Cash Yield = Free cash flow / Market Cap', 'Cash Yield', 'Write the formula itself, such as 100 / Price to Earning > 5. To give a ratio a name, add it to docs/FIELDS.md'],
   ])('%s names the unknown field %s', (query, unknown, suggestion) => {
     expect(failure(query)).toEqual({ code: 'UNKNOWN_FIELD', message: `Unknown field "${unknown}".`, position: query.indexOf(unknown), length: unknown.length, expected: 'a field name', suggestion });
   });
@@ -269,8 +269,8 @@ describe('errors', () => {
     const { fields, canonical: standard } = parsed('PE < 15 AND Close > 5 AND Debt to equity < 1 AND PE > 5');
     expect(standard).toBe('Price to Earning < 15 AND Close > 5 AND Debt to equity < 1 AND Price to Earning > 5');
     expect(unavailableFields(fields)).toMatchObject([
-      { code: 'FIELD_NOT_AVAILABLE', message: 'FIELD_NOT_AVAILABLE: Price to Earning (fundamentals not loaded, Phase 5)', position: 0, length: 2 },
-      { code: 'FIELD_NOT_AVAILABLE', message: 'FIELD_NOT_AVAILABLE: Debt to equity (fundamentals not loaded, Phase 5)', position: 26, length: 14 },
+      { code: 'FIELD_NOT_AVAILABLE', message: 'FIELD_NOT_AVAILABLE: Price to Earning (no fundamentals imported yet)', position: 0, length: 2, suggestion: 'Leave out the condition on Price to Earning for now. docs/FUNDAMENTALS.md says how to import them' },
+      { code: 'FIELD_NOT_AVAILABLE', message: 'FIELD_NOT_AVAILABLE: Debt to equity (not offered in Screener export columns)', position: 26, length: 14, suggestion: 'Leave out the condition on Debt to equity for now. docs/FIELDS.md shows what is available' },
     ]);
     expect(unavailableFields(parsed('Close > DMA 200').fields)).toEqual([]);
   });
@@ -399,33 +399,59 @@ describe('docs/FIELDS.md', () => {
   const row = '| Close | Price, Last price | price | DB | true | Closing price |';
 
   it('has every field that was asked for, with the right availability', () => {
-    const available = (wanted: boolean) => FIELDS.filter(({ availableNow }) => availableNow === wanted).map(({ name }) => name).sort();
-    expect(available(true)).toEqual([
+    const those = (wanted: (typeof FIELDS)[number]['available']) => FIELDS.filter(({ available }) => available === wanted).map(({ name }) => name).sort();
+    expect(those('true')).toEqual([
       'Symbol', 'Company Name', 'Sector', 'Industry', 'Index', 'Close', 'Open', 'High', 'Low', 'Volume', 'Avg Volume 20D', 'Volume vs 20D Avg',
       'DMA 20', 'DMA 50', 'DMA 100', 'DMA 200', '% from DMA 200', 'EMA 20', 'EMA 50', 'RSI 14', 'ATR 14', 'Volatility 30D', '52w High', '52w Low', '% from 52w High', '% from 52w Low',
       'Return 1D', 'Return 1W', 'Return 1M', 'Return 3M', 'Return 6M', 'Return YTD', 'Return 1Y', 'Return 3Y', 'Return 5Y', 'RS vs Nifty 3M', 'RS vs Nifty 6M',
     ].sort());
-    expect(available(false)).toEqual([
-      'Turnover', 'Market Capitalization', 'Price to Earning', 'Price to book value', 'Dividend yield', 'ROCE', 'ROE', 'Debt to equity', 'Sales growth 3Years', 'Sales growth 5Years',
-      'Profit growth 3Years', 'Profit growth 5Years', 'Promoter holding', 'FII holding', 'DII holding', 'Pledged percentage', 'Operating margin', 'Net margin', 'Cash from operations last year', 'EPS', 'Book value',
-      'Interest coverage', 'Current ratio', 'Face value',
+    expect(those('false')).toEqual(['Turnover']);
+    // The columns that can be ticked for an export, and three more that were asked for in Phase 3. A ratio of your own may come on top.
+    expect(those('import')).toEqual(expect.arrayContaining([
+      'Price to Earning', 'Market Capitalization', 'Dividend yield', 'Net profit latest quarter', 'YOY Quarterly profit growth', 'Sales latest quarter', 'YOY Quarterly sales growth', 'ROCE', 'Avg PAT 10Years', 'Avg Dividend Payout 3Years',
+      'Operating margin', 'Profit after tax', 'Profit growth', 'FII holding', 'Current ratio', 'Industry PE', 'Avg ROE', 'Avg ROCE 10Years', 'ROA', 'Market Cap to Sales', 'Dividend Payout Ratio', 'Altman Z Score', 'Credit rating', 'Sales growth',
+      'EPS growth 3Years', 'EPS growth 5Years', 'Debt', 'Equity capital', 'Face value', 'Number of equity shares', 'Cash from operations last year', 'Free cash flow', 'Leverage', 'Financial leverage', 'Promoter holding', 'Change in FII holding',
+      'Traded value', 'Delivery % 1M', 'Dilholding', 'Net margin', 'EPS', 'Interest coverage', 'Debt to Market Cap', 'Earnings Yield',
+    ]));
+    expect(those('not offered')).toEqual([
+      'Debt to equity', 'ROE', 'Pledged percentage', 'DII holding', 'Sales growth 3Years', 'Sales growth 5Years', 'Profit growth 3Years', 'Profit growth 5Years', 'Price to book value', 'Book value',
     ].sort());
   });
 
+  it('says what to beware of, and never calls an average the figure of the latest year', () => {
+    const labelled = (wanted: string) => FIELDS.filter(({ label }) => label === wanted).map(({ name }) => name);
+    expect(labelled('snapshot')).toEqual(['Delivery % 1M', 'Traded value']);
+    expect(labelled('not verified')).toEqual(['Leverage', 'Financial leverage', 'Dilholding']);
+    expect(labelled('period unknown')).toEqual(['Sales growth', 'Profit growth', 'Avg ROE', 'Change in FII holding']);
+    expect(FIELDS.find(({ name }) => name === 'Avg ROE')).toMatchObject({ aliases: ['Average return on equity'], meaning: expect.stringMatching(/average.*not the return on equity of the latest year/i) });
+  });
+
   it('is read from its tables, whatever else the page says', () => {
-    expect(parseFieldList(`# Fields\n\n| Unit | Meaning |\n|---|---|\n| price | Rupees |\n\n${table(row)}\n\nMore text\n\n${table('| ROCE | | % | Fundamental | false | |')}`)).toEqual([
-      { name: 'Close', aliases: ['Price', 'Last price'], unit: 'price', source: 'DB', availableNow: true, meaning: 'Closing price' },
-      { name: 'ROCE', aliases: [], unit: '%', source: 'Fundamental', availableNow: false, meaning: '' },
-    ]);
+    expect(parseFieldList(`# Fields\n\n| Unit | Meaning |\n|---|---|\n| price | Rupees |\n\n${table(row)}\n\nMore text\n\n${table('| ROCE | | % | Fundamental | import | |')}`)).toEqual({
+      fields: [
+        { name: 'Close', aliases: ['Price', 'Last price'], unit: 'price', source: 'DB', available: 'true', label: '', meaning: 'Closing price' },
+        { name: 'ROCE', aliases: [], unit: '%', source: 'Fundamental', available: 'import', label: '', meaning: '' },
+      ],
+      headings: new Map(),
+    });
+  });
+
+  it('has labels, formulas and further headings where they are needed', () => {
+    const more = '| Field | Unit | Source | Available now | Label | Formula | Meaning |\n|---|---|---|---|---|---|---|\n| Twice | x | Fundamental | import | snapshot | 2 * Close | |';
+    const { fields, headings } = parseFieldList(`${table(row)}\n\n${more}\n\n| Field | Further headings |\n|---|---|\n| Twice | Two times, 2x |`);
+    expect(fields[1]).toEqual({ name: 'Twice', aliases: [], unit: 'x', source: 'Fundamental', available: 'import', label: 'snapshot', formula: '2 * Close', meaning: '' });
+    expect([...headings]).toEqual([['Twice', ['Two times', '2x']]]);
   });
 
   it.each([
     [table(row, '| Open | last  PRICE | price | DB | true | |'), 'line 4: "last  PRICE" already stands for Close'],
     [table('| Open | | rupees | DB | true | |'), 'line 3'],
     [table('| Open | | price | DB | yes | |'), 'line 3'],
-    [table('| ROCE | | % | Fundamental | true | |'), 'only what is stored in the database can be available'],
+    [table('| ROCE | | % | Fundamental | true | |'), 'this source cannot be available in this way'],
+    ['| Field | Unit | Colour |\n|---|---|---|', 'line 1: a table of fields has no column "Colour"'],
+    [`${table(row)}\n\n| Field | Further headings |\n|---|---|\n| Open | First |`, 'line 7: there is no field "Open" above'],
     [table('| Open | | price |'), 'line 3'],
-    ['# Fields', 'has no table with the header'],
+    ['# Fields', 'has no table with the columns Field, Aliases, Unit'],
   ])('is refused with the line that is wrong', (markdown, message) => {
     expect(() => parseFieldList(markdown)).toThrow(message);
   });

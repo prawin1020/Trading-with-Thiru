@@ -4,8 +4,8 @@ Every field a query can use. The app reads the tables on this page when it start
 language knows. `GET /api/fields` returns the same as JSON.
 
 - **Names.** Capitals and spaces do not matter: `DMA 200`, `dma200` and the alias `200 DMA` are the same field.
-- **Not available now.** A query with such a field is understood and can be saved. Running it gives the error
-  `FIELD_NOT_AVAILABLE`, never an empty result.
+- **Not available.** A query with such a field is understood and can be saved. Running it gives the error
+  `FIELD_NOT_AVAILABLE` with the reason, never an empty result.
 - **Blank values.** A stock can lack a figure, for example because it was listed too recently. A blank value never
   matches, not even with `NOT` or `!=`, and each answer counts the stocks that were left out for it.
 
@@ -15,7 +15,9 @@ language knows. `GET /api/fields` returns the same as JSON.
 | % | `-5` or `-5%`. Both mean -5 |
 | x | A multiple: `Volume vs 20D Avg > 1.5` |
 | Rs cr | Crores of rupees: `Market Capitalization > 1000` |
+| cr | Crores of anything else |
 | shares | A number of shares |
+| score | A plain number: `Altman Z Score > 1.8` |
 | 0-100 | A number from 0 to 100, without `%` |
 | text | One of the known values, with or without quotes: `Sector = Healthcare` |
 
@@ -23,7 +25,13 @@ language knows. `GET /api/fields` returns the same as JSON.
 |---|---|
 | DB | The local database, brought up to date every evening |
 | MCP | NSE's servers have it, but it is not stored |
-| Fundamental | Company accounts and shareholdings, from the CSV import planned for Phase 5 |
+| Fundamental | Company accounts and shareholdings, from a Screener.in export that you import. [FUNDAMENTALS.md](FUNDAMENTALS.md) says how |
+
+| Available now | |
+|---|---|
+| true, false | It is, or it is not |
+| import | As soon as an export with that column has been imported |
+| not offered | Screener.in's list of export columns does not have it. If an export contains it all the same, it can be used |
 
 ## The stock
 
@@ -54,7 +62,6 @@ All of it is end-of-day data, adjusted for splits and bonuses. How each figure i
 | DMA 50 | 50 DMA, SMA 50 | price | DB | true | Mean of the last 50 |
 | DMA 100 | 100 DMA, SMA 100 | price | DB | true | Mean of the last 100 |
 | DMA 200 | 200 DMA, SMA 200 | price | DB | true | Mean of the last 200 |
-| % from DMA 200 | DMA 200 distance, Distance from DMA 200 | % | DB | true | How far the close lies above the DMA 200, and negative below it |
 | EMA 20 | 20 EMA | price | DB | true | The same with more weight on recent days |
 | EMA 50 | 50 EMA | price | DB | true | |
 | RSI 14 | RSI | 0-100 | DB | true | Relative strength index with Wilder's smoothing |
@@ -78,33 +85,111 @@ All of it is end-of-day data, adjusted for splits and bonuses. How each figure i
 
 ## Fundamentals
 
-NSE's servers have none of these. The values will come from a CSV that you export from Screener.in.
+NSE's servers have none of these. They come from the newest export that was imported, and from no other one. Each answer
+gives its date next to the date of the prices.
 
-| Field | Aliases | Unit | Source | Available now | Meaning |
-|---|---|---|---|---|---|
-| Market Capitalization | Market Capitalisation, Market Cap, Mcap | Rs cr | Fundamental | false | Value of all shares |
-| Price to Earning | Price to Earnings, PE, P/E, PE ratio | x | Fundamental | false | |
-| Price to book value | Price to book, PB, P/B | x | Fundamental | false | |
-| Dividend yield | Div yield | % | Fundamental | false | |
-| ROCE | Return on capital employed | % | Fundamental | false | |
-| ROE | Return on equity | % | Fundamental | false | |
-| Debt to equity | D/E | x | Fundamental | false | |
-| Sales growth 3Years | Sales growth 3Y | % | Fundamental | false | Per year |
-| Sales growth 5Years | Sales growth 5Y | % | Fundamental | false | Per year |
-| Profit growth 3Years | Profit growth 3Y | % | Fundamental | false | Per year |
-| Profit growth 5Years | Profit growth 5Y | % | Fundamental | false | Per year |
-| Promoter holding | | % | Fundamental | false | |
-| FII holding | | % | Fundamental | false | Held by foreign institutions |
-| DII holding | | % | Fundamental | false | Held by Indian institutions |
-| Pledged percentage | | % | Fundamental | false | Share of the promoters' holding that is pledged |
-| Operating margin | Operating profit margin, OPM | % | Fundamental | false | |
-| Net margin | Net profit margin, NPM | % | Fundamental | false | |
-| Cash from operations last year | | Rs cr | Fundamental | false | |
-| EPS | Earnings per share | price | Fundamental | false | |
-| Book value | Book value per share | price | Fundamental | false | |
-| Interest coverage | Interest coverage ratio | x | Fundamental | false | |
-| Current ratio | | x | Fundamental | false | |
-| Face value | | price | Fundamental | false | |
+| Label | |
+|---|---|
+| snapshot | A trading figure of the export's day. It stays as it is until the next export, and is no daily series |
+| period unknown | The heading in the export does not say which years or months it covers |
+| not verified | Screener's definition is not verified. No pre-built screen uses it, and answers that use it say so |
+
+| Field | Aliases | Unit | Source | Available now | Label | Meaning |
+|---|---|---|---|---|---|---|
+| Market Capitalization | Market Capitalisation, Market Cap, Mcap, Mar Cap | Rs cr | Fundamental | import | | Value of all shares |
+| Price to Earning | Price to Earnings, PE, P/E, PE ratio | x | Fundamental | import | | Price divided by earnings per share |
+| Industry PE | Industry P/E | x | Fundamental | import | | The P/E of the company's industry, as Screener works it out |
+| Market Cap to Sales | Mcap to Sales | x | Fundamental | import | | Market capitalization divided by sales |
+| Dividend yield | Div yield, Div Yld | % | Fundamental | import | | Dividend as a share of the price |
+| Dividend Payout Ratio | Dividend payout | % | Fundamental | import | | Dividend as a share of the profit |
+| Avg Dividend Payout 3Years | Avg Div Payout 3Yrs, Average dividend payout 3Years | % | Fundamental | import | | Mean of three years |
+| Sales latest quarter | Sales Qtr | Rs cr | Fundamental | import | | |
+| YOY Quarterly sales growth | Qtr Sales Var | % | Fundamental | import | | Latest quarter against the same one a year before |
+| Sales growth | | % | Fundamental | import | period unknown | |
+| Net profit latest quarter | NP Qtr | Rs cr | Fundamental | import | | |
+| YOY Quarterly profit growth | Qtr Profit Var | % | Fundamental | import | | Latest quarter against the same one a year before |
+| Profit after tax | PAT | Rs cr | Fundamental | import | | |
+| Profit growth | | % | Fundamental | import | period unknown | |
+| Avg PAT 10Years | Avg PAT 10Yrs, Avg PAT 10Y, Average Earnings 10Year | Rs cr | Fundamental | import | | Mean profit after tax of ten years |
+| EPS | Earnings per share | price | Fundamental | import | | |
+| EPS growth 3Years | EPS growth 3Y | % | Fundamental | import | | |
+| EPS growth 5Years | EPS growth 5Y | % | Fundamental | import | | |
+| Operating margin | Operating profit margin, OPM | % | Fundamental | import | | Operating profit as a share of sales |
+| Net margin | Net profit margin, NPM | % | Fundamental | import | | Net profit as a share of sales |
+| ROCE | Return on capital employed | % | Fundamental | import | | |
+| Avg ROCE 10Years | Avg ROCE 10Yrs, Avg ROCE 10Y, Average return on capital employed 10Years | % | Fundamental | import | | Mean of ten years |
+| Avg ROE | Average return on equity | % | Fundamental | import | period unknown | An average over several years. It is not the return on equity of the latest year |
+| ROA | Return on assets | % | Fundamental | import | | |
+| Debt | | Rs cr | Fundamental | import | | What the company has borrowed. Banks and lenders live on borrowed money, so for them it says little |
+| Equity capital | | Rs cr | Fundamental | import | | Face value of all shares together. It is not the net worth, so no debt to equity can be worked out from it |
+| Number of equity shares | Equity shares, No. Eq. Shares | cr | Fundamental | import | | |
+| Face value | | price | Fundamental | import | | |
+| Current ratio | | x | Fundamental | import | | Current assets divided by current liabilities |
+| Interest coverage | Interest coverage ratio | x | Fundamental | import | | |
+| Altman Z Score | Altman Z | score | Fundamental | import | | Distance from insolvency. Below 1.8 counts as risky. It was made for manufacturers, so it says little about banks |
+| Credit rating | | text | Fundamental | import | | Letter for letter as in the export. It can only be compared with `=` and `IN`, since the app does not know which rating is better |
+| Cash from operations last year | | Rs cr | Fundamental | import | | |
+| Free cash flow | FCF | Rs cr | Fundamental | import | | |
+| Promoter holding | | % | Fundamental | import | | |
+| FII holding | | % | Fundamental | import | | Held by foreign institutions |
+| Change in FII holding | | % | Fundamental | import | period unknown | In percentage points |
+| Leverage | | x | Fundamental | import | not verified | |
+| Financial leverage | | x | Fundamental | import | not verified | |
+| Dilholding | | % | Fundamental | import | not verified | Possibly DII holding, misread |
+| Delivery % 1M | Delivery percentage 1M | % | Fundamental | import | snapshot | Delivered shares as a share of those traded in the month before the export |
+| Traded value | | Rs cr | Fundamental | import | snapshot | Value of the shares traded. The heading does not name the unit |
+| Debt to equity | D/E | x | Fundamental | not offered | | Debt to Market Cap is the nearest that there is |
+| ROE | Return on equity | % | Fundamental | not offered | | Of the latest year. Avg ROE is the nearest that there is |
+| Price to book value | Price to book, PB, P/B | x | Fundamental | not offered | | |
+| Book value | Book value per share | price | Fundamental | not offered | | |
+| Pledged percentage | | % | Fundamental | not offered | | Share of the promoters' holding that is pledged |
+| DII holding | | % | Fundamental | not offered | | Held by Indian institutions |
+| Sales growth 3Years | Sales growth 3Y | % | Fundamental | not offered | | Per year |
+| Sales growth 5Years | Sales growth 5Y | % | Fundamental | not offered | | Per year |
+| Profit growth 3Years | Profit growth 3Y | % | Fundamental | not offered | | Per year |
+| Profit growth 5Years | Profit growth 5Y | % | Fundamental | not offered | | Per year |
+
+### Headings in an export
+
+A column is recognised by the name of its field or by an alias. Capitals, spaces, punctuation and units do not count, so
+`Mar Cap Rs.Cr.` is `Mar Cap`. An export can also use the headings below, which queries do not know. If your file has yet
+another one, add it here. Nothing else has to change.
+
+| Field | Further headings |
+|---|---|
+| Industry PE | Ind PE |
+| Market Cap to Sales | CMP / Sales |
+| Sales growth | Sales Var |
+| Profit after tax | PAT 12M |
+| Profit growth | Profit Var |
+| EPS growth 3Years | EPS Var 3Yrs |
+| EPS growth 5Years | EPS Var 5Yrs |
+| Avg ROE | Avg ROE 3Yrs, Avg ROE 5Yrs, Avg ROE 10Yrs, Average return on equity 3Years, Average return on equity 5Years, Average return on equity 7Years, Average return on equity 10Years |
+| ROA | ROA 12M |
+| Free cash flow | Free cash flow last year |
+| Promoter holding | Prom. Hold. |
+| FII holding | FII Hold |
+| Change in FII holding | Chg in FII Hold |
+| Debt to equity | Debt / Eq |
+| Price to book value | CMP / BV |
+| DII holding | DII Hold |
+| Sales growth 3Years | Sales Var 3Yrs |
+| Sales growth 5Years | Sales Var 5Yrs |
+| Profit growth 3Years | Profit Var 3Yrs |
+| Profit growth 5Years | Profit Var 5Yrs |
+
+## Worked out from other fields
+
+The formula is what the app calculates. The result is blank if one of the parts is blank, or if it divides by zero.
+
+| Field | Aliases | Unit | Source | Available now | Formula | Meaning |
+|---|---|---|---|---|---|---|
+| % from DMA 200 | DMA 200 distance, Distance from DMA 200 | % | DB | true | (Close / DMA 200 - 1) * 100 | How far the close lies above the DMA 200, and negative below it |
+| Debt to Market Cap | Debt to Mcap | x | Fundamental | import | Debt / Market Capitalization | Debt against what the stock market pays for the company |
+| Earnings Yield | | % | Fundamental | import | 100 / Price to Earning | Earnings as a share of the price |
+
+**A ratio of your own** is one more line in this table. It can use any field of the tables above, and is there after a
+restart of the server. For a single query the formula itself will do: `100 / Price to Earning > 5`.
 
 ## Sector, Industry and Index
 
@@ -141,4 +226,5 @@ sectors, industries and indices.
 ## Not in the list
 
 MACD, Bollinger %B, ADX, beta, 90-day volatility, gaps and 20-day breakouts could be worked out from the stored prices but
-are not yet. Delivery percentages and circuit limits have no source at all. See [FEATURE_COVERAGE.md](FEATURE_COVERAGE.md).
+are not yet. Daily delivery percentages and circuit limits have no source at all. See
+[FEATURE_COVERAGE.md](FEATURE_COVERAGE.md).
