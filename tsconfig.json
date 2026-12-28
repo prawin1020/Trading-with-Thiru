@@ -3,10 +3,12 @@
     "target": "ES2024",
     "lib": [
       "ES2024",
-      "ESNext.Collection"
+      "ESNext.Collection",
+      "DOM",
+      "DOM.Iterable"
     ],
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext",
+    "module": "Preserve",
+    "moduleResolution": "Bundler",
     "types": [
       "node"
     ],

@@ -37,7 +37,7 @@ function printRange(node: Extract<Condition, { type: 'between' | 'in' }>, not: '
   return join([printValue(node.value), { ...list, text: `(${list.text})` }], `${not} IN `);
 }
 
-function printValue(node: Value): Printed {
+export function printValue(node: Value): Printed {
   switch (node.type) {
     case 'number':
       return node.value < 0 ? prefixed('-', leaf(decimal(-node.value))) : leaf(decimal(node.value));

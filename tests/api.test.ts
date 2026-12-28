@@ -81,7 +81,7 @@ describe('POST /api/screen', () => {
       limit: 50,
       offset: 0,
       include_stale: false,
-      warnings: ['1 stock of 4 left out as STALE. include_stale=true shows them, each with its own date'],
+      warnings: ['1 stock of 4 left out as STALE. Include stale stocks to see them, each with its own date'],
       ...LABELS,
       took_ms: expect.any(Number),
     });

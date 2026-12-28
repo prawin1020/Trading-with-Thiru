@@ -7,6 +7,7 @@ import { createScreen, deleteScreen, fieldsWithoutData, findScreen, listScreens,
 import { loadVocabulary } from '../screen/vocabulary.ts';
 import { endpoint, HttpError, readBody, reply } from './http.ts';
 import { screenParts } from './screening.ts';
+import type { SavedScreenInfo, ScreensAnswer } from './types.ts';
 
 const name = z.string('Write the name as a text').trim().min(1, 'The name is empty').max(100, 'At most 100 characters');
 const newScreen = z.strictObject({ name, description: z.string().max(1_000, 'At most 1000 characters').nullish(), ...screenParts });
@@ -35,7 +36,7 @@ export function savedScreensApi(open: () => Promise<Db>) {
 
   return {
     /** GET /api/screens */
-    listScreens: endpoint(async () => reply({ screens: (await listScreens(await open())).map(present) })),
+    listScreens: endpoint(async () => reply<ScreensAnswer>({ screens: (await listScreens(await open())).map(present) })),
 
     /** POST /api/screens */
     createScreen: endpoint(async (request) => {
@@ -90,7 +91,7 @@ const given = ({ query, universe, columns, sort }: { query?: string; universe?: 
 const created = (screen: StoredScreen) => reply(present(screen), 201, { Location: `/api/screens/${screen.id}` });
 
 /** `query`, `universe`, `columns`, `sort` and `limit` can be sent to POST /api/screen as they are. */
-function present(screen: StoredScreen) {
+function present(screen: StoredScreen): SavedScreenInfo {
   const { id, slug, name, description, query, ast, universe, columns, sort, limit, pending, createdAt, updatedAt } = screen;
   const missing = fieldsWithoutData(screen);
   return {
@@ -109,7 +110,7 @@ function present(screen: StoredScreen) {
     runnable: missing.length === 0,
     fields_without_data: missing,
     pending,
-    created_at: createdAt,
-    updated_at: updatedAt,
+    created_at: createdAt.toISOString(),
+    updated_at: updatedAt.toISOString(),
   };
 }

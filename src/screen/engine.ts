@@ -132,7 +132,7 @@ export async function screenStocks(db: Queries, { query, universe, columns, sort
     membersKnownSince: knownSince,
     warnings: [
       ...warnAboutAge(day, now),
-      ...(staleOnes.length > 0 ? [`${count(staleOnes.length, 'stock')} of ${stocks.length} left out as STALE. include_stale=true shows them, each with its own date`] : []),
+      ...(staleOnes.length > 0 ? [`${count(staleOnes.length, 'stock')} of ${stocks.length} left out as STALE. Include stale stocks to see them, each with its own date`] : []),
       ...(staleMatches > 0 ? [`${count(staleMatches, 'row')} of ${matching.length} STALE. Their figures are from older days, so this order compares prices of different days`] : []),
       ...(tested.length === 0 ? ['No stock could be tested, so this is not a result of the query. "excluded" has the reasons'] : []),
     ],

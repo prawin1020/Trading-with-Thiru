@@ -68,7 +68,7 @@ curl http://127.0.0.1:3000/api/screen -H 'Content-Type: application/json' \
   "limit": 1,
   "offset": 0,
   "include_stale": false,
-  "warnings": ["1 stock of 4 left out as STALE. include_stale=true shows them, each with its own date"],
+  "warnings": ["1 stock of 4 left out as STALE. Include stale stocks to see them, each with its own date"],
   "data_as_of": "2026-12-24"
 }
 ```

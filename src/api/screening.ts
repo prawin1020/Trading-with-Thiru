@@ -17,6 +17,7 @@ import { priceSources } from '../screen/sources.ts';
 import { describeUniverses, findUniverse, membersKnownSince, type Universe } from '../screen/universe.ts';
 import { loadVocabulary } from '../screen/vocabulary.ts';
 import { endpoint, HttpError, readBody, readSearch, reply } from './http.ts';
+import type { Excluded, FieldInfo, FieldsAnswer, HistoryAnswer, IndexInfo, Labels, Row, ScreenAnswer, SectorInfo, SectorLeadersAnswer, UniversesAnswer, ValidationAnswer } from './types.ts';
 
 /** What the parts of a screen look like in a request. Null means the same as leaving a part out. */
 export const screenParts = {
@@ -57,7 +58,7 @@ export function screeningApi(open: () => Promise<Db>, now: () => number) {
 
       const options = { limit: body.limit ?? DEFAULT_LIMIT, offset: body.offset ?? 0, includeStale: search.include_stale ? search.include_stale === 'true' : (body.include_stale ?? false) };
       const result = await runScreen(db, { ...screen, ...options }, now());
-      return reply({
+      return reply<ScreenAnswer>({
         rows: result.rows.map(presentRow),
         total_matched: result.matched,
         total_tested: result.tested,
@@ -81,7 +82,7 @@ export function screeningApi(open: () => Promise<Db>, now: () => number) {
       const { query } = await readBody(request, z.strictObject({ query: screenParts.query }));
       const result = parseQuery(query, await loadVocabulary(await open()));
       const errors = result.ok ? unavailableFields(result.query.fields) : result.errors;
-      return reply({
+      return reply<ValidationAnswer>({
         valid: result.ok,
         runnable: errors.length === 0,
         query_canonical: result.ok ? result.query.canonical : null,
@@ -95,14 +96,14 @@ export function screeningApi(open: () => Promise<Db>, now: () => number) {
       const db = await open();
       const { values } = await loadVocabulary(db);
       const empty = await fieldsWithoutValues(db);
-      return reply({ fields: FIELDS.map((field) => presentField(field, values, empty)), operators: OPERATORS });
+      return reply<FieldsAnswer>({ fields: FIELDS.map((field) => presentField(field, values, empty)), operators: OPERATORS });
     }),
 
     /** GET /api/universes */
     listUniverses: endpoint(async () => snapshot(await open(), async (db) => {
       const day = await newestDay(db);
       const universes = await describeUniverses(db, day);
-      return reply({
+      return reply<UniversesAnswer>({
         universes: universes.map(({ id, name, stocks, stale, membersAsOf }) => ({ id, name, stocks, stale, members_as_of: membersAsOf })),
         warnings: warnAboutAge(day, now()),
         ...(await labels(db, day, await membersKnownSince(db))),
@@ -119,7 +120,7 @@ export function screeningApi(open: () => Promise<Db>, now: () => number) {
         if (!history) throw new HttpError(404, [{ code: 'NOT_FOUND', message: `There is no stock "${symbol}"`, suggestion: "The database holds only the stocks of NSE's index lists" }]);
         const { stock, asOf, historyFrom, prices, actions, adjustments } = history;
         const stale = asOf === null || asOf < day;
-        return reply({
+        return reply<HistoryAnswer>({
           symbol,
           company: stock.name,
           sector: stock.industry === null ? null : sectorOf(stock.industry),
@@ -127,7 +128,7 @@ export function screeningApi(open: () => Promise<Db>, now: () => number) {
           stale,
           history_from: historyFrom,
           days,
-          prices: prices.map(({ date, close, dma50, dma200 }) => ({ date, ...presentValues({ close, dma_50: dma50, dma_200: dma200 }) })),
+          prices: prices.map(({ date, close, dma50, dma200 }) => ({ date, close: round(close), dma_50: round(dma50), dma_200: round(dma200) })),
           corporate_actions: actions.map(({ exDate, actionType, purpose }) => ({ ex_date: exDate, type: actionType, purpose })),
           adjustments: adjustments.map(({ exDate, status, factor, reason }) => ({ ex_date: exDate, status, factor: round(factor), reason })),
           notes: [...(stale ? [`STALE: ${(await whyNoFigures(db, day))(symbol)}`] : []), ...adjustments.map(describeAdjustment)],
@@ -154,12 +155,12 @@ export function screeningApi(open: () => Promise<Db>, now: () => number) {
           }
         };
         const { ranked, unranked } = await rankSectors(queries, day);
-        const sectors = [];
+        const sectors: SectorInfo[] = [];
         for (const { sector, subSectors, ...own } of ranked) {
           const universe = findUniverse(`sector:${sector}`)!;
           sectors.push({ rank: sectors.length + 1, sector, universe: universe.id, ...presentIndex(own, day), sub_sectors: subSectors.map((sub) => presentIndex(sub, day)), ...(await leadersIn(universe)) });
         }
-        return reply({
+        return reply<SectorLeadersAnswer>({
           sectors,
           not_ranked: unranked.map(({ name, reason }) => ({ sector: name, reason })),
           top,
@@ -185,7 +186,7 @@ function decoded(part: string): string {
 const TEXT_OPERATORS = ['=', '!=', 'IN', 'NOT IN'];
 const OPERATORS = { number: [...COMPARATORS, 'BETWEEN', 'NOT BETWEEN', 'IN', 'NOT IN'], text: TEXT_OPERATORS, arithmetic: ['+', '-', '*', '/'], logic: ['AND', 'OR', 'NOT'] };
 
-function presentField(field: (typeof FIELDS)[number], values: Vocabulary['values'], empty: string[]) {
+function presentField(field: (typeof FIELDS)[number], values: Vocabulary['values'], empty: string[]): FieldInfo {
   const { name, aliases, unit, source, availableNow, meaning } = field;
   const reason = !availableNow ? whyNotAvailable(field).label : empty.includes(name) ? 'History not loaded yet' : undefined;
   const known = values[name]?.entries.map((entry) => entry.name);
@@ -203,20 +204,20 @@ function presentField(field: (typeof FIELDS)[number], values: Vocabulary['values
 }
 
 /** Four decimals are more than anyone reads, and hide the noise of calculating with fractions. */
-const round = (value: FieldValue): FieldValue => (typeof value === 'number' ? Number(value.toFixed(4)) : value);
+const round = <T extends FieldValue>(value: T): T => (typeof value === 'number' ? (Number(value.toFixed(4)) as T) : value);
 
 const presentValues = (values: Record<string, FieldValue>) => Object.fromEntries(Object.entries(values).map(([name, value]) => [name, round(value)]));
 
-const presentRow = ({ symbol, company, sector, asOf, stale, values, notes }: ScreenRow) => ({ symbol, company, sector, as_of_date: asOf, stale, values: presentValues(values), notes });
+const presentRow = ({ symbol, company, sector, asOf, stale, values, notes }: ScreenRow): Row => ({ symbol, company, sector, as_of_date: asOf, stale, values: presentValues(values), notes });
 
-const presentExcluded = ({ excluded: { stale, missing, noResult, details } }: ScreenResult) => ({
+const presentExcluded = ({ excluded: { stale, missing, noResult, details } }: ScreenResult): Excluded => ({
   stale,
   missing_data: missing,
   no_result: noResult,
   details: details.map(({ reason, stale, asOf, symbols }) => ({ reason, stale, as_of_date: asOf, symbols })),
 });
 
-const presentIndex = ({ index, close, pctFromHigh, high, highOn, ret1d, ret1m, ret3m, ret1y }: IndexStanding, day: IsoDate) => ({
+const presentIndex = ({ index, close, pctFromHigh, high, highOn, ret1d, ret1m, ret3m, ret1y }: IndexStanding, day: IsoDate): IndexInfo => ({
   index,
   as_of_date: day,
   values: presentValues({ Close: close, '% from 52w High': pctFromHigh, '52w High': high, 'Return 1D': ret1d, 'Return 1M': ret1m, 'Return 3M': ret3m, 'Return 1Y': ret1y }),
@@ -224,11 +225,11 @@ const presentIndex = ({ index, close, pctFromHigh, high, highOn, ret1d, ret1m, r
 });
 
 /** Where the numbers come from, how old they are, and what they must not be used for. Part of every answer with market data. */
-async function labels(db: Queries, day: IsoDate, since: IsoDate) {
+async function labels(db: Queries, day: IsoDate, since: IsoDate): Promise<Labels> {
   const sources = await priceSources(db, day);
   return {
     data_as_of: day,
-    sources: sources.map(({ provider, firstFetched, lastFetched }) => ({ provider, badge: 'EOD', as_of_date: day, first_fetched_at: firstFetched, last_fetched_at: lastFetched })),
+    sources: sources.map(({ provider, firstFetched, lastFetched }) => ({ provider, badge: 'EOD', as_of_date: day, first_fetched_at: firstFetched.toISOString(), last_fetched_at: lastFetched.toISOString() })),
     survivorship_bias: { members_known_since: since, note: survivorshipNote(since) },
     disclaimer: DISCLAIMER.replace('\n', ' '),
   };

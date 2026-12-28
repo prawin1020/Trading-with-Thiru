@@ -1,8 +1,5 @@
 import * as z from 'zod';
-import type { Problem } from '../screen/request.ts';
-
-/** One thing that is wrong. A mistake in a query also has its position, what was expected and a suggestion. */
-export type ApiError = Problem | { code: string; in?: string; message: string; suggestion?: string };
+import type { ApiError } from './types.ts';
 
 /** Ends a request with these errors. */
 export class HttpError extends Error {
@@ -16,7 +13,7 @@ export class HttpError extends Error {
   }
 }
 
-export function reply(data: unknown, status = 200, headers: Record<string, string> = {}): Response {
+export function reply<T>(data: T, status = 200, headers: Record<string, string> = {}): Response {
   return Response.json(data, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
 }
 

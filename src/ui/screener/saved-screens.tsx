@@ -1,0 +1,97 @@
+'use client';
+import { Ellipsis } from 'lucide-react';
+import { useState } from 'react';
+import type { SavedScreenInfo } from '../../api/types.ts';
+import { errorsOf, useScreenChanges, useScreens } from '../api.ts';
+import { cn } from '../kit/cn.ts';
+import { Badge, Button } from '../kit/controls.tsx';
+import { Dialog, Menu, MenuItem } from '../kit/overlays.tsx';
+import type { ScreenState } from '../screen-state.ts';
+import { DetailsDialog } from './save-dialog.tsx';
+
+/** What a click on a saved screen puts on the page. */
+export const stateOf = ({ id, slug, query, universe, columns, sort, limit }: SavedScreenInfo): Partial<ScreenState> => ({ screen: slug ?? String(id), query, universe, columns, sort, limit, includeStale: false });
+
+export const findSaved = (screens: SavedScreenInfo[] | undefined, key: string | null) => screens?.find(({ id, slug }) => key !== null && (slug === key || String(id) === key));
+
+/** Whether a screen is less than its name promises. Shown wherever the name is. */
+export function StateBadge({ screen }: { screen: SavedScreenInfo }) {
+  if (!screen.runnable) return <Badge tone="warn" title={`Needs ${screen.fields_without_data.join(', ')}`}>Pending Phase 5</Badge>;
+  if (screen.pending === null) return null;
+  const field = /^[^<>=!]+/.exec(screen.pending)![0].trim(); // "Market Cap" of "Market Cap > 1000"
+  return <Badge tone="warn" title={`Left out for now: ${screen.pending}`}>Modified: {field} condition pending Phase 5</Badge>;
+}
+
+export function SavedScreens({ open, onOpen }: { open: string | null; onOpen: (screen: SavedScreenInfo) => void }) {
+  const { data, error } = useScreens();
+  const [renaming, setRenaming] = useState<SavedScreenInfo>();
+  const [deleting, setDeleting] = useState<SavedScreenInfo>();
+  const { clone, update, remove } = useScreenChanges();
+  if (error) return <p className="p-4 text-[13px] text-bad">{errorsOf(error)[0]!.message}</p>;
+  if (!data) return null;
+  const current = findSaved(data.screens, open);
+  const own = data.screens.filter((screen) => !screen.prebuilt);
+  const item = (screen: SavedScreenInfo) => (
+    <li key={screen.id} className={cn('group relative rounded-md border border-transparent hover:bg-hover', screen === current && 'border-line-2 bg-hover')}>
+      <button type="button" aria-current={screen === current || undefined} onClick={() => onOpen(screen)} className="block w-full space-y-1 rounded-md px-2.5 py-2 pr-9 text-left">
+        <span className="block text-[13px] font-medium">{screen.name}</span>
+        <StateBadge screen={screen} />
+        <span className="block font-mono text-[11px] leading-4 break-words text-ink-2">{screen.query}</span>
+      </button>
+      <Menu
+        trigger={
+          <button type="button" aria-label={`More for ${screen.name}`} className="absolute top-1.5 right-1.5 rounded p-1 text-ink-2 hover:bg-line hover:text-ink">
+            <Ellipsis className="size-4" />
+          </button>
+        }
+      >
+        <MenuItem onSelect={() => clone.mutate(screen.id, { onSuccess: onOpen })}>Clone</MenuItem>
+        {!screen.prebuilt && <MenuItem onSelect={() => setRenaming(screen)}>Rename</MenuItem>}
+        {!screen.prebuilt && (
+          <MenuItem className="text-bad" onSelect={() => setDeleting(screen)}>
+            Delete
+          </MenuItem>
+        )}
+      </Menu>
+    </li>
+  );
+  const heading = 'px-2.5 pb-1 text-xs font-medium text-ink-2';
+  return (
+    <div className="space-y-4 p-2.5">
+      <section aria-labelledby="own-screens">
+        <h2 id="own-screens" className={heading}>
+          My screens
+        </h2>
+        {own.length > 0 ? <ul className="space-y-0.5">{own.map(item)}</ul> : <p className="px-2.5 text-[13px] text-ink-2">None yet. Save one, or clone one of those below.</p>}
+      </section>
+      <section aria-labelledby="prebuilt-screens">
+        <h2 id="prebuilt-screens" className={heading}>
+          Pre-built screens
+        </h2>
+        <ul className="space-y-0.5">{data.screens.filter((screen) => screen.prebuilt).map(item)}</ul>
+      </section>
+
+      {renaming && (
+        <DetailsDialog
+          title="Rename the screen"
+          action="Rename"
+          start={renaming}
+          busy={update.isPending}
+          errors={update.error ? errorsOf(update.error) : []}
+          onSubmit={(details) => update.mutate({ id: renaming.id, ...details }, { onSuccess: () => setRenaming(undefined) })}
+          onClose={() => setRenaming(undefined)}
+        />
+      )}
+      {deleting && (
+        <Dialog open onOpenChange={() => setDeleting(undefined)} title={`Delete "${deleting.name}"?`} description="This cannot be undone. The stocks and prices stay as they are.">
+          <div className="mt-4 flex justify-end gap-2">
+            <Button onClick={() => setDeleting(undefined)}>Keep it</Button>
+            <Button look="danger" disabled={remove.isPending} onClick={() => remove.mutate(deleting.id, { onSuccess: () => setDeleting(undefined) })}>
+              Delete
+            </Button>
+          </div>
+        </Dialog>
+      )}
+    </div>
+  );
+}

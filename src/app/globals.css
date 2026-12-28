@@ -1,0 +1,107 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/ibm-plex-sans/wght.css';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/500.css';
+
+/* Follows the system, light or dark. The series colours are validated for both surfaces. */
+:root {
+  color-scheme: light dark;
+  --page: #f6f6f4;
+  --surface: #ffffff;
+  --raised: #ffffff;
+  --hover: #f2f2ef;
+  --ink: #191919;
+  --ink-2: #5c5c59;
+  --line: #e5e5e1;
+  --line-2: #c8c8c3;
+  --accent: #1b64be;
+  --accent-wash: #e9f1fc;
+  --on-accent: #ffffff;
+  --warn: #6b4700;
+  --warn-wash: #fff5da;
+  --warn-line: #ecca74;
+  --bad: #a3201f;
+  --bad-wash: #fdeeed;
+  --bad-line: #efb8b5;
+  --up: #006c10;
+  --down: #b3261e;
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0e0e0e;
+    --surface: #191919;
+    --raised: #222222;
+    --hover: #262626;
+    --ink: #efefef;
+    --ink-2: #a3a3a0;
+    --line: #303030;
+    --line-2: #4a4a4a;
+    --accent: #6aabf1;
+    --accent-wash: #15263a;
+    --on-accent: #0b1a2b;
+    --warn: #f6cf74;
+    --warn-wash: #2c2310;
+    --warn-line: #5f4a17;
+    --bad: #f5a09d;
+    --bad-wash: #331817;
+    --bad-line: #6b2f2d;
+    --up: #53c556;
+    --down: #f08a86;
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+  }
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-hover: var(--hover);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-line: var(--line);
+  --color-line-2: var(--line-2);
+  --color-accent: var(--accent);
+  --color-accent-wash: var(--accent-wash);
+  --color-on-accent: var(--on-accent);
+  --color-warn: var(--warn);
+  --color-warn-wash: var(--warn-wash);
+  --color-warn-line: var(--warn-line);
+  --color-bad: var(--bad);
+  --color-bad-wash: var(--bad-wash);
+  --color-bad-line: var(--bad-line);
+  --color-up: var(--up);
+  --color-down: var(--down);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --color-series-3: var(--series-3);
+  --font-sans: 'IBM Plex Sans Variable', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--page);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+  button:not(:disabled),
+  summary,
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+}

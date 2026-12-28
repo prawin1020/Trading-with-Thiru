@@ -217,7 +217,7 @@ describe('stocks that are left out', () => {
         { reason: 'No DMA 200: the stock or the database has too little history for it', stale: false, asOf: TODAY, symbols: ['YOUNG'] },
       ],
     });
-    expect(result.warnings).toEqual(['2 stocks of 6 left out as STALE. include_stale=true shows them, each with its own date']);
+    expect(result.warnings).toEqual(['2 stocks of 6 left out as STALE. Include stale stocks to see them, each with its own date']);
   });
 
   it('come back with include_stale, each with its own date, a flag and a warning', async () => {
