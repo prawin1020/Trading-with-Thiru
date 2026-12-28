@@ -54,7 +54,7 @@ export function QueryBox({ draft, fields, onRun, children }: Props) {
         </Button>
       </div>
       <div id="query-status" aria-live="polite">
-        {mistake ? <Mistake text={draft.text} error={mistake} /> : draft.tree && <NoData names={fieldsIn(draft.tree)} fields={fields} />}
+        {mistake ? <Mistake text={draft.textOfErrors} error={mistake} /> : draft.tree && <NoData names={fieldsIn(draft.tree)} fields={fields} />}
       </div>
       <div className="border-t border-line px-3 py-2.5">{children}</div>
     </form>

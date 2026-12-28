@@ -1,33 +1,9 @@
-import { execFile, spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { promisify } from 'node:util';
 import { expect, it, onTestFinished } from 'vitest';
-import { inProject } from '../src/paths.ts';
 import { addStocks, addTradingDays, TODAY, YESTERDAY } from './screen-fixture.ts';
 import { temporaryDirectory, testDatabase } from './test-database.ts';
-
-const PROGRAM = inProject('src', 'cli', 'next.ts');
-
-/** The server as `npm run build` and `npm start` make it, but cut off from the network. */
-async function startServer(database: string, networkLog: string): Promise<string> {
-  const options = { cwd: inProject(), env: { ...process.env, NODE_ENV: 'production' as const, NEXT_DIST_DIR: '.next-test', DATABASE_URL: `file:${database}` } };
-  const { stdout } = await promisify(execFile)(process.execPath, [PROGRAM, 'build'], options);
-  expect(stdout).not.toMatch(/○ +\/api/); // It would mean an answer that is made once, while building.
-
-  const guard = `--import ${pathToFileURL(inProject('tests', 'block-network.ts'))}`;
-  const server = spawn(process.execPath, [PROGRAM, 'start', '-H', '127.0.0.1', '-p', '0'], { ...options, env: { ...options.env, NODE_OPTIONS: guard, BLOCKED_NETWORK_LOG: networkLog } });
-  onTestFinished(() => void server.kill());
-  let output = '';
-  server.stderr.on('data', (chunk) => (output += chunk));
-  for await (const chunk of server.stdout) {
-    output += chunk;
-    const address = /http:\/\/127\.0\.0\.1:\d+/.exec(output)?.[0];
-    if (address && output.includes('Ready')) return address;
-  }
-  throw new Error(`The server ended: ${output}`);
-}
+import { startServer } from './web-server.ts';
 
 it('the built server has every endpoint, and needs no network for them', { timeout: 120_000 }, async () => {
   const dir = temporaryDirectory();
@@ -35,7 +11,8 @@ it('the built server has every endpoint, and needs no network for them', { timeo
   await addTradingDays(db, YESTERDAY, TODAY);
   await addStocks(db, { LAURUSLABS: { figures: { close: 110, dma200: 90, pctFrom52wHigh: -0.52 } }, SBIN: { figures: { close: 100, dma200: 120, pctFrom52wHigh: -3 } }, BEHIND: { figures: { dma200: 90 }, date: YESTERDAY }, 'M&M': { figures: { close: 7 } } });
   const log = join(dir, 'network.log');
-  const address = await startServer(join(dir, 'server.db'), log);
+  const { address, stop } = await startServer(join(dir, 'server.db'), log);
+  onTestFinished(stop);
 
   const send = async (method: string, path: string, body?: object) => {
     const response = await fetch(address + path, { method, ...(body && { body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } }) });

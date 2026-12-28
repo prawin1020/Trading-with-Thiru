@@ -90,7 +90,8 @@ export function Screener() {
               </span>
             </div>
             {building && (
-              <div id="builder" className="mt-2.5 border-t border-line pt-2.5">
+              // Until the text has been read, the builder shows the query before it. A change to that would undo what was typed.
+              <div id="builder" inert={!draft.isRead} className="mt-2.5 border-t border-line pt-2.5">
                 {draft.tree === undefined || !known ? <p className="text-[13px] text-ink-2">{draft.errors.length > 0 && 'The text above has a mistake. The builder shows the query again as soon as that is corrected.'}</p> : <Builder tree={draft.tree} fields={known.fields} onChange={draft.setTree} />}
               </div>
             )}

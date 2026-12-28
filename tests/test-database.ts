@@ -7,17 +7,20 @@ import type { IsoDate } from '../src/market/dates.ts';
 import type { RawBar } from '../src/providers/price-provider.ts';
 import { importLists } from '../src/universe/constituents.ts';
 
+/** Registers what is to be done at the end: of the running test, unless a whole file shares something. */
+export type CleanUp = (task: () => unknown) => void;
+
 /** An empty database of its own for the running test. */
-export async function testDatabase(file = join(temporaryDirectory(), 'test.db')): Promise<Db> {
+export async function testDatabase(file = join(temporaryDirectory(), 'test.db'), cleanUp: CleanUp = onTestFinished as CleanUp): Promise<Db> {
   copyFileSync(inject('emptyDatabase'), file);
   const db = await openDatabase(`file:${file}`);
-  onTestFinished(() => db.$disconnect());
+  cleanUp(() => db.$disconnect());
   return db;
 }
 
-export function temporaryDirectory(): string {
+export function temporaryDirectory(cleanUp: CleanUp = onTestFinished as CleanUp): string {
   const dir = mkdtempSync(join(tmpdir(), 'india-screener-test-'));
-  onTestFinished(() => rmSync(dir, { recursive: true }));
+  cleanUp(() => rmSync(dir, { recursive: true }));
   return dir;
 }
 

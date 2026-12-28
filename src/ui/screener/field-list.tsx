@@ -26,15 +26,8 @@ export function FieldList({ fields, selected, onSelect, multiple }: Props) {
   const item = (field: FieldInfo) => {
     const chosen = selected.includes(field.name);
     const reason = field.unavailable_because;
-    const line = (
-      <Command.Item
-        key={field.name}
-        value={field.name}
-        keywords={field.aliases}
-        disabled={reason !== undefined}
-        onSelect={() => onSelect(field.name)}
-        className={cn('flex items-center gap-2 rounded px-2 py-1.5 text-[13px]', reason ? 'cursor-not-allowed text-ink-2 opacity-70' : 'cursor-pointer data-[selected=true]:bg-hover')}
-      >
+    const content = (
+      <span className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5">
         {multiple ? (
           <span aria-hidden className={cn('flex size-4 shrink-0 items-center justify-center rounded border border-line-2', chosen && 'border-accent bg-accent text-on-accent', reason && 'bg-hover')}>
             {chosen && <Check className="size-3" strokeWidth={3} />}
@@ -45,14 +38,19 @@ export function FieldList({ fields, selected, onSelect, multiple }: Props) {
         <span className="min-w-0 flex-1 truncate">{field.name}</span>
         {chosen && <span className="sr-only">, chosen</span>}
         {reason ? <Badge>{reason}</Badge> : <span className="text-[11px] text-ink-2">{field.unit}</span>}
-      </Command.Item>
+      </span>
     );
-    return reason ? (
-      <Tooltip key={field.name} text={`${reason}.${field.meaning ? ` ${field.meaning}` : ''}`}>
-        {line}
-      </Tooltip>
-    ) : (
-      line
+    return (
+      <Command.Item
+        key={field.name}
+        value={field.name}
+        keywords={field.aliases}
+        disabled={reason !== undefined}
+        onSelect={() => onSelect(field.name)}
+        className={cn('flex rounded text-[13px]', reason ? 'cursor-not-allowed text-ink-2 opacity-70' : 'cursor-pointer data-[selected=true]:bg-hover')}
+      >
+        {reason ? <Tooltip text={`${reason}.${field.meaning ? ` ${field.meaning}.` : ''}`}>{content}</Tooltip> : content}
+      </Command.Item>
     );
   };
 

@@ -71,11 +71,11 @@ export function useSectorLabelCount(sectorQuery: string, universe: string) {
   });
 }
 
-/** What the API makes of a query, without running it. */
+/** What the API makes of a query, without running it. Until it answers, `data` can still be about the query before, so it says which. */
 export function useValidation(query: string) {
   return useQuery({
     queryKey: ['validate', query],
-    queryFn: () => request<ValidationAnswer>('POST', '/api/screen/validate', { query }),
+    queryFn: async () => ({ query, ...(await request<ValidationAnswer>('POST', '/api/screen/validate', { query })) }),
     enabled: query.trim() !== '',
     staleTime: Infinity,
     placeholderData: keepPreviousData,

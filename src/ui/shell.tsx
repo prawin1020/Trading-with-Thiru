@@ -13,7 +13,7 @@ const PAGES = [{ href: '/', name: 'Screener' }, { href: '/sectors', name: 'Secto
 
 export function Shell({ children }: { children: ReactNode }) {
   // A refusal of the API stays one, so only a server that does not answer is asked again.
-  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: (count, error) => count < 2 && error instanceof ApiFailure && error.status === 0 } } }));
+  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: (count, error) => count < 2 && error instanceof ApiFailure && error.status === 0, retryDelay: 400 } } }));
   return (
     <QueryClientProvider client={client}>
       <TooltipProvider delayDuration={200}>
