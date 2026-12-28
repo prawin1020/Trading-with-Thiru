@@ -62,13 +62,16 @@ async function knownStocks(db: Db, { synthetic }: FundamentalTable, asOf: IsoDat
 export async function saveImport(db: Db, { table, source, asOf, scope, columns, lines, figures, flags }: ImportPlan, now: number): Promise<number> {
   const matched = lines.filter(({ status }) => status === 'matched');
   if (matched.length === 0) throw new Error('No line could be matched to a stock, so nothing was stored');
+  const stocks = matched.filter(({ line }) => figures.get(line)!.size > 0).length;
+  // As the newest import it would only hide the figures of an earlier one.
+  if (stocks === 0) throw new Error('The lines that were matched to a stock have no figures, so nothing was stored');
   const valuesOf = (field: string | null) => (field === null ? 0 : matched.filter(({ line }) => figures.get(line)!.has(field)).length);
   const uses: ColumnUse[] = columns.map(({ heading, field }) => ({ heading, field, values: valuesOf(field) }));
 
   const id = await db.$transaction(async (queries: Queries) => {
     await queries.fundamentalSnapshot.deleteMany({ where: { asOf, sha256: table.sha256 } });
     const { id: snapshotId } = await queries.fundamentalSnapshot.create({
-      data: { asOf, source, synthetic: table.synthetic, scope, file: table.file, sha256: table.sha256, stocks: matched.length, columns: uses as unknown as Prisma.InputJsonArray, importedAt: new Date(now) },
+      data: { asOf, source, synthetic: table.synthetic, scope, file: table.file, sha256: table.sha256, stocks, columns: uses as unknown as Prisma.InputJsonArray, importedAt: new Date(now) },
     });
     await queries.fundamentalRow.createMany({ data: lines.map(({ line, company, cells, status, symbol, reason }) => ({ snapshotId, line, company, cells, status, symbol, reason })) });
     await queries.fundamentalValue.createMany({

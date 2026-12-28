@@ -55,6 +55,8 @@ describe('the headings of an export', () => {
   it('do not depend on capitals, spaces, punctuation or units', () => {
     expect(new Set(['Mar Cap Rs.Cr.', 'mar cap', 'MAR CAP (Rs Cr)', 'Mar. Cap ₹ Cr'].map(headingKey))).toEqual(new Set(['marcap']));
     expect(headingKey('Change in FII holding')).toBe('changeinfiiholding');
+    for (const heading of ['Average return on capital employed 10Year', 'Average return on capital employed 10 yrs', 'AVG ROCE 10Y']) expect(uses(heading), heading).toEqual({ [heading]: 'Avg ROCE 10Years' });
+    expect(uses('Delivery percentage 1 month', 'EPS growth 3 Year')).toEqual({ 'Delivery percentage 1 month': 'Delivery % 1M', 'EPS growth 3 Year': 'EPS growth 3Years' });
   });
 });
 
@@ -69,6 +71,7 @@ describe('a file', () => {
   it.each([
     ['with the mark of Excel and its line ends', '\uFEFFName,NSE Code,ROCE\r\n"Larsen & Toubro, Ltd.",LT,"1,234.5"\r\n'],
     ['copied from a page, with tabs', 'Name\tNSE Code\tROCE\nLarsen & Toubro, Ltd.\tLT\t1,234.5\n'],
+    ['with characters written as a web page does', 'Name,NSE Code,ROCE\n"Larsen &amp; Toubro, Ltd.",LT,"1,234.5"'],
     ['with semicolons', 'Name;NSE Code;ROCE\nLarsen & Toubro, Ltd.;LT;1,234.5'],
   ])('is read %s', (_, text) => {
     expect(rows(text)).toEqual([[2, 'Larsen & Toubro, Ltd.', 'LT', '1,234.5']]);

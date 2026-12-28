@@ -105,9 +105,11 @@ function printPlan({ table: { file, synthetic, rows, skipped }, asOf, scope, col
     console.log(`\n${table([{ title: 'Line' }, { title: 'In the file', align: 'left' }, { title: 'Result', align: 'left' }, { title: 'Stock', align: 'left' }, { title: 'Why', align: 'left' }], shown.map((line) => [String(line.line), line.company, line.status, line.symbol ?? '', line.reason + could(line)]))}`);
   }
 
-  console.log(`\nTo check: ${flags.length === 0 ? 'nothing' : ''}`);
-  const names = new Map(lines.map(({ line, company, symbol }) => [line, symbol ?? company]));
-  for (const { line, detail } of flags) console.log(`  line ${line}, ${names.get(line)}: ${detail}`);
+  // Nobody has to look at companies that are left out anyway.
+  const byLine = new Map(lines.map((line) => [line.line, line]));
+  const relevant = flags.filter(({ line }) => byLine.get(line)!.status !== 'outside');
+  console.log(`\nTo check: ${relevant.length === 0 ? 'nothing' : relevant.length}${flags.length > relevant.length ? `, and ${flags.length - relevant.length} more in lines that are left out` : ''}`);
+  for (const { line, detail } of relevant) console.log(`  line ${line}, ${byLine.get(line)!.symbol ?? byLine.get(line)!.company}: ${detail}`);
 
   const all = scope ? `stocks of the ${scope}` : 'stocks in the database';
   console.log(`\nWithout a line in the file: ${missing.length} of ${expected} ${all}${missing.length === 0 ? '' : missing.length <= 100 ? `\n  ${missing.join(', ')}` : `, such as ${missing.slice(0, 10).join(', ')}`}`);
@@ -115,13 +117,14 @@ function printPlan({ table: { file, synthetic, rows, skipped }, asOf, scope, col
 
 async function printStatus(db: Db): Promise<void> {
   const all = await db.fundamentalSnapshot.findMany({ orderBy: [{ asOf: 'desc' }, { id: 'desc' }] });
+  const used = await newestImport(db);
   if (all.length === 0) {
     console.log('No fundamentals have been imported yet. docs/FUNDAMENTALS.md says how.');
     return;
   }
   console.log(table(
     [{ title: 'Import' }, { title: 'Exported on' }, { title: 'Stocks' }, { title: 'For', align: 'left' }, { title: 'File', align: 'left' }, { title: 'Imported', align: 'left' }, { title: '', align: 'left' }],
-    all.map(({ id, asOf, stocks, scope, file, importedAt, synthetic }, i) => [String(id), day(asOf), String(stocks), scope ?? 'all stocks', file, moment(importedAt), [i === 0 && 'used by the screens', synthetic && 'SYNTHETIC FIXTURE'].filter(Boolean).join(', ')]),
+    all.map(({ id, asOf, stocks, scope, file, importedAt, synthetic }) => [String(id), day(asOf), String(stocks), scope ?? 'all stocks', file, moment(importedAt), [id === used?.id && 'used by the screens', synthetic && 'SYNTHETIC FIXTURE'].filter(Boolean).join(', ')]),
   ));
 }
 

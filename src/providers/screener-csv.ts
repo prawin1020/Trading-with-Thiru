@@ -63,5 +63,6 @@ function readLines(text: string): { line: number; cells: string[] }[] {
   const delimiter = ['\t', ';', ','].find((sign) => sample.split(sign).length > 2) ?? ',';
   const options = { bom: true, delimiter, record_delimiter: '\n', trim: true, skip_empty_lines: true, relax_column_count: true, relax_quotes: true, info: true } as const;
   const records = parse(text.replace(/\r\n?/g, '\n'), options) as unknown as { record: string[]; info: { lines: number } }[];
-  return records.map(({ record, info }) => ({ line: info.lines, cells: record })).filter(({ cells }) => cells.some((cell) => cell !== ''));
+  // Taken from a page, M&M can come as M&amp;M.
+  return records.map(({ record, info }) => ({ line: info.lines, cells: record.map((cell) => cell.replaceAll('&amp;', '&')) })).filter(({ cells }) => cells.some((cell) => cell !== ''));
 }

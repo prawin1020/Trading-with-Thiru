@@ -6,7 +6,7 @@ const COMPANIES = Object.entries({
   LT: 'Larsen & Toubro Ltd.', LTF: 'L&T Finance Ltd.', LTTS: 'L&T Technology Services Ltd.', ITC: 'ITC Ltd.', ITCHOTELS: 'ITC Hotels Ltd.', DRREDDY: "Dr. Reddy's Laboratories Ltd.", DIVISLAB: "Divi's Laboratories Ltd.", CHOLAFIN: 'Cholamandalam Investment and Finance Company Ltd.',
   HINDPETRO: 'Hindustan Petroleum Corporation Ltd.', HINDUNILVR: 'Hindustan Unilever Ltd.', HINDZINC: 'Hindustan Zinc Ltd.', CHAMBLFERT: 'Chambal Fertilizers & Chemicals Ltd.', COALINDIA: 'Coal India Ltd.', SUNTV: 'Sun TV Network Ltd.', SUNPHARMA: 'Sun Pharmaceutical Industries Ltd.',
   ADANIPORTS: 'Adani Ports and Special Economic Zone Ltd.', INDIANB: 'Indian Bank', IOB: 'Indian Overseas Bank', PNB: 'Punjab National Bank', PSB: 'Punjab & Sind Bank', UNIONBANK: 'Union Bank of India', BANKINDIA: 'Bank of India', TMCV: 'Tata Motors Ltd.', TMPV: 'Tata Motors Passenger Vehicles Ltd.',
-  PIIND: 'PI Industries Ltd.', KIRLFER: 'Kirloskar Ferrous Industries Ltd.', TATAINVEST: 'Tata Investment Corporation Ltd.', ABCAPITAL: 'Aditya Birla Capital Ltd.',
+  PIIND: 'PI Industries Ltd.', RAILTEL: 'Railtel Corporation Of India Ltd.', KIRLFER: 'Kirloskar Ferrous Industries Ltd.', TATAINVEST: 'Tata Investment Corporation Ltd.', ABCAPITAL: 'Aditya Birla Capital Ltd.',
 }).map(([symbol, name]) => ({ symbol, name }));
 const named = (name: string) => companyNamed(companiesLike(name, COMPANIES))?.symbol;
 
@@ -15,7 +15,7 @@ it.each([
   ['Reliance Industr', 'RELIANCE'], ['TCS', 'TCS'], ['Kotak Mah. Bank', 'KOTAKBANK'], ['O N G C', 'ONGC'], ['M & M', 'M&M'], ['M & M Fin. Serv.', 'M&MFIN'], ['Larsen & Toubro', 'LT'], ['L&T Finance Ltd', 'LTF'], ['L&T Technology', 'LTTS'],
   ['ITC', 'ITC'], ['ITC Hotels', 'ITCHOTELS'], ["Dr Reddy's Labs", 'DRREDDY'], ["Divi's Lab.", 'DIVISLAB'], ['Cholaman.Inv.&Fn', 'CHOLAFIN'], ['Hind. Unilever', 'HINDUNILVR'], ['Hindustan Zinc', 'HINDZINC'], ['Sun Pharma.Inds.', 'SUNPHARMA'],
   ['Adani Ports', 'ADANIPORTS'], ['Indian Bank', 'INDIANB'], ['Indian Overseas', 'IOB'], ['Punjab Natl.Bank', 'PNB'], ['Punjab & Sind Bank', 'PSB'], ['Union Bank (I)', 'UNIONBANK'], ['Bank of India', 'BANKINDIA'], ['Tata Motors', 'TMCV'], ['P I Industries', 'PIIND'],
-  ['Chambal Fertilisers', 'CHAMBLFERT'], ['Tata Inv.Corpn.', 'TATAINVEST'], ['A B Capital', 'ABCAPITAL'], ['HINDUSTAN ZINC LIMITED', 'HINDZINC'],
+  ['Chambal Fertilisers', 'CHAMBLFERT'], ['Tata Inv.Corpn.', 'TATAINVEST'], ['A B Capital', 'ABCAPITAL'], ['Railtel Corpn. O', 'RAILTEL'], ['HINDUSTAN ZINC LIMITED', 'HINDZINC'],
 ])('%s is %s', (name, symbol) => {
   expect(named(name)).toBe(symbol);
 });

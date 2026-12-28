@@ -21,11 +21,15 @@ const CLOSE = 0.05;
 const WORTH_A_LOOK = 0.5;
 
 /** They stand in some spellings of a name and not in others, so they tell nothing. */
-const FILLERS = new Set(['ltd', 'limited', 'the', 'and', 'of', 'co', 'company']);
+const FILLERS = ['ltd', 'limited', 'the', 'and', 'of', 'co', 'company'];
 
-/** Single letters in a row belong together: "O N G C" and "L&T". */
-const wordsOf = (name: string): string[] =>
-  name.toLowerCase().replaceAll('&', ' ').replace(/[^a-z0-9]+/g, ' ').trim().replace(/\b[a-z]( [a-z]\b)+/g, (letters) => letters.replaceAll(' ', '')).split(' ').filter((word) => !FILLERS.has(word));
+function wordsOf(name: string): string[] {
+  const spaced = name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  // Single letters in a row belong together: "O N G C" and "L&T".
+  const words = spaced.replace(/\b[a-z]( [a-z]\b)+/g, (letters) => letters.replaceAll(' ', '')).split(' ').filter((word) => !FILLERS.includes(word));
+  // "Railtel Corpn. O" was cut off within "of".
+  return words.length > 1 && FILLERS.some((filler) => filler.startsWith(words.at(-1)!)) ? words.slice(0, -1) : words;
+}
 
 /** The companies that a name can mean, best first. */
 export function companiesLike(name: string, companies: readonly Company[]): Likeness[] {

@@ -116,5 +116,11 @@ function Matched({ screen }: { screen: SavedScreenInfo }) {
   const { data: count, error } = useMatchCount(screen);
   if (!screen.runnable) return <span aria-label="Not known yet">{BLANK}</span>;
   if (error) return <span title={errorsOf(error)[0]!.message}>{BLANK}</span>;
-  return count === undefined ? <Skeleton aria-label="Counting" className="ml-auto h-3 w-8 motion-reduce:animate-none" /> : formatCount(count);
+  if (count !== undefined) return formatCount(count);
+  return (
+    <>
+      <span className="sr-only">Counting</span>
+      <Skeleton aria-hidden className="ml-auto h-3 w-8 motion-reduce:animate-none" />
+    </>
+  );
 }

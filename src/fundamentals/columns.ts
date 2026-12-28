@@ -25,9 +25,9 @@ export interface Column {
   ignored: string | null;
 }
 
-/** "Mar Cap Rs.Cr." and "mar cap" are the same heading: units and punctuation do not count. */
+/** "Mar Cap Rs.Cr." and "mar cap" are the same heading: units and punctuation do not count. Neither does the difference between "10 Year", "10Yrs" and "10Y". */
 export const headingKey = (text: string): string =>
-  text.toLowerCase().replace(/₹|%|\brs\b\.?|\bcr\b\.?/g, ' ').replace(/[^a-z0-9#]+/g, '');
+  text.toLowerCase().replace(/(\d) *(?:years?|yrs?|y)\b/g, '$1y').replace(/(\d) *(?:months?|mths?|m)\b/g, '$1m').replace(/₹|%|\brs\b\.?|\bcr\b\.?/g, ' ').replace(/[^a-z0-9#]+/g, '');
 
 const stored = FIELDS.filter(({ source, formula }) => source === 'Fundamental' && !formula);
 const fieldNames = new Names(stored);

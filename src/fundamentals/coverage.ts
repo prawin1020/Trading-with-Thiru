@@ -37,7 +37,7 @@ export async function fieldCoverage(db: Queries, { id, columns }: Imported, inde
 
 /** How many stocks of each universe have fundamentals. */
 export async function universeCoverage(db: Queries, { id }: Imported): Promise<UniverseCoverage[]> {
-  const covered = new Set((await db.fundamentalRow.findMany({ where: { snapshotId: id, status: 'matched' } })).map(({ symbol }) => symbol!));
+  const covered = new Set((await db.fundamentalValue.findMany({ where: { snapshotId: id }, distinct: ['symbol'], select: { symbol: true } })).map(({ symbol }) => symbol));
   const memberships = await db.constituentMembership.findMany({ where: { validTo: null }, select: { symbol: true, index: { select: { name: true } } }, orderBy: { symbol: 'asc' } });
   return UNIVERSES.flatMap((universe) => {
     const symbols = [...new Set(memberships.filter(({ index }) => universe.index === null || universe.index === index.name).map(({ symbol }) => symbol))];

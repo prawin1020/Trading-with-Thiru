@@ -128,6 +128,14 @@ describe('which export counts', () => {
     expect((await run(api, 'Debt > 0')).errors[0].message).toBe('FIELD_NOT_AVAILABLE: Debt (not a column of the export of 2026-12-24)');
   });
 
+  it('is the one of the newest day, even if an older one was imported last. Its date and its figures belong together', async () => {
+    const { db, api } = await market(line({ ROCE: 3, 'Credit rating': 'AAA' }));
+    await importText(db, line({ ROCE: 1, 'Credit rating': 'B' }), { asOf: '2026-11-30' });
+    const { rows, fundamentals } = await run(api, 'ROCE > 0', { columns: ['ROCE', 'Credit rating'] });
+    expect([fundamentals.as_of, rows[0].values]).toEqual([TODAY, { ROCE: 3, 'Credit rating': 'AAA' }]);
+    expect((await field(api, 'Credit rating')).values).toEqual(['AAA']);
+  });
+
   it('is told with its own date in every answer about the market', async () => {
     const { api } = await market(FILE, { asOf: YESTERDAY });
     const fundamentals = { as_of: YESTERDAY, source: 'Screener.in CSV export', badge: 'SNAPSHOT', synthetic: false, scope: 'Nifty 500', stocks: 5, imported_at: new Date(NOW).toISOString() };

@@ -110,8 +110,10 @@ You need Screener Premium. Its help says that only Premium has the button Export
    The short names have a long form in the list, such as Net Profit latest quarter for NP Qtr. Qtr Profit Var is the short
    form of YOY Quarterly profit growth, so tick only one of the two. The import knows both forms of every column.
 4. **Search the list for ten more**, since 50 are allowed: Debt to equity, Return on equity, Pledged percentage, DII holding,
-   Price to book value, Book value, Sales growth 3Years and 5Years, Profit growth 3Years and 5Years. Public screens and guides
-   use most of them, so they may stand under another heading than expected. If you find some, tick them. The import knows them.
+   Price to book value, Book value, Sales growth 3Years and 5Years, Profit growth 3Years and 5Years. A public screen on
+   Screener has the columns "Debt / Eq" and "ROE %", and guides use Pledged percentage, Sales growth 3Years and Profit growth
+   5Years in queries. So at least these may be in your list under another heading. If you find some, tick them. The import
+   knows all ten.
 5. **Choose Export**, beside Edit columns above the results. You get a CSV file with every result. It has a column with NSE
    codes and, according to [Screener's list of changes](https://www.screener.in/docs/changelog/ISIN-Code/), one with ISINs,
    so each line finds its stock without guessing.

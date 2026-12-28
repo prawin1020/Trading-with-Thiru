@@ -186,7 +186,8 @@ function Summary({ answer, fields }: { answer: ScreenAnswer; fields: FieldInfo[]
   const untested = answer.universe.stocks - answer.total_tested;
   return (
     <div className="space-y-2 bg-surface px-4 py-3" data-testid="summary">
-      <dl className="flex flex-wrap items-start gap-x-6 gap-y-2 text-[13px]">
+      <div className="flex flex-wrap gap-x-6 gap-y-2 text-[13px]">
+      <dl className="flex flex-wrap items-start gap-x-6 gap-y-2">
         <Figure name="Universe">
           <span className="leading-6" data-testid="universe">{universeLabel(answer.universe)}</span>
         </Figure>
@@ -205,18 +206,20 @@ function Summary({ answer, fields }: { answer: ScreenAnswer; fields: FieldInfo[]
         <Figure name="Took">
           <span className="leading-6">{answer.took_ms} ms</span>
         </Figure>
-        <div className={cn('flex flex-wrap gap-x-6 gap-y-2', !fundamentals && 'sm:ml-auto sm:text-right')}>
-          <Figure name="Prices as of">
-            <span className="text-base font-semibold" data-testid="data-as-of">{formatDate(answer.data_as_of)}</span> <Badge className="align-[2px]">EOD</Badge>
-          </Figure>
-          {fundamentals && (
-            <Figure name="Fundamentals as of">
-              <span className="text-base font-semibold" data-testid="fundamentals-as-of">{formatDate(fundamentals.as_of)}</span>{' '}
-              <Badge tone={fundamentals.synthetic ? 'warn' : 'plain'} className="align-[2px] font-semibold">{fundamentals.badge}</Badge>
-            </Figure>
-          )}
-        </div>
       </dl>
+      {/* A list of its own, so that both dates stay together on a narrow page. */}
+      <dl className={cn('flex flex-wrap items-start gap-x-6 gap-y-2', !fundamentals && 'sm:ml-auto sm:text-right')}>
+        <Figure name="Prices as of">
+          <span className="text-base font-semibold" data-testid="data-as-of">{formatDate(answer.data_as_of)}</span> <Badge className="align-[2px]">EOD</Badge>
+        </Figure>
+        {fundamentals && (
+          <Figure name="Fundamentals as of">
+            <span className="text-base font-semibold" data-testid="fundamentals-as-of">{formatDate(fundamentals.as_of)}</span>{' '}
+            <Badge tone={fundamentals.synthetic ? 'warn' : 'plain'} className="align-[2px] font-semibold">{fundamentals.badge}</Badge>
+          </Figure>
+        )}
+      </dl>
+      </div>
       <div className="flex flex-wrap gap-x-6 gap-y-1">
       <details className="text-[13px] open:w-full">
         <summary className="w-fit rounded text-ink-2 hover:text-ink">How this was interpreted</summary>

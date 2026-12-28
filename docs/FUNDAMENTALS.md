@@ -52,6 +52,7 @@ file again. That map is in git. It holds names and symbols only.
 - Every import is a snapshot beside the earlier ones. A newer one never changes an older one, and the database refuses it.
 - **Screens use the snapshot with the newest date, and only that one.** Its gaps are not filled from older ones.
 - The same file for the same day replaces itself.
+- A file in which no company is recognised, or without a single figure, is not stored.
 - The price in the file (CMP, Current Price) is not the close. It only serves to check the match, and no query can use it.
 - Pages, API answers and CSV files give two dates: that of the prices, and that of the fundamentals.
 

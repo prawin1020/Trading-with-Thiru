@@ -126,7 +126,7 @@ describe('an import', () => {
     const db = await market();
     const id = await importText(db, FILE);
     expect(await db.fundamentalSnapshot.findUnique({ where: { id }, omit: { sha256: true } })).toEqual({
-      id, asOf: TODAY, source: 'Screener.in CSV export', synthetic: false, scope: 'Nifty 500', file: 'test.csv', stocks: 2, importedAt: new Date(NOW),
+      id, asOf: TODAY, source: 'Screener.in CSV export', synthetic: false, scope: 'Nifty 500', file: 'test.csv', stocks: 1, importedAt: new Date(NOW),
       columns: [{ heading: 'Name', field: null, values: 0 }, { heading: 'NSE Code', field: null, values: 0 }, { heading: 'ISIN', field: null, values: 0 }, { heading: 'CMP', field: null, values: 0 }, { heading: 'ROCE', field: 'ROCE', values: 1 }, { heading: 'Credit rating', field: 'Credit rating', values: 1 }, { heading: 'Piotroski score', field: null, values: 0 }],
     });
     expect(await db.fundamentalRow.findMany({ select: { line: true, company: true, cells: true, symbol: true } })).toEqual([
@@ -160,9 +160,10 @@ describe('an import', () => {
     expect([await db.fundamentalSnapshot.count(), await db.fundamentalRow.count()]).toEqual([1, 2]);
   });
 
-  it('stores nothing if no company was recognised', async () => {
+  it('stores nothing if no company was recognised, or none of them has a figure', async () => {
     const db = await market();
     await expect(importText(db, 'Company,ROCE\nTaparia Tools,5')).rejects.toThrow('No line could be matched to a stock, so nothing was stored');
+    await expect(importText(db, 'Company,ROCE\nTaparia Tools,5\nCoal India,')).rejects.toThrow('The lines that were matched to a stock have no figures, so nothing was stored');
     expect(await db.fundamentalSnapshot.count()).toBe(0);
   });
 
@@ -285,7 +286,7 @@ describe('the files for a person', () => {
 describe('the coverage', () => {
   it('is counted for each field within the index, and for each universe with the stocks that lack figures', async () => {
     const db = await market();
-    await importText(db, 'Name,NSE Code,ROCE,Debt\nState Bank,SBIN,5,\nTCS,TCS,6,7\nMishra,MIDHANI,8,9');
+    await importText(db, 'Name,NSE Code,ROCE,Debt\nState Bank,SBIN,5,\nTCS,TCS,6,7\nMishra,MIDHANI,8,9\nCoal India,COALINDIA,,');
     const imported = (await newestImport(db))!;
     expect(imported).toMatchObject({ stocks: 2, counts: new Map([['ROCE', 2], ['Debt', 1]]) });
     expect(await fieldCoverage(db, imported, 'Nifty 500')).toEqual({ stocks: 7, fields: [{ field: 'Debt', known: 1, percent: 100 / 7 }, { field: 'ROCE', known: 2, percent: 200 / 7 }] });

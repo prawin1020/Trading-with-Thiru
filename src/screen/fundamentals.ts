@@ -4,7 +4,7 @@ import type { IsoDate } from '../market/dates.ts';
 import { FIELDS, type Field, type FieldDefinition, type Missing } from '../query/fields.ts';
 import { formulaOf, partsOf } from '../query/formulas.ts';
 
-/** The id of the newest export of fundamentals. Every screen uses that one alone. */
+/** The id of the newest export of fundamentals. Every screen uses that one alone. This is the only place that says which it is, so date and figures cannot part. */
 export const NEWEST_IMPORT = Prisma.sql`(SELECT n.id FROM fundamental_snapshots n ORDER BY n.as_of DESC, n.id DESC LIMIT 1)`;
 
 /** The newest export of fundamentals, as far as screens need to know it. */
@@ -36,7 +36,8 @@ export interface ColumnUse {
 }
 
 export async function newestImport(db: Queries): Promise<Imported | null> {
-  const snapshot = await db.fundamentalSnapshot.findFirst({ orderBy: [{ asOf: 'desc' }, { id: 'desc' }] });
+  const [newest] = await db.$queryRaw<{ id: bigint | null }[]>`SELECT ${NEWEST_IMPORT} AS id`;
+  const snapshot = newest?.id == null ? null : await db.fundamentalSnapshot.findUnique({ where: { id: Number(newest.id) } });
   if (!snapshot) return null;
   const { id, asOf, source, synthetic, scope, importedAt, stocks } = snapshot;
   const known = (snapshot.columns as unknown as ColumnUse[]).flatMap(({ field, values }) => (field === null ? [] : [{ field, values }]));
