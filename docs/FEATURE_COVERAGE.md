@@ -90,10 +90,11 @@ You need Screener Premium. Its help says that only Premium has the button Export
    Market Capitalization > 1000
    ```
 
-   **Screener has no condition for "in the Nifty 500".** Its help and public screens show none, on any plan. This query is the
-   nearest: every company above Rs 1,000 crore. That is far more than 500, which does no harm. The import takes the stocks of
-   the Nifty 500, reports how many other lines it left out, and names each stock of the Nifty 500 that has no line. Should any
-   be missing, lower the number.
+   **There seems to be no condition for "in the Nifty 500", on any plan.** Screener's help and public screens show none. This
+   query is the nearest: every company above Rs 1,000 crore. That is far more than 500, which does no harm. The import takes the
+   stocks of the Nifty 500, reports how many other lines it left out, and names each stock of the Nifty 500 that has no line.
+   Should any be missing, lower the number. Screener also has a page that lists the members of the Nifty 500. If that page
+   offers you Export, its file works as well.
 2. **Clear the tick box that shows only companies with the latest results**, if there is one. It would leave out companies that
    have not reported yet.
 3. **Choose Edit columns**, tick these 39, and save:
