@@ -29,7 +29,7 @@ const STOCKS: Record<string, TestStock> = {
 
 /** Seven stocks of the made-up Nifty 500 carry the label Healthcare. Four of them are in the index, and one of those is stale. */
 export const HEALTHCARE = { index: 4, label: 7 };
-export const FILLERS = 200;
+export const FILLERS = 510; // More than the API sends in one answer.
 
 const YEAR = weekdays('2025-09-22', TODAY);
 

@@ -127,6 +127,7 @@ function ColumnsPicker({ state, go }: { state: ScreenState; go: Go<ScreenState> 
   };
   return (
     <Popover
+      label="Columns"
       className="flex flex-col"
       trigger={
         <Button>
@@ -218,7 +219,7 @@ function ExportCsv({ screen }: { screen: ScreenRequest }) {
       link.href = URL.createObjectURL(new Blob([toCsv(rows, first.columns, first)], { type: 'text/csv;charset=utf-8' }));
       link.download = `screen-${first.universe.id.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-${first.data_as_of}.csv`;
       link.click();
-      URL.revokeObjectURL(link.href);
+      setTimeout(() => URL.revokeObjectURL(link.href), 10_000); // Some browsers only then begin to save it.
       setState('ready');
     } catch {
       setState('failed'); // The results below say why.

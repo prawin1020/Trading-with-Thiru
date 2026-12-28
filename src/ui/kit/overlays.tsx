@@ -6,12 +6,12 @@ import { cn } from './cn.ts';
 
 const panel = 'z-40 rounded-lg border border-line-2 bg-raised text-ink shadow-xl shadow-black/10';
 
-export function Popover({ trigger, children, className, ...props }: { trigger: ReactElement; children: ReactNode; className?: string } & Pick<ComponentProps<typeof RadixPopover.Root>, 'open' | 'onOpenChange'>) {
+export function Popover({ trigger, label, children, className, ...props }: { trigger: ReactElement; label: string; children: ReactNode; className?: string } & Pick<ComponentProps<typeof RadixPopover.Root>, 'open' | 'onOpenChange'>) {
   return (
     <RadixPopover.Root {...props}>
       <RadixPopover.Trigger asChild>{trigger}</RadixPopover.Trigger>
       <RadixPopover.Portal>
-        <RadixPopover.Content align="start" sideOffset={6} collisionPadding={12} className={cn(panel, 'max-w-[calc(100vw-24px)]', className)}>
+        <RadixPopover.Content aria-label={label} align="start" sideOffset={6} collisionPadding={12} className={cn(panel, 'max-w-[calc(100vw-24px)]', className)}>
           {children}
         </RadixPopover.Content>
       </RadixPopover.Portal>

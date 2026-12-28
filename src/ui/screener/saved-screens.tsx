@@ -2,11 +2,12 @@
 import { Ellipsis } from 'lucide-react';
 import { useState } from 'react';
 import type { SavedScreenInfo } from '../../api/types.ts';
-import { errorsOf, useScreenChanges, useScreens } from '../api.ts';
+import { errorsOf, useScreenChanges, useScreens, useUniverses } from '../api.ts';
 import { cn } from '../kit/cn.ts';
 import { Badge, Button } from '../kit/controls.tsx';
 import { Dialog, Menu, MenuItem } from '../kit/overlays.tsx';
-import type { ScreenState } from '../screen-state.ts';
+import { universeLabel } from '../labels.ts';
+import { FIRST_SCREEN, type ScreenState } from '../screen-state.ts';
 import { DetailsDialog } from './save-dialog.tsx';
 
 /** What a click on a saved screen puts on the page. */
@@ -24,6 +25,7 @@ export function StateBadge({ screen }: { screen: SavedScreenInfo }) {
 
 export function SavedScreens({ open, onOpen }: { open: string | null; onOpen: (screen: SavedScreenInfo) => void }) {
   const { data, error } = useScreens();
+  const { data: universes } = useUniverses();
   const [renaming, setRenaming] = useState<SavedScreenInfo>();
   const [deleting, setDeleting] = useState<SavedScreenInfo>();
   const { clone, update, remove } = useScreenChanges();
@@ -31,12 +33,14 @@ export function SavedScreens({ open, onOpen }: { open: string | null; onOpen: (s
   if (!data) return null;
   const current = findSaved(data.screens, open);
   const own = data.screens.filter((screen) => !screen.prebuilt);
+  const universeOf = (screen: SavedScreenInfo) => (screen.universe === FIRST_SCREEN.universe ? undefined : universes?.universes.find(({ id }) => id === screen.universe));
   const item = (screen: SavedScreenInfo) => (
     <li key={screen.id} className={cn('group relative rounded-md border border-transparent hover:bg-hover', screen === current && 'border-line-2 bg-hover')}>
       <button type="button" aria-current={screen === current || undefined} onClick={() => onOpen(screen)} className="block w-full space-y-1 rounded-md px-2.5 py-2 pr-9 text-left">
         <span className="block text-[13px] font-medium">{screen.name}</span>
         <StateBadge screen={screen} />
         <span className="block font-mono text-[11px] leading-4 break-words text-ink-2">{screen.query}</span>
+        {universeOf(screen) && <span className="block text-[11px] leading-4 text-ink-2">On {universeLabel(universeOf(screen)!)}</span>}
       </button>
       <Menu
         trigger={

@@ -41,6 +41,11 @@ it('the built server has every endpoint, and needs no network for them', { timeo
   expect(await send('DELETE', one)).toEqual({ status: 204, json: '' });
   expect(await send('GET', one)).toMatchObject({ status: 404, json: { errors: [{ code: 'NOT_FOUND' }] } });
 
+  const page = await fetch(address);
+  expect(page.status).toBe(200);
+  expect(page.headers.get('content-security-policy')).toContain("default-src 'self'; ");
+  expect(await page.text()).toContain('IndiaScreener AI');
+
   for (const [method, path] of [['GET', '/api/screen'], ['POST', '/api/fields'], ['PUT', '/api/screens']] as const) expect((await send(method, path)).status).toBe(405);
   expect(readFileSync(log, 'utf8')).toBe('blocked\n'); // The guard was on, and had nothing to report.
 });

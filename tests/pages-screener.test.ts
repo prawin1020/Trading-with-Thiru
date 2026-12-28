@@ -109,12 +109,26 @@ describe('the screener', () => {
     await lists(page, 'ALPHA');
   });
 
-  it('draws only the rows in sight, and still reaches the last one', async (context) => {
+  it('shows only as many rows as a saved screen asks for, until all are wanted or another query runs', async (context) => {
+    const page = await open(context, '/?limit=2');
+    await lists(page, 'ALPHA', 'M&M');
+    await page.getByText('2 of 4 matches shown.').waitFor();
+    await page.getByRole('button', { name: 'Show all' }).click();
+    await lists(page, 'ALPHA', 'M&M', 'SPLIT', 'BRAVO');
+    await page.goBack();
+    await lists(page, 'ALPHA', 'M&M');
+    await run(page, 'RSI < 41');
+    await lists(page, 'HOTEL', 'DELTA', 'FOXTROT', 'GOLF');
+  });
+
+  it('draws only the rows in sight, fetches more than 500 in steps, and still reaches the last one', async (context) => {
     const page = await open(context);
     await run(page, 'Close > 0');
     await expect.poll(() => count(page, 'total-matched')).toBe(String(11 + FILLERS));
     const table = page.getByRole('region', { name: 'Matching stocks' });
     expect((await symbols(page)).length).toBeLessThan(60);
+    await page.getByRole('button', { name: `Show ${11 + FILLERS - 500} more` }).click();
+    await expect.poll(() => page.getByText('matches shown').count()).toBe(0);
     await table.evaluate((box) => box.scrollTo(0, box.scrollHeight));
     await expect.poll(async () => (await symbols(page)).at(-1)).toBe('BROKEN'); // Without a distance from its high, so it comes last.
     expect(await heading(page, 'Symbol').isVisible()).toBe(true);
@@ -122,8 +136,13 @@ describe('the screener', () => {
 
   it('shows stale stocks only when asked, each with its own day', async (context) => {
     const page = await open(context);
-    await page.getByRole('checkbox', { name: 'Include stale' }).click();
-    await run(page, 'Symbol IN (BEHIND, SPLIT)'); // Right after the click: the second change must not undo the first.
+    await lists(page, 'ALPHA', 'M&M', 'SPLIT', 'BRAVO');
+    await queryBox(page).fill('Symbol IN (BEHIND, SPLIT)');
+    // Both at the same instant: the second change must not undo the first.
+    await page.evaluate(() => {
+      document.querySelector<HTMLElement>('[role=checkbox]')!.click();
+      document.querySelector('form')!.requestSubmit();
+    });
     await lists(page, 'BEHIND', 'SPLIT');
     expect(await page.getByText('Stale 23 Dec', { exact: true }).isVisible()).toBe(true);
     expect(await page.getByText('1 row of 2 STALE. Their figures are from older days, so this order compares prices of different days.').isVisible()).toBe(true);

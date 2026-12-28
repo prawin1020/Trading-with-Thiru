@@ -219,6 +219,7 @@ function SymbolCell({ row, onOpen }: { row: Row; onOpen: (symbol: string) => voi
 function Notes({ symbol, notes }: { symbol: string; notes: string[] }) {
   return (
     <Popover
+      label={`Notes on ${symbol}`}
       className="w-80 p-3"
       trigger={
         <button type="button" aria-label={`Notes on ${symbol}`} className="shrink-0 rounded p-0.5 text-ink-2 hover:text-ink">

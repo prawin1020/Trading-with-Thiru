@@ -192,19 +192,21 @@ function OneSector({ state, go, universe, leaders }: { state: State; go: Go<Stat
             </>
           )}
         </p>
-        <dl className="flex flex-wrap gap-x-6 gap-y-1 text-[13px]">
-          <div className="flex gap-1.5">
-            <dt className="text-ink-2">Universe</dt>
-            <dd data-testid="drill-universe">{which === 'index' ? universeLabel(universe) : market ? universeLabel(market) : MARKET}</dd>
-          </div>
-          <div className="flex gap-1.5">
-            <dt className="text-ink-2">Query</dt>
-            <dd className="font-mono text-xs leading-5" data-testid="drill-query">{screen.query}</dd>
-          </div>
+        <div className="flex flex-wrap gap-x-6 gap-y-1 text-[13px]">
+          <dl className="contents">
+            <div className="flex gap-1.5">
+              <dt className="text-ink-2">Universe</dt>
+              <dd data-testid="drill-universe">{which === 'index' ? universeLabel(universe) : market ? universeLabel(market) : MARKET}</dd>
+            </div>
+            <div className="flex gap-1.5">
+              <dt className="text-ink-2">Query</dt>
+              <dd className="font-mono text-xs leading-5" data-testid="drill-query">{screen.query}</dd>
+            </div>
+          </dl>
           <Link href={`/${writeState({ ...FIRST_SCREEN, ...screen })}`} className="flex items-center gap-0.5 rounded text-accent hover:underline">
             Open in the screener <ArrowUpRight aria-hidden className="size-3.5" />
           </Link>
-        </dl>
+        </div>
       </div>
       <div className="flex min-h-[28rem] flex-1 flex-col border-t border-line bg-page">
         <Results screen={screen} onSort={(sort) => go({ sort })} onOpenStock={(stock) => go({ stock })} />

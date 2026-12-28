@@ -15,6 +15,7 @@ describe('saved screens', () => {
     await momentum.waitFor();
     expect(await momentum.textContent()).toBe('Momentum 6MModified: Market Cap condition pending Phase 5Return 6M > 20 AND Price > DMA 200');
     for (const name of ['Quality Compounders', 'Value', 'Low Debt Growth', 'Quality Momentum']) expect(await entry(page, name).textContent()).toMatch(new RegExp(`^${name}Pending Phase 5.*(ROCE|Debt to equity)`));
+    await expect.poll(() => entry(page, 'Sector Leaders: Healthcare').textContent()).toBe('Sector Leaders: Healthcare% from 52w High >= -100On Index: Nifty Healthcare (4)');
     for (const name of ['Near 52W High Leaders', 'Golden Cross', 'Volume Breakout', 'Oversold Quality']) expect(await entry(page, name).textContent()).not.toContain('Phase 5');
 
     await momentum.getByRole('button').first().click();

@@ -194,6 +194,7 @@ function FieldButton({ label, name, fields, onChange }: { label: string; name: s
   const reason = fieldNamed(fields, name)?.unavailable_because;
   return (
     <Popover
+      label={`${label}: choose a field`}
       open={open}
       onOpenChange={setOpen}
       trigger={

@@ -36,6 +36,24 @@ describe('on the real prices', () => {
     }
   });
 
+  it('Healthcare is 20 index members or 44 stocks with the sector label', async ({ skip }) => {
+    const { db, day } = await realPrices(skip);
+    const api = createApi(async () => db);
+    const screen = async (body: object) => (await call(api.runScreen, { body: { columns: ['Index'], limit: 500, include_stale: true, ...body } })).json;
+    const members = await screen({ query: 'Close > 0', universe: 'sector:Healthcare' });
+    const labelled = await screen({ query: 'Sector = Healthcare', universe: 'nifty500' });
+    const both = await screen({ query: 'Sector = Healthcare', universe: 'sector:Healthcare' });
+
+    const { json: { universes } } = await call(api.listUniverses);
+    expect(universes.find((universe: { id: string }) => universe.id === 'sector:Healthcare')).toMatchObject({ name: 'Nifty Healthcare Index', stocks: members.universe.stocks });
+    expect(members.rows.every((row: { values: { Index: string[] } }) => row.values.Index.includes('Nifty Healthcare Index'))).toBe(true);
+    expect(labelled.rows.every((row: { sector: string }) => row.sector === 'Healthcare')).toBe(true);
+    expect(labelled.total_matched).toBe(await db.stock.count({ where: { industry: 'Healthcare', memberships: { some: { index: { name: 'Nifty 500' }, validTo: null } }, indicators: { some: {} } } }));
+    expect(both.total_matched).toBeLessThanOrEqual(Math.min(members.total_matched, labelled.total_matched)); // Both filters at once.
+
+    if (day === '2026-12-24') expect([members.total_matched, labelled.total_matched, both.total_matched]).toEqual([20, 44, 20]);
+  });
+
   it('a 5-year return accounts for every stock of the universe', async ({ skip }) => {
     const { db, day } = await realPrices(skip);
     const { json } = await call(createApi(async () => db).runScreen, { body: { query: 'Return 5Y > 100' } });
